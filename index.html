@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Walkable bookstore: room from Blender (room.glb), real Kinokuniya Thailand titles placed on the shelves by main.js.
+     Serve shorts/ over http (python -m http.server 8790) and open /walk/ -->
+<html lang="th">
+<meta charset="utf-8">
+<title>ร้านหนังสือ — เดินชม</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Leelawadee UI", "Segoe UI", sans-serif; }
+  canvas { display: block; }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 6, .72); color: #f3ead9; text-align: center; cursor: pointer; }
+  #start h1 { font-weight: 600; margin: 0 0 .4em; font-size: 30px; }
+  #start p { margin: .25em; opacity: .85; }
+  #start .load { margin-top: 1em; font-size: 14px; opacity: .7; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .8); box-shadow: 0 0 2px #000; pointer-events: none; }
+  #hover { position: fixed; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); color: #fff; font-size: 14px; text-shadow: 0 1px 3px #000; pointer-events: none; white-space: nowrap; }
+  #info { position: fixed; left: 24px; bottom: 24px; max-width: 420px; padding: 14px 18px; background: rgba(20, 14, 10, .82); color: #f3ead9; border-radius: 8px; display: none; }
+  #info b { display: block; font-size: 18px; margin-bottom: 4px; }
+  #info small { opacity: .75; display: block; margin-top: 6px; }
+  #zone { position: fixed; right: 20px; top: 16px; color: #f3ead9; font-size: 14px; text-shadow: 0 1px 3px #000; }
+</style>
+<div id="start"><div>
+  <h1>เดินชมร้านหนังสือ</h1>
+  <p>คลิกเพื่อเริ่ม · W A S D เดิน · เมาส์มองรอบ · Shift วิ่ง</p>
+  <p>เล็งที่หนังสือแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนเล่ม · คลิกอีกครั้ง = วางคืน</p>
+  <p class="load" id="load">กำลังโหลด…</p>
+</div></div>
+<div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module" src="./main.js"></script>
+</html>
