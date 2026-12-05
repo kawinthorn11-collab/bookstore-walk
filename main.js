@@ -125,11 +125,19 @@ function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z ba
     vec3 spine(vec2 f) { vec2 cs = vec2(${(SW / S).toFixed(7)}, ${(SH / S).toFixed(7)}), p = vec2(0.6 / ${S}.0);
       vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : texture2D(tS1, uv).rgb; }`)
     .replace('#include <map_fragment>', `
+    // anti-shimmer: once an atlas cell covers fewer pixels than texels, titles and neighbouring cells alias while walking,
+    // so fade to the item's own average colour (derivatives taken outside the face branches)
+    vec2 fwL = fwidth(vLoc.xy), fwZ = fwidth(vLoc.zy);
+    float fadeS = smoothstep(1.0, 2.6, max(fwZ.x * ${SW}.0, fwZ.y * ${SH}.0));
+    float fadeC = smoothstep(0.9, 2.2, max(fwL.x * ${CW}.0, fwL.y * ${CH}.0));
     vec3 c; bool hasC = vC.x > -0.5; vec2 fy = vec2(0.0, vLoc.y + 0.5);
-    if (vLN.z > 0.5) c = hasC ? cover(vec2(vLoc.x + 0.5, fy.y)) : vBody;
-    else if (vLN.z < -0.5) c = (vKind > 0.5 && hasC) ? cover(vec2(0.5 - vLoc.x, fy.y)) : vBody * 0.82;
-    else if (vLN.x < -0.5) c = vKind > 0.5 ? vBody : spine(vec2(vLoc.z + 0.5, fy.y));
-    else c = vKind > 0.5 ? vBody * 0.9 : vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * sin((vLN.x > 0.5 ? vLoc.z : vLoc.z + vLoc.x) * 900.0));
+    if (vLN.z > 0.5) c = hasC ? mix(cover(vec2(vLoc.x + 0.5, fy.y)), vBody, fadeC) : vBody;
+    else if (vLN.z < -0.5) c = (vKind > 0.5 && hasC) ? mix(cover(vec2(0.5 - vLoc.x, fy.y)), vBody, fadeC) : vBody * 0.82;
+    else if (vLN.x < -0.5) c = vKind > 0.5 ? vBody : mix(spine(vec2(vLoc.z + 0.5, fy.y)), vCol, fadeS);
+    else c = vKind > 0.5 ? vBody * 0.9 : vec3(0.74, 0.70, 0.62);
+    // spines seen almost edge-on are 1-2 px wide each: soften colour steps between neighbours toward the shelf tone
+    float ob = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+    c = mix(c, vec3(0.40, 0.34, 0.28), 0.6 * smoothstep(0.80, 0.97, ob));
     diffuseColor.rgb *= c;`);
 }
 const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch, true);
@@ -262,8 +270,21 @@ for (const { m, gs } of groups.values()) {
   if (['marble_01', 'floor_tiles_08'].includes(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }   // walkway/café floor sit on the main floor: no z-fighting
   if (m.name === 'void_black') m.color.setRGB(0.09, 0.05, 0.028);   // dark cedar behind the slats: black gaps shimmered while walking
   for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; }
+  if (/^potted_plant.*(leaves|_04$)/.test(m.name)) { m.normalMap = null; m.roughnessMap = null; m.map = null; m.roughness = 0.85; m.color.setRGB(0.10, 0.20, 0.07); }   // veined leaf textures + normals sparkled while walking
   if (m.name === 'acrylic') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
-  lit(m);
+  if (m.name === 'sign_text' || m.name === 'sign_ink') {   // glyph meshes alias once letters are a few pixels tall: blend into the board colour by pixel footprint
+    const board = [...groups.values()].find(g => g.m.name === (m.name === 'sign_text' ? 'sign_board' : 'sign_white'))?.m.color.clone() ?? new THREE.Color(0.5, 0.5, 0.5);
+    lit(m, function signFade(sh) {
+      sh.uniforms.uBoard = { value: board };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform vec3 uBoard;`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+ float sFade = 0.92 * smoothstep(0.0025, 0.009, length(fwidth(vWP)));
+ diffuseColor.rgb = mix(diffuseColor.rgb, uBoard, sFade);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ totalEmissiveRadiance *= 1.0 - sFade;`);
+    });
+  } else lit(m);
   const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
   if (!geo) { console.warn('merge failed', m.name); continue; }
   const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; scene.add(mesh); roomMeshes.push(mesh);
@@ -285,14 +306,31 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // full screen: button on the start screen, F key, or the corner button; pointer lock follows so you can walk straight away
-const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => controls.lock()).catch(() => {});
-$('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(); });
-$('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(); });
-addEventListener('keydown', e => { if (e.code === 'KeyF' && !readerOpen) toggleFull(); });
-document.addEventListener('fullscreenchange', () => { $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
-$('start').addEventListener('click', () => controls.lock());
+// full screen and pointer lock are both requested inside the same click/key gesture (a later .then() loses the gesture);
+// Esc leaves both in Chrome, so resuming from the start screen goes back to full screen if the visitor chose it
+let wantFull = false, fsSwitchT = 0;
+// requestFullscreen uses up the click's activation, so pointer lock is requested first, in the same click
+const enterFull = lockAfter => {
+  if (!document.fullscreenEnabled) { status('เบราว์เซอร์นี้/หน้าที่ฝังอยู่ไม่อนุญาตเต็มจอ — เปิดลิงก์ในแท็บ Chrome/Edge ปกติ หรือกด F11'); if (lockAfter) controls.lock(); return; }
+  wantFull = true; fsSwitchT = performance.now();
+  if (lockAfter && !readerOpen) controls.lock();
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => navigator.keyboard?.lock?.(['Escape']).catch(() => {}))
+    .catch(err => status('เข้าเต็มจอไม่ได้: ' + err.message + ' — ลองกด F11'));
+};
+const toggleFull = lock => { if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } else enterFull(lock); };
+$('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(true); });
+$('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
+document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
+$('start').addEventListener('click', () => { if (wantFull && !document.fullscreenElement) enterFull(true); else controls.lock(); });
 controls.addEventListener('lock', () => { $('start').style.display = 'none'; });
-controls.addEventListener('unlock', () => { if (readerOpen) return; if (held) putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); });
+controls.addEventListener('unlock', () => {
+  if (readerOpen) return;
+  // the browser drops pointer lock while it switches to/from full screen: that is not the visitor leaving, so re-lock on the next click
+  if (performance.now() - fsSwitchT < 800 && document.fullscreenElement) { status('คลิกเพื่อเดินต่อ'); $('start').style.display = 'grid'; return; }
+  if (held) putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ');
+});
 
 // ---------- pick up / inspect ----------
 const ray = new THREE.Raycaster(); ray.far = 2.8;
@@ -398,7 +436,7 @@ const PR_MAX = Math.min(devicePixelRatio, 1.25); let pr = PR_MAX;
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
   if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - 0.1); renderer.setPixelRatio(pr); slowT = 0; }
-  if (fastT > 4.0 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.05); renderer.setPixelRatio(pr); fastT = 0; }
+  // never step back up: switching resolution up and down mid-walk flashes the whole picture
 }
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
