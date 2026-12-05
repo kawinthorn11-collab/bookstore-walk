@@ -1,8 +1,8 @@
 // sw.js: keeps the store's own files (room, layout, items, shelf textures) on disk so the app opens fast after the first visit.
 // Covers loaded from the store's CDN are cached by the browser as usual.
-const CACHE = 'bookstore-v5';
+const CACHE = 'bookstore-v6';
 // shelf atlases are not precached: phones load the half-size set (atlas/m/), desktops the full one; both get cached when first fetched
-const FILES = ['./', './index.html', './main.js', './mp.js', './layout.json', './items.json', './room.glb', './manifest.webmanifest',
+const FILES = ['./', './index.html', './main.js', './mp.js', './music.js', './food.json', './layout.json', './items.json', './room.glb', './manifest.webmanifest',
   './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

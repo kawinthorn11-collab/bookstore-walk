@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Music } from './music.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -119,26 +120,26 @@ ${LIGHT_GLSL}`)
 status('กำลังโหลดภาพสันหนังสือและปก…');
 const texLoader = new THREE.TextureLoader();
 const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.flipY = true; res(t); }, undefined, () => res(null)));
-const NSP = Math.ceil(items.length / (Math.floor(S / SW) * Math.floor(S / SH)));   // spine sheets in the atlas (at most 4)
+const NSP = Math.ceil(items.length / (Math.floor(S / SW) * Math.floor(S / SH)));   // spine sheets in the atlas (at most 5)
 const [cv0, cv1, ...SP] = await Promise.all(['cover0', 'cover1', ...Array.from({ length: NSP }, (_, k) => 'spine' + k)].map(n => loadTex(`./atlas/${TOUCH ? 'm/' : ''}${n}.jpg`)));
 const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
 const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
 const cellC = c => { if (c < 0) return [-1, 0, 0]; const l = Math.floor(c / CPL), k = c % CPL, cols = Math.floor(S / CW); return [l, (k % cols) * CW / S, 1 - (Math.floor(k / cols) * CH + CH) / S]; };
 
 function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z back, -X spine, other faces page edges (books) or packaging (goods)
-  Object.assign(sh.uniforms, { tS0: { value: SP[0] }, tS1: { value: SP[1] ?? SP[0] }, tS2: { value: SP[2] ?? SP[0] }, tS3: { value: SP[3] ?? SP[0] }, tC0: { value: cv0 }, tC1: { value: cv1 } });
+  Object.assign(sh.uniforms, { tS0: { value: SP[0] }, tS1: { value: SP[1] ?? SP[0] }, tS2: { value: SP[2] ?? SP[0] }, tS3: { value: SP[3] ?? SP[0] }, tS4: { value: SP[4] ?? SP[0] }, tC0: { value: cv0 }, tC1: { value: cv1 } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute vec3 aS; attribute vec3 aC; attribute vec3 aCol; attribute vec3 aBody; attribute float aKind;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
     vLoc = position; vLN = normal; vS = aS; vC = aC; vCol = aCol; vBody = aBody; vKind = aKind;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform sampler2D tS0, tS1, tS2, tS3, tC0, tC1;
+    uniform sampler2D tS0, tS1, tS2, tS3, tS4, tC0, tC1;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;
     vec3 cover(vec2 f) { vec2 cs = vec2(${(CW / S).toFixed(7)}, ${(CH / S).toFixed(7)}), p = vec2(0.6 / ${(S * TEXK).toFixed(1)});
       vec2 uv = vC.yz + p + f * (cs - 2.0 * p); return vC.x < 0.5 ? texture2D(tC0, uv).rgb : texture2D(tC1, uv).rgb; }
     vec3 spine(vec2 f) { vec2 cs = vec2(${(SW / S).toFixed(7)}, ${(SH / S).toFixed(7)}), p = vec2(0.6 / ${(S * TEXK).toFixed(1)});
-      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : vS.x < 1.5 ? texture2D(tS1, uv).rgb : vS.x < 2.5 ? texture2D(tS2, uv).rgb : texture2D(tS3, uv).rgb; }`)
+      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : vS.x < 1.5 ? texture2D(tS1, uv).rgb : vS.x < 2.5 ? texture2D(tS2, uv).rgb : vS.x < 3.5 ? texture2D(tS3, uv).rgb : texture2D(tS4, uv).rgb; }`)
     .replace('#include <map_fragment>', `
     // anti-shimmer: once an atlas cell covers fewer pixels than texels, titles and neighbouring cells alias while walking,
     // so fade to the item's own average colour (derivatives taken outside the face branches)
@@ -159,12 +160,35 @@ const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatc
 
 // ---------- placement ----------
 let seed = 11; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-const byZone = {}, faceZone = {};
-for (const it of items) { (byZone[it.z] ||= []).push(it); if (it.c >= 0) (faceZone[it.z] ||= []).push(it); }
-for (const z in byZone) byZone[z].sort(() => R() - 0.5);
-const cursor = {}, fcursor = {};
-const nextItem = z => { const p = byZone[z]; cursor[z] = ((cursor[z] ?? -1) + 1) % p.length; return p[cursor[z]]; };
-const nextFace = z => { const p = faceZone[z] || byZone[z]; fcursor[z] = ((fcursor[z] ?? -1) + 1) % p.length; return p[fcursor[z]]; };
+// Every title has one place in the store, like a real shop: a zone is a queue in shelf order (series together, volumes 1, 2, 3…),
+// and when a zone has more shelf than titles each title gets 2-3 copies side by side instead of turning up again elsewhere.
+const clamp01 = (v, a, b) => Math.max(a, Math.min(b, v));
+const normT = t => t.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, ' ').trim();
+function seriesOf(t) {   // -> [series key, volume]
+  t = t.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0));   // Japanese titles use full-width digits
+  let j = /^(.*?)\s*[<＜](\d+(?:\.\d+)?)[>＞]/.exec(t) || /^(.*?\D)\s+(\d{1,3})\s+[ー−\-]/.exec(t); if (j) return [normT(j[1]), +j[2]];
+  let m = /^(\d+(?:\.\d+)?)\s+(.+)$/.exec(t); if (m) return [normT(m[2].replace(/\(.*?\)/g, '')), +m[1]];
+  m = /^(.*?)[\s,:\-–]*(?:vol\.?|volume|book|เล่ม|#|第)\s*(\d+(?:\.\d+)?)/i.exec(t); if (m && m[1]) return [normT(m[1]), +m[2]];
+  m = /^(.*?\D)\s*(\d{1,3}(?:\.\d)?)\s*(?:巻|卷)?\s*(?:[(（\[].*)?$/.exec(t); if (m && m[1].trim().length > 1) return [normT(m[1]), +m[2]];
+  return [normT(t), 0];
+}
+const byZone = {}, seenT = new Set();
+for (const it of items) {
+  const k = normT(it.t) + '|' + (it.v || ''); if (seenT.has(k)) continue; seenT.add(k);   // the same title listed twice (two editions, both stores) shows once
+  [it.sk, it.vol] = seriesOf(it.t); (byZone[it.z] ||= []).push(it);
+}
+for (const z in byZone) {   // series in a shuffled order, each series in volume order
+  const order = new Map(); for (const it of byZone[z]) if (!order.has(it.sk)) order.set(it.sk, R());
+  byZone[z].sort((a, b) => order.get(a.sk) - order.get(b.sk) || a.vol - b.vol || (a.t < b.t ? -1 : 1));
+}
+const cursor = {}, demand = {}, REP = {}, FILL = {}, fixDemand = new Map(); let curFix = null;
+let counting = true;
+const nextItem = z => {   // first pass only counts how many items each zone's shelves take
+  demand[z] = (demand[z] || 0) + 1; fixDemand.set(curFix, (fixDemand.get(curFix) || 0) + 1); const p = byZone[z];
+  if (counting) return p[demand[z] % p.length];
+  const k = Math.floor((demand[z] - 1) / REP[z]); return GOODS.has(z) ? p[k % p.length] : p[k] || null;
+};
+const nextFace = nextItem;
 const UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * x + Math.cos(rz) * y, 0);
 const CHUNK = 7, chunks = new Map(), placed = new Set();
@@ -198,13 +222,15 @@ function standing(it, base, n, maxH, depthAvail, lean, room = 9) {   // face-out
 function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
   const n = rot(rz, 0, s), at = (lx, ly, lz) => { const p = rot(rz, lx, ly); return V(ox + p.x, oy + p.y, lz); };
   let x = x0 + R() * 0.02;
+  if (!counting) x1 = x0 + (x1 - x0) * (FILL[zone] ?? 1);   // zones short of titles leave shelf space free rather than repeat a title many times
   const spineEnd = x0 + (x1 - x0) * (0.6 + R() * 0.2);   // spines fill most of the run, the rest shows a cover or two: room to breathe, not packed solid
   while (x < x1 - 0.03) {
     const goods = GOODS.has(zone);
     if (!faceOut && !goods && x > spineEnd) faceOut = true;
     if (faceOut || goods) {
       const it = goods ? nextItem(zone) : nextFace(zone);
-      if (isBox(it) || faceOut) {
+      if (!it) break;
+      if (isBox(it) || (faceOut && it.c >= 0)) {
         const w = standing(it, (wd) => at(x + wd / 2, s * (D - 0.02), z), n, maxH, D - 0.04, 0.2, x1 - x);
         if (!w) break;
         x += w + 0.025 + R() * 0.03; continue;
@@ -215,7 +241,8 @@ function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
     if (R() < 0.03) { x += 0.04 + R() * 0.05; continue; }
     placeSpine(nextItem(zone));
     function placeSpine(it) {
-      const [w, h, t] = bookSize(it, maxH), copies = R() < 0.7 ? 1 : 2;
+      if (!it) { x = x1; return; }
+      const [w, h, t] = bookSize(it, maxH), copies = 1;
       for (let c = 0; c < copies && x + t < x1; c++) {
         const X = n.clone().negate(), Y = UP.clone(), Z = X.clone().cross(Y);
         put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.004;
@@ -224,10 +251,12 @@ function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
     }
   }
 }
+function fill() {
 for (const f of LAY.fixtures) {
+  curFix = f;
   if (f.t === 'gondola') {
     const lv = []; for (let i = 0; i < 12; i++) { const z = 0.13 + i * 0.33; if (z < f.H - 0.25) lv.push(z); }
-    for (const s of f.sides) for (let b = 0; b < f.bays; b++) lv.forEach((z, li) =>
+    for (const s of f.sides) for (let b = 0; b < f.bays; b++) [...lv.entries()].reverse().forEach(([li, z]) =>
       shelf(f.zone, f.x, f.y, f.rz, b * 0.9 + 0.02, (b + 1) * 0.9 - 0.02, s, 0.34, z + (f.z0 || 0), 0.3, li >= 2 && li <= 3 + (f.H > 2 ? 1 : 0) && R() < f.face));
   } else if (f.t === 'endcap') {
     for (const z of [0.13, 0.5, 0.87, 1.24]) shelf(f.zone, f.x - Math.cos(f.rz) * 0.15, f.y - Math.sin(f.rz) * 0.15, f.rz + Math.PI / 2, -0.34, 0.34, 1, 0.15, z, 0.33, true);
@@ -239,16 +268,41 @@ for (const f of LAY.fixtures) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < 2; j++) {
       const px = f.x - f.w / 2 + 0.2 + i * (f.w - 0.4) / (nx - 1), py = f.y + (j - 0.5) * f.d * 0.45;
       const it = goods ? nextItem(f.zone) : nextFace(f.zone);
+      if (!it) continue;
       if (isBox(it)) { standing(it, V(px, py + (j ? 0.12 : -0.12) * 0, top), V(0, -1, 0), 0.25, 0.3, 0); continue; }
       const [w, h, t] = bookSize(it, 0.3), a = (R() - .5) * .08, Y = V(-Math.sin(a), Math.cos(a), 0), Z = UP.clone(), X = Y.clone().cross(Z);
       const n = 2 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(px, py, top + t * (k + .5)), X, Y, Z, w, h, t, true);
     }
     if (!goods) for (let i = 0; i < 3; i++) {   // lower shelf stacks
-      const it = nextFace(f.zone), [w, h, t] = bookSize(it, 0.3), Y = V(0, 1, 0), Z = UP.clone(), X = Y.clone().cross(Z);
+      const it = nextFace(f.zone); if (!it) continue;
+      const [w, h, t] = bookSize(it, 0.3), Y = V(0, 1, 0), Z = UP.clone(), X = Y.clone().cross(Z);
       const n = 3 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(f.x - 0.45 + i * 0.45, f.y, 0.195 + t * (k + .5)), X, Y, Z, w, h, t, true);
     }
   }
 }
+}
+const restart = () => { seed = 11; chunks.clear(); placed.clear(); fixDemand.clear(); for (const z in demand) demand[z] = 0; };
+fill();   // pass 1: count shelf demand per zone and per fixture
+// the manga hall: share its shelves among Thai / English / Japanese manga and light novels in proportion to how many titles each has
+const MANGA = ['manga_en', 'manga_th', 'manga_jp', 'light_novel'];
+{
+  const P = z => byZone[z]?.length || 1, tot = MANGA.reduce((a, z) => a + (demand[z] || 0), 0), ptot = MANGA.reduce((a, z) => a + P(z), 0);
+  const want = Object.fromEntries(MANGA.map(z => [z, tot * P(z) / ptot])), have = Object.fromEntries(MANGA.map(z => [z, demand[z] || 0]));
+  const movable = LAY.fixtures.filter(f => MANGA.includes(f.zone) && f.t === 'gondola').sort((a, b) => (fixDemand.get(a) || 0) - (fixDemand.get(b) || 0));
+  for (const f of movable) {
+    const d = fixDemand.get(f) || 0, from = f.zone; if (have[from] - d < want[from]) continue;
+    const to = MANGA.reduce((b, z) => (want[z] - have[z] > want[b] - have[b] ? z : b)); if (to === from || want[to] - have[to] < d / 2) continue;
+    f.zone = to; have[from] -= d; have[to] += d;
+  }
+  restart(); fill();   // count again with the new split
+}
+for (const z in byZone) {   // at most ~3 copies of a title side by side; shelves stay at least 60% full
+  const P = byZone[z].length, D = demand[z] || 0;
+  FILL[z] = GOODS.has(z) ? 1 : clamp01(P * 3 / Math.max(1, D), 0.6, 1); REP[z] = Math.max(1, Math.ceil(D * FILL[z] / P));
+}
+console.log('copies per title', JSON.stringify(Object.fromEntries(Object.keys(byZone).map(z => [z, [byZone[z].length, demand[z] || 0, REP[z], +FILL[z].toFixed(2)]]))));
+counting = false; restart();
+fill();
 
 // ---------- instanced chunks ----------
 const box = new THREE.BoxGeometry(1, 1, 1), bookMeshes = [];
@@ -322,6 +376,12 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
+  if (e.repeat) return;
+  if (e.code === 'KeyC') doCtx();
+  if (e.code === 'KeyN') music.toggle();
+  if (menuOpen && /^Digit[1-9]$/.test(e.code)) order(+e.code.slice(5) - 1);
+  if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
+  if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
   if (!held) return;
   if (e.code === 'KeyE') putBack();
@@ -348,10 +408,11 @@ $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(true)
 $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
-$('start').addEventListener('click', () => { if (TOUCH) startTouch(); else if (wantFull && !document.fullscreenElement) enterFull(true); else controls.lock(); });
+$('start').addEventListener('click', () => { music.start(); if (TOUCH) startTouch(); else if (wantFull && !document.fullscreenElement) enterFull(true); else controls.lock(); });
 controls.addEventListener('lock', () => { $('start').style.display = 'none'; });
 controls.addEventListener('unlock', () => {
   if (readerOpen) return;
+  if (held?.carry) carry(false);
   // the browser drops pointer lock while it switches to/from full screen: that is not the visitor leaving, so re-lock on the next click
   if (performance.now() - fsSwitchT < 800 && document.fullscreenElement) { status('คลิกเพื่อเดินต่อ'); $('start').style.display = 'grid'; return; }
   if (held) putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ');
@@ -409,11 +470,11 @@ function pickUp(hit) {
 }
 function infoPanel() {
   const it = held.it, n = it.im.length;
-  const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null].filter(Boolean).join(' · ');
+  const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน', `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}`].filter(Boolean).join(' · ');
   $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${it.i}` : ''}
     ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
     <a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
-    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="back">↩ วางคืน</button></div>
+    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button><button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button><button data-a="back">↩ วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
     : `<small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
   $('info').style.display = 'block'; $('tPick').textContent = '↩ วาง';
@@ -424,27 +485,27 @@ function showImage(k) {
   texLoader.load(imgURL(it, held.img), tx => { tx.colorSpace = THREE.SRGBColorSpace; if (!held) return tx.dispose(); held.tex.push(tx); held.frontMat.map = tx; held.frontMat.needsUpdate = true; held.ry = 0; held.rx = 0; });
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function putBack() { if (held) held.dir = -1; $('info').style.display = 'none'; $('tPick').textContent = '✋ หยิบ'; }
+function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').style.display = 'none'; $('tPick').textContent = '✋ หยิบ'; }
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
-  if (held) { if (held.dir > 0) putBack(); return; }
+  if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; }
   const hit = aimed(); if (hit) pickUp(hit);
 });
-document.addEventListener('mousemove', e => { if (held && held.dir > 0 && controls.isLocked) { held.ry += e.movementX * 0.007; held.rx += e.movementY * 0.007; } });
+document.addEventListener('mousemove', e => { if (held && held.dir > 0 && !held.carry && controls.isLocked) { held.ry += e.movementX * 0.007; held.rx += e.movementY * 0.007; } });
 const camQ = new THREE.Quaternion();
-controls.addEventListener('change', () => { if (held) camera.quaternion.copy(camQ); });
+controls.addEventListener('change', () => { if (held && !held.carry) camera.quaternion.copy(camQ); });
 
 // ---------- touch: Roblox-style thumbstick wherever the left thumb lands, drag elsewhere to look, tap to pick up ----------
 let touchOn = false, jumpT = -1;
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, look = { id: null }, eul = new THREE.Euler(0, 0, 0, 'YXZ'), JR = 56;
 const jump = () => { if (jumpT < 0 && !held) jumpT = 0; };
 function startTouch() {
-  touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
+  music.start(); touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
   if (document.fullscreenEnabled && !document.fullscreenElement)
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
 function stopTouch() { touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
-function tapPick(ndc) { if (held) { if (held.dir > 0) putBack(); return; } const hit = aimed(ndc); if (hit) pickUp(hit); }
+function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } const hit = aimed(ndc); if (hit) pickUp(hit); }
 const joyAt = (x, y) => { $('joy').style.left = x - JR + 'px'; $('joy').style.top = y - JR + 'px'; };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!touchOn || e.pointerType === 'mouse') return;
@@ -457,7 +518,7 @@ addEventListener('pointermove', e => {
     joy.x = dx / JR; joy.y = dy / JR; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === look.id) {
     const dx = e.clientX - look.x, dy = e.clientY - look.y; look.x = e.clientX; look.y = e.clientY;
-    if (held) { if (held.dir > 0) { held.ry += dx * 0.012; held.rx += dy * 0.012; } return; }
+    if (held && !held.carry) { if (held.dir > 0) { held.ry += dx * 0.012; held.rx += dy * 0.012; } return; }
     eul.setFromQuaternion(camera.quaternion); eul.y -= dx * 0.006; eul.x = Math.max(-1.45, Math.min(1.45, eul.x - dy * 0.006)); camera.quaternion.setFromEuler(eul);
   }
 });
@@ -470,11 +531,11 @@ const endPointer = tap => e => {
 };
 addEventListener('pointerup', endPointer(true)); addEventListener('pointercancel', endPointer(false));
 joyAt(90, innerHeight - 110); addEventListener('resize', () => { if (joy.id === null) joyAt(90, innerHeight - 110); });
-$('tPick').onclick = () => tapPick(); $('tJump').onclick = jump; $('tMenu').onclick = stopTouch;
+$('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tMenu').onclick = stopTouch;
 $('tMap').onclick = () => { $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block'; };
 $('info').addEventListener('click', e => {
   const a = e.target.dataset?.a; if (!a || !held) return;
-  if (a === 'back') putBack(); else if (a === 'read') openReader(); else showImage(held.img + (a === 'next' ? 1 : -1));
+  if (a === 'back') putBack(); else if (a === 'carry') carry(true); else if (a === 'mark') toggleMark(); else if (a === 'read') openReader(); else showImage(held.img + (a === 'next' ? 1 : -1));
 });
 if (TOUCH && !document.fullscreenEnabled) $('fullbtn').hidden = true;
 
@@ -506,10 +567,139 @@ function drawMap(px, py, yaw) {
   mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
   for (const h of LAY.halls) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
   mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of LAY.solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
+  const star = (x, y, col) => { mctx.fillStyle = col; mctx.font = '13px sans-serif'; mctx.textAlign = 'center'; mctx.fillText('★', MX(x), MY(y) + 5); };
+  for (const m of marks) star(m.p[0], -m.p[2], '#ffcf40');
+  for (const f of window.__mpPeers?.() || []) {   // friends: coloured dot + name, their marks as stars in their colour
+    for (const m of f.marks) star(m[1], -m[3], f.col);
+    mctx.fillStyle = f.col; mctx.beginPath(); mctx.arc(MX(f.x), MY(f.y), 4.5, 0, 7); mctx.fill();
+    mctx.fillStyle = '#fff'; mctx.font = '600 11px "Leelawadee UI",sans-serif'; mctx.textAlign = 'center'; mctx.fillText(f.name + (f.up ? ' (ชั้นลอย)' : ''), MX(f.x), MY(f.y) - 8);
+  }
   mctx.fillStyle = '#ffcf70'; mctx.beginPath(); mctx.arc(MX(px), MY(py), 4, 0, 7); mctx.fill();
   mctx.strokeStyle = '#ffcf70'; mctx.beginPath(); mctx.moveTo(MX(px), MY(py)); mctx.lineTo(MX(px) + Math.sin(yaw) * -12, MY(py) - Math.cos(yaw) * 12); mctx.stroke();
 }
 const zoneOf = (x, y) => { let best = null, bd = 9; for (const f of LAY.fixtures) { const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = f.zone; } } return best; };
+
+// ---------- floors: stairs up to the glass mezzanine ----------
+const ST = LAY.stairs, MZ = LAY.mezz, SEATS = LAY.seats || [], STALLS = LAY.stalls || [], LADDERS = LAY.ladders || [];
+let lvl = 0, floorZ = 0, eyeH = 1.6, curEye = 1.6, sit = null, ladder = null, food = null, ctx = null, menuOpen = null;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const inStair = (x, y) => !!ST && x > ST.x0 && x < ST.x1 && y > ST.y0 && y < ST.y1 + 0.3;
+const stairZ = y => clamp((y - ST.y0 - 0.1) / (ST.y1 - ST.y0), 0, 1) * ST.z1;
+function canGo(x, y, fx, fy) {   // ground floor: the usual collision boxes; on the mezzanine: its deck; stairs only from the bottom or the top
+  if (inStair(x, y)) return x > ST.x0 + RAD && x < ST.x1 - RAD && (inStair(fx, fy) || (lvl ? y > ST.y1 - 0.2 : y < ST.y0 + 0.4));
+  if (lvl) return x > MZ.x0 + RAD && x < MZ.x1 - RAD && y > MZ.y0 + 0.25 && y < MZ.y1;
+  return !blocked(x, y);
+}
+const face = (a, pitch = 0) => { eul.set(pitch, a - Math.PI / 2, 0); camera.quaternion.setFromEuler(eul); camQ.copy(camera.quaternion); };   // Blender heading -> camera
+
+// ---------- rolling ladder at the double-height walls ----------
+const woodMat = lit(new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.5 }));
+const ladderMesh = new THREE.Group(); ladderMesh.visible = false; scene.add(ladderMesh);
+for (const s of [-0.24, 0.24]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 4.4, 0.05), woodMat); r.position.set(0, 2.2, s); ladderMesh.add(r); }
+for (let k = 0; k < 14; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.48), woodMat); r.position.set(0, 0.3 + k * 0.3, 0); ladderMesh.add(r); }
+
+// ---------- seats ----------
+function doSit(i) { const [x, y, a] = SEATS[i], p = camera.position; sit = { i, from: [p.x, p.z] }; p.x = x; p.z = -y; eyeH = 1.12; vel.set(0, 0, 0); face(a, -0.45); }
+function standUp() { const p = camera.position; [p.x, p.z] = sit.from; sit = null; eyeH = 1.6; }
+
+// ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
+const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
+let wallet = +(localStorage.getItem('wallet') ?? 1000);
+const STALL_TH = { fc0: 'ข้าวมันไก่', fc1: 'ก๋วยเตี๋ยวเรือ', fc2: 'ผัดไทย · หอยทอด', fc3: 'ข้าวขาหมู', fc4: 'ส้มตำ · ไก่ย่าง', fc5: 'ราเมงญี่ปุ่น', fc6: 'ข้าวแกง', fc7: 'เครื่องดื่ม · ขนมหวาน', cafe: 'คาเฟ่ BEAN & LEAF' };
+function openMenu(st) {
+  menuOpen = st; const list = FOOD[st.name] || [];
+  $('menu').innerHTML = `<b>${STALL_TH[st.name] || st.name}</b> <span class="wal">เงินในเกม ฿${wallet} (เงินสมมุติ)</span>
+    <div class="cards">${list.map((d, i) => `<button class="card" data-o="${i}"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer"><span>${touchOn ? '' : `<kbd>${i + 1}</kbd> `}${esc(d.n)}</span><em>฿${d.p}</em></button>`).join('')}</div>
+    <small>${touchOn ? 'แตะเมนูเพื่อสั่ง' : 'กดเลขเพื่อสั่ง · C ปิด'} · ภาพ: Wikimedia Commons (${[...new Set(list.map(d => d.lic).filter(Boolean))].join(', ')})</small><button class="close" data-o="x">✕</button>`;
+  $('menu').style.display = 'block';
+}
+function closeMenu() { menuOpen = null; $('menu').style.display = 'none'; }
+$('menu').addEventListener('click', e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'x') closeMenu(); else if (o != null) order(+o); });
+const plateMat = lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25 }));
+function order(i) {
+  const d = (FOOD[menuOpen?.name] || [])[i]; if (!d) return;
+  if (wallet < d.p) { flash('เงินในเกมไม่พอ'); return; }
+  wallet -= d.p; localStorage.setItem('wallet', wallet); closeMenu();
+  if (food) dropFood();
+  const g = new THREE.Group(), top = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  if (d.d) { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.13, 20), plateMat)); const t = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20), top); t.rotation.x = -Math.PI / 2; t.position.y = 0.066; g.add(t); }
+  else { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.025, 28), plateMat); g.add(pl); const t = new THREE.Mesh(new THREE.CircleGeometry(0.11, 28), top); t.rotation.x = -Math.PI / 2; t.position.y = 0.014; g.add(t); }
+  texLoader.load(d.img, tx => { tx.colorSpace = THREE.SRGBColorSpace; top.map = tx; top.needsUpdate = true; });
+  scene.add(g); food = { name: d.n, bites: 5, g, top: g.children[1] };
+  flash(`ได้ ${d.n} แล้ว · หาที่นั่งแล้วกด ${touchOn ? '😋' : 'C'} เพื่อกิน`);
+}
+function dropFood() { scene.remove(food.g); food.g.traverse(o => { o.geometry?.dispose(); if (o.material !== plateMat) { o.material?.map?.dispose(); o.material?.dispose(); } }); food = null; }
+function eat() { food.bites--; food.top.scale.setScalar(0.35 + 0.65 * food.bites / 5); if (food.bites <= 0) { flash(`อร่อย! ${food.name} หมดแล้ว 😋`); dropFood(); } }
+let flashT; function flash(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => { el.style.opacity = 0; }, 3200); }
+
+// ---------- marks: star a product; stars show over the shelf, on the map and in a list (friends see them too) ----------
+const marks = JSON.parse(localStorage.getItem('marks') || '[]');   // [{ n, p: [x, y, z] three.js position of the item }]
+const isMarked = n => marks.some(m => m.n === n);
+function pinTex(col) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = col; g.strokeStyle = '#1c140d'; g.lineWidth = 4; g.beginPath();
+  for (let k = 0; k < 10; k++) { const r = k % 2 ? 12 : 28, a = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+  g.closePath(); g.fill(); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makePin(col) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: pinTex(col), depthTest: false, transparent: true })); sp.renderOrder = 20; sp.scale.set(0.14, 0.14, 1); return sp; }
+const myPins = new Map();
+function syncPins() {
+  for (const [n, sp] of myPins) if (!isMarked(n)) { scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); myPins.delete(n); }
+  for (const m of marks) if (!myPins.has(m.n)) { const sp = makePin('#ffcf40'); sp.position.set(m.p[0], m.p[1] + 0.2, m.p[2]); scene.add(sp); myPins.set(m.n, sp); }
+  localStorage.setItem('marks', JSON.stringify(marks));
+}
+function toggleMark() {
+  if (!held) return; const n = held.it.n, i = marks.findIndex(m => m.n === n);
+  if (i >= 0) marks.splice(i, 1); else marks.push({ n, p: held.from.p.toArray().map(v => +v.toFixed(2)) });
+  syncPins(); infoPanel(); flash(i >= 0 ? 'เลิกมาร์คแล้ว' : '⭐ มาร์คไว้แล้ว — ดูรายการได้ที่ 🔖 / K');
+}
+function toggleMarks() {
+  const el = $('marks'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
+  el.innerHTML = `<b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b>` + (marks.length ? marks.map(m => { const it = items[m.n];
+    return `<div class="mk"><span>${esc(it.t.slice(0, 60))}</span><a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
+    + `<small>ดาวสีทองบนแผนที่ (M) คือของที่มาร์ค · ดาวสีอื่นคือของที่เพื่อนมาร์ค</small>`;
+  el.style.display = 'block';
+}
+$('marks').addEventListener('click', e => { const u = e.target.dataset?.u; if (u == null) return; marks.splice(marks.findIndex(m => m.n === +u), 1); syncPins(); toggleMarks(); toggleMarks(); });
+syncPins();
+
+// ---------- carry a book around (to a seat, to a friend) ----------
+function carry(on) {
+  if (!held || held.dir < 0) return; held.carry = on;
+  $('info').style.display = on ? 'none' : 'block'; $('tPick').textContent = on ? '📖 ดู' : '↩ วาง';
+  if (on) flash(`ถือ "${held.it.t.slice(0, 40)}" เดินได้แล้ว · ${touchOn ? 'แตะ 📖 ดู' : 'คลิก'} เพื่อเปิดดู`); else { camQ.copy(camera.quaternion); held.rx = held.ry = 0; }
+}
+
+// ---------- context action: sit / stand / climb / order / eat (C or the round button) ----------
+function findCtx(x, y) {
+  if (menuOpen) return { k: 'close', t: '✕ ปิดเมนู' };
+  if (sit) return food ? { k: 'eat', t: `😋 กิน (${food.bites})` } : { k: 'stand', t: '⬆ ลุก' };
+  if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
+  if (lvl || inStair(x, y)) return null;
+  const st = STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
+  let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy], i) => { const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; bi = i; } });
+  if (bi >= 0) return { k: 'sit', i: bi, t: '🪑 นั่ง' };
+  const L = LADDERS.find(L => Math.abs(x - L.x) < 0.7 && y > L.y0 && y < L.y1); if (L) return { k: 'climb', L, t: '🪜 ปีน' };
+  return null;
+}
+function showCtx() {
+  const p = camera.position; ctx = findCtx(p.x, -p.z);
+  $('tAct').style.display = ctx ? 'block' : 'none'; if (ctx) $('tAct').textContent = ctx.t;
+  $('ctx').textContent = ctx && !touchOn ? `C · ${ctx.t}` : '';
+}
+function doCtx() {
+  showCtx(); if (!ctx) return; const p = camera.position;
+  if (ctx.k === 'close') closeMenu();
+  else if (ctx.k === 'eat') eat(); else if (ctx.k === 'stand') standUp(); else if (ctx.k === 'sit') doSit(ctx.i);
+  else if (ctx.k === 'order') openMenu(ctx.st);
+  else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
+  else if (ctx.k === 'down') { ladder = null; eyeH = 1.6; ladderMesh.visible = false; p.x -= ctx.L ? 0 : 0; }
+  showCtx();
+}
+
+// ---------- background music: 12 calm music-box pieces, 5 in each bookstore and 2 for the mall, food court and restrooms ----------
+const music = new Music();
+const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn === 'asia' ? 'asia' : 'mall';
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
@@ -530,30 +720,44 @@ renderer.setAnimationLoop(() => {
     const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = m.userData.hall === ch ? (TOUCH ? 14 : 22) : (TOUCH ? 8 : 12);
     if (m.visible && d > far) m.visible = false; else if (!m.visible && d < far - 3) m.visible = true;
   }
-  if (jumpT >= 0) { jumpT += dt / 0.55; p.y = 1.6 + (jumpT < 1 ? 0.42 * Math.sin(Math.PI * jumpT) : 0); if (jumpT >= 1) jumpT = -1; }
-  if ((controls.isLocked || touchOn) && !held) {
+  if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
+  const jumpOff = jumpT >= 0 ? 0.42 * Math.sin(Math.PI * jumpT) : 0;
+  if ((controls.isLocked || touchOn) && (!held || held.carry)) {
     const sp = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92 ? 3.4 : 1.7);
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
-    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(fwd, camera.up);
-    const want = new THREE.Vector3().copy(fwd).multiplyScalar(f).addScaledVector(right, r); if (want.lengthSq() > 1) want.normalize();
-    vel.lerp(want.multiplyScalar(sp), 1 - Math.exp(-dt * 12));   // eased start/stop
-    const dx = vel.x * dt, dz = vel.z * dt;
-    if (!blocked(p.x + dx, -p.z)) p.x += dx; else vel.x = 0;
-    if (!blocked(p.x, -(p.z + dz))) p.z += dz; else vel.z = 0;
+    if (sit) { if (Math.hypot(f, r) > 0.6 && !menuOpen) standUp(); }
+    else if (ladder) {   // forward/back climbs, left/right rolls the ladder along the wall
+      const L = ladder.L; ladder.h = clamp(ladder.h + f * dt * 1.2, 1.6, 4.0); eyeH = ladder.h;
+      const y = clamp(-p.z + r * -L.nx * 1.3 * dt, L.y0, L.y1); p.z = -y; p.x = L.x; ladderMesh.position.set(L.x + L.nx * 0.34, 0, -y);
+    } else {
+      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(fwd, camera.up);
+      const want = new THREE.Vector3().copy(fwd).multiplyScalar(f).addScaledVector(right, r); if (want.lengthSq() > 1) want.normalize();
+      vel.lerp(want.multiplyScalar(sp), 1 - Math.exp(-dt * 12));   // eased start/stop
+      const dx = vel.x * dt, dz = vel.z * dt;
+      if (canGo(p.x + dx, -p.z, p.x, -p.z)) p.x += dx; else vel.x = 0;
+      if (canGo(p.x, -(p.z + dz), p.x, -p.z)) p.z += dz; else vel.z = 0;
+      if (inStair(p.x, -p.z)) { floorZ = stairZ(-p.z); lvl = floorZ > ST.z1 / 2 ? 1 : 0; } else floorZ = lvl ? MZ.z : 0;
+    }
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
-      hoverT = 0; const a = aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
-      const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : ZONE_TH[zoneOf(p.x, -p.z)];
-      $('zone').textContent = z ? 'โซน ' + z : '';
+      hoverT = 0; const a = held ? null : aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
+      const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
+      $('zone').textContent = (z ? (lvl ? 'ชั้นลอย · ' : 'โซน ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
+      music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
     }
+  }
+  curEye += (eyeH - curEye) * Math.min(1, dt * 8); p.y = floorZ + curEye + jumpOff;
+  if (food) {   // plate in hand while walking; on the table in front when seated
+    if (sit) { const [x, y, a] = SEATS[sit.i]; food.g.position.set(x + Math.cos(a) * 0.42, 0.775, -(y + Math.sin(a) * 0.42)); food.g.quaternion.identity(); }
+    else { food.g.position.copy(p).add(new THREE.Vector3(-0.17, -0.3, -0.45).applyQuaternion(camera.quaternion)); food.g.rotation.set(0, 0, 0); }
   }
   if (held) {
     $('hover').textContent = '';
     held.t = Math.min(1, Math.max(0, held.t + held.dir * dt * 2.6));
     const e = held.t * held.t * (3 - 2 * held.t);
-    const tgtP = camera.position.clone().add(new THREE.Vector3(0, -0.02, -held.dist).applyQuaternion(camera.quaternion));
-    const tgtQ = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(held.rx, held.ry, 0)));
+    const tgtP = camera.position.clone().add((held.carry ? new THREE.Vector3(0.2, -0.26, -0.5) : new THREE.Vector3(0, -0.02, -held.dist)).applyQuaternion(camera.quaternion));
+    const tgtQ = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(held.carry ? new THREE.Euler(-0.9, 0.35, 0) : new THREE.Euler(held.rx, held.ry, 0)));
     held.obj.position.lerpVectors(held.from.p, tgtP, e); held.obj.quaternion.slerpQuaternions(held.from.q, tgtQ, e);
     if (held.dir < 0 && held.t === 0) {
       held.mesh.setMatrixAt(held.i, held.m); held.mesh.instanceMatrix.needsUpdate = true; scene.remove(held.obj);
@@ -563,4 +767,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
-window.__dbg = { scene, camera, items, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes };
+// what friends see of me, and helpers mp.js uses to draw them
+const coverTex = n => { const it = items[n]; if (!it || it.c < 0) return null; const [l, u0, v0] = cellC(it.c), tx = (l ? cv1 : cv0).clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true; return tx; };
+const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
+window.__dbg = { scene, camera, items, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, sit, ladder, food, ctx, menuOpen }; } };

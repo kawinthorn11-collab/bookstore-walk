@@ -2,11 +2,15 @@
 
 A walkable 3D bookstore in the browser (three.js), laid out after two large Bangkok bookstores in one mall: a manga & comics hall, a books hall with stationery and art supplies,
 a coffee bar and an event space, a third wide-aisle book hall, a light-oak store with niche shelving, a glass mezzanine and a leaf-print ceiling,
-plus a food court and restrooms.
+plus a mall corridor with a patterned marble floor and six more shops (toys, stationery, character goods, gifts, home goods, a café), a food court and restrooms.
 
-- WASD + mouse to walk, Shift to run, Space to jump, M for the map
+- WASD + mouse to walk, Shift to run, Space to jump, M for the map (friends and starred products show on it)
+- C: sit on any chair or bench, climb the rolling ladder at the double-height walls, order at a food stall or the café (play money, real dish photos from Wikimedia Commons), eat at the table. Stairs lead up to the glass mezzanine.
+- Q: carry the book you picked up (walk to a seat and read). K: star a product; stars show over the shelf, on the map and in a list.
+- Music: 12 calm music-box pieces played live in the browser (A = 432 Hz tuning, soft binaural pad), 5 per bookstore and 2 for the mall; N turns it off.
 - Phones and tablets: touch controls, Roblox style. Thumbstick under the left thumb (push all the way to run), drag on the right to look, tap a book to pick it up, round buttons for jump and pick up / put back. Phones load half-size shelf textures.
 - Click any book or product to pick it up; move the mouse to turn it; ← → for its other photos (back cover / other angles, where the store has them); R for a sample (Google Books preview, only where the publisher allows one)
-- 33,754 real items: 21,500 from the public online catalogue of Books Kinokuniya Thailand and 12,254 more from Asia Books (titles already in the first catalogue left out). Pick one up and press B to open its page in that store. Covers and product images belong to their publishers and brand owners. Not affiliated with either store.
-- Walk together: enter a name, click "invite" and send the link; friends who open it appear in the store (peer-to-peer WebRTC via Trystero, no server).
+- About 49,500 real items: 32,168 from the public online catalogue of Books Kinokuniya Thailand and 17,354 more from Asia Books (titles already in the first catalogue left out). Pick one up and press B to open its page in that store. Covers and product images belong to their publishers and brand owners. Not affiliated with either store.
+- Everyone who opens the site walks the same store (up to 20 per room, then the next room): figures with name tags, the book each one holds, who is sitting and eating, their starred products (peer-to-peer WebRTC via Trystero, no server).
+- Every title has one place on the shelves; series stand together in volume order; when a zone has more shelf than titles, a title gets a few copies side by side.
 - Room modelled in Blender with Poly Haven CC0 assets. The first version is at /v1/.
