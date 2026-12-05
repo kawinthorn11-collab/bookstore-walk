@@ -1,317 +1,406 @@
-// main.js: walk through the bookstore and pick up real books.
-// room.glb = shelves, rib vault, tables and signs exported from Blender (bookstore_build.py NOBOOKS=1 + export_room.py).
-// Books are placed here, by zone, from ../catalog/catalog.json (real items on sale at Kinokuniya Thailand) with their
-// downloaded covers (../catalog/covers/<id>.jpg). Shelf copies use one cover+spine atlas; a picked book loads its full cover.
-// Layout numbers mirror bookstore_build.py (Blender: X right, Y into the store, Z up). B() converts to three.js (Y up).
+// main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
+// photos and open a sample (Google Books preview, where one exists).
+// Data: layout.json (fixtures, collisions, downlight grids; Blender coords X right, Y into the store, Z up),
+// items.json (real items, shelf atlas cells, image paths on the Kinokuniya Thailand CDN), atlas/*.jpg, room.glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const B = (x, y, z) => new THREE.Vector3(x, z, -y);
+const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
-const COVERS = './covers/';
+const status = s => { $('load').textContent = s; };
 
-// ---------- zones (must match the signs in bookstore_build.py) ----------
-const ZONE_TH = { thai_fiction: 'นิยายไทย', thai_general: 'หนังสือไทย', english_fiction: 'นิยายต่างประเทศ', mystery_fantasy: 'สืบสวน · แฟนตาซี',
-  business: 'ธุรกิจ · การลงทุน', art_design: 'ศิลปะ · การออกแบบ', food_travel: 'อาหาร · ท่องเที่ยว', manga: 'การ์ตูน', japanese: 'หนังสือญี่ปุ่น',
-  chinese: 'หนังสือจีน', children: 'หนังสือเด็ก', science_history: 'วิทยาศาสตร์ · ประวัติศาสตร์', toys: 'ของเล่น · ของสะสม', stationery: 'เครื่องเขียน' };
-const ROW_R = ['thai_fiction', 'thai_fiction', 'thai_fiction', 'thai_general', 'thai_general', 'thai_general', 'manga', 'manga', 'manga', 'manga', 'toys', 'toys'];
-const ROW_L = ['english_fiction', 'english_fiction', 'english_fiction', 'mystery_fantasy', 'mystery_fantasy', 'mystery_fantasy', 'business', 'business', 'business', 'science_history', 'science_history', 'science_history'];
-// typical book height (m) per zone: tankobon manga and Japanese bunko are small, art books and picture books are big
-const ZONE_H = { manga: [0.18, 0.19], japanese: [0.15, 0.19], chinese: [0.2, 0.23], art_design: [0.24, 0.29], children: [0.2, 0.28], food_travel: [0.22, 0.27] };
+// ---------- data ----------
+status('กำลังโหลดข้อมูลร้าน…');
+const [LAY, DATA] = await Promise.all([fetch('./layout.json').then(r => r.json()), fetch('./items.json').then(r => r.json())]);
+const { cdn: CDN, S, SW, SH, CW, CH, items } = DATA;
+const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ', manga_th: 'การ์ตูนไทย', manga_jp: 'การ์ตูนญี่ปุ่น', light_novel: 'ไลท์โนเวล', jump_shop: 'สินค้าคาแรกเตอร์',
+  toys: 'ของเล่น · ของสะสม', thai_fiction: 'วรรณกรรม', thai_nonfiction: 'หนังสือไทยทั่วไป', english_fiction: 'นิยายต่างประเทศ', mystery_fantasy: 'สืบสวน · แฟนตาซี',
+  business: 'ธุรกิจ · การลงทุน', self_psych: 'พัฒนาตนเอง · จิตวิทยา', science_history: 'วิทยาศาสตร์ · ประวัติศาสตร์', art_design: 'ศิลปะ · การออกแบบ',
+  food_travel: 'อาหาร · ท่องเที่ยว', children: 'หนังสือเด็ก', japanese: 'หนังสือญี่ปุ่น', chinese: 'หนังสือจีน', languages: 'ภาษา · เตรียมสอบ', stationery: 'เครื่องเขียน · อุปกรณ์ศิลปะ' };
+const ZONE_H = { manga_en: [0.18, 0.2], manga_th: [0.17, 0.19], manga_jp: [0.17, 0.19], light_novel: [0.15, 0.19], japanese: [0.15, 0.21], chinese: [0.2, 0.23],
+  art_design: [0.24, 0.29], children: [0.19, 0.28], food_travel: [0.22, 0.27] };
+const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel']);
+items.forEach((it, i) => { it.n = i; });
 
-// ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
-document.body.prepend(renderer.domElement);
+// ---------- renderer ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 60);
-camera.position.copy(B(-0.6, -1.6, 1.6)); camera.lookAt(B(0, 10, 1.4));
-scene.add(new THREE.HemisphereLight(0xfff0dc, 0x40291a, 0.8));
-for (const x of [-4.5, 0, 4.5]) for (const y of [1.5, 9, 16.5, 24]) {   // warm downlight pools along the aisles
-  const l = new THREE.PointLight(0xffd9a8, 7, 11, 1.5); l.position.copy(B(x, y, 3.9)); scene.add(l);
-}
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.18;
+scene.add(new THREE.HemisphereLight(0xffe9cf, 0x3a2617, 0.55));
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.03, 70);
+camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-// ---------- load catalog + covers ----------
-const catalog = await (await fetch('./catalog.json')).json();
-const items = [];
-for (const [zone, list] of Object.entries(catalog)) for (const p of list) items.push({ ...p, zone, idx: items.length });
-const byZone = {}; for (const it of items) (byZone[it.zone] ||= []).push(it);
-let loaded = 0;
-await Promise.all(items.map(it => new Promise(res => {
-  const im = new Image(); im.onload = () => { it.im = im; it.aspect = im.naturalWidth / im.naturalHeight; $('load').textContent = `กำลังโหลดปก ${++loaded}/${items.length}`; res(); };
-  im.onerror = () => { it.aspect = 0.68; res(); }; im.src = COVERS + it.id + '.jpg';
-})));
-
-// ---------- atlas: cover (CW x CH) + spine (SW x CH) per cell ----------
-const AT = 4096, CW = 128, SW = 40, CH = 192, PERROW = Math.floor(AT / (CW + SW)), PERAT = PERROW * Math.floor(AT / CH);
-const atlases = [];
-const tmp = document.createElement('canvas'); tmp.width = tmp.height = 8; const tg = tmp.getContext('2d', { willReadFrequently: true });
-function avg(im, sx, sw) { tg.clearRect(0, 0, 8, 8); tg.drawImage(im, sx, 0, sw, im.naturalHeight, 0, 0, 8, 8); const d = tg.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } return [r / 64, g / 64, b / 64]; }
-function drawSpine(g, it, x, y, w, h) {
-  const [r, gg, b] = it.spineRGB; g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(x, y, w, h);
-  const light = (r * .3 + gg * .59 + b * .11) > 140; g.fillStyle = light ? '#1a1410' : '#f6efe2';
-  g.save(); g.translate(x + w / 2, y + h * .06); g.rotate(Math.PI / 2); g.textBaseline = 'middle';
-  const title = it.title.replace(/\s*[:(（\[].*$/, '').slice(0, 60);
-  let fs = Math.round(w * .5); g.font = `600 ${fs}px "Leelawadee UI","Yu Gothic","Microsoft YaHei",sans-serif`;
-  while (g.measureText(title).width > h * .7 && fs > w * .26) { fs--; g.font = `600 ${fs}px "Leelawadee UI","Yu Gothic","Microsoft YaHei",sans-serif`; }
-  g.fillText(title, 0, 0, h * .7);
-  g.font = `${Math.round(w * .28)}px "Leelawadee UI","Segoe UI",sans-serif`; g.globalAlpha = .8; g.fillText((it.vendor || '').slice(0, 18), h * .74, 0, h * .2);
-  g.restore(); g.globalAlpha = 1;
-}
-for (const it of items) {
-  const a = Math.floor(it.idx / PERAT), k = it.idx % PERAT, px = (k % PERROW) * (CW + SW), py = Math.floor(k / PERROW) * CH;
-  if (!atlases[a]) { const c = document.createElement('canvas'); c.width = c.height = AT; atlases[a] = c; }
-  const g = atlases[a].getContext('2d');
-  it.spineRGB = it.im ? avg(it.im, 0, Math.max(2, it.im.naturalWidth * .06)) : [120, 90, 60];
-  it.bodyRGB = it.im ? avg(it.im, 0, it.im.naturalWidth) : [120, 90, 60];
-  if (it.im) g.drawImage(it.im, px, py, CW, CH); else { g.fillStyle = '#7a5a3c'; g.fillRect(px, py, CW, CH); }
-  drawSpine(g, it, px + CW, py, SW, CH);
-  it.atlas = a; it.cell = [px / AT, 1 - (py + CH) / AT];
-}
-const atlasTex = atlases.map(c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; return t; });
-
-// ---------- book material: one unit box, faces picked in the shader ----------
-// local axes: X across the cover, Y up the spine, Z through the thickness. +Z front cover, -Z back, -X spine, rest = page edges.
-function bookMaterial(tex) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.atlas = { value: tex };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec2 aCell; attribute vec3 aCol; attribute float aKind; varying vec3 vLoc; varying vec3 vLN; varying vec2 vCell; varying vec3 vCol; varying float vKind;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vLoc = position; vLN = normal; vCell = aCell; vCol = aCol; vKind = aKind;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D atlas; varying vec3 vLoc; varying vec3 vLN; varying vec2 vCell; varying vec3 vCol; varying float vKind;`)
-      .replace('#include <map_fragment>', `
-      vec2 cs = vec2(${(CW / AT).toFixed(6)}, ${(CH / AT).toFixed(6)}), ss = vec2(${(SW / AT).toFixed(6)}, cs.y);
-      vec2 pad = vec2(1.0 / ${AT}.0);
-      vec3 c;
-      if (vLN.z > 0.5) c = texture2D(atlas, vCell + pad + vec2(vLoc.x + 0.5, vLoc.y + 0.5) * (cs - 2.0 * pad)).rgb;
-      else if (vLN.z < -0.5) c = vKind > 0.5 ? texture2D(atlas, vCell + pad + vec2(0.5 - vLoc.x, vLoc.y + 0.5) * (cs - 2.0 * pad)).rgb : vCol * 0.85;
-      else if (vLN.x < -0.5) c = vKind > 0.5 ? vCol : texture2D(atlas, vCell + vec2(cs.x, 0.0) + pad + vec2(vLoc.z + 0.5, vLoc.y + 0.5) * (ss - 2.0 * pad)).rgb;
-      else c = vKind > 0.5 ? vCol : vec3(0.80, 0.76, 0.68) * (0.9 + 0.1 * sin((vLN.x > 0.5 ? vLoc.z : vLoc.z + vLoc.x) * 900.0));
-      diffuseColor.rgb *= c;`);
+// ---------- Kinokuniya-style light: warm downlight pools from the ceiling grids, evaluated per pixel ----------
+// Each grid is regular, so a surface only sums its nearest 3x3 lights: no real-time light objects, steady 60 fps.
+const G = LAY.lights;
+const lightUniforms = { uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) }, uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) } };
+const LIGHT_GLSL = `
+  uniform vec4 uGrid[${G.length}]; uniform vec3 uGridN[${G.length}]; varying vec3 vWP;
+  vec3 downlights(vec3 wp, vec3 n) {
+    vec3 acc = vec3(0.0); vec2 bp = vec2(wp.x, -wp.z);
+    for (int g = 0; g < ${G.length}; g++) {
+      vec4 G4 = uGrid[g]; vec3 N = uGridN[g];
+      vec2 f = (bp - G4.xz) / G4.yw;
+      if (f.x < -1.0 || f.y < -1.0 || f.x > N.x || f.y > N.y) continue;
+      vec2 c = floor(f + 0.5);
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 ij = clamp(c + vec2(i, j), vec2(0.0), N.xy - 1.0);
+        vec3 lp = vec3(G4.x + ij.x * G4.y, N.z - 0.05, -(G4.z + ij.y * G4.w));
+        vec3 L = lp - wp; float d2 = dot(L, L); vec3 l = L * inversesqrt(d2);
+        float cone = smoothstep(0.62, 0.93, l.y);                       // ~60 degree beam, soft edge
+        acc += cone * max(dot(n, l), 0.0) / (0.6 + d2);
+      }
+      break;   // grids don't overlap: only the hall we're in
+    }
+    return acc * vec3(1.0, 0.8, 0.58);
+  }`;
+function lit(mat, extra) {   // add the downlight term to a standard material (and run an optional extra patch)
+  if (mat.userData.lit) return mat; mat.userData.lit = true;   // several merged groups can share one material
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    Object.assign(sh.uniforms, lightUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 wpp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpp = instanceMatrix * wpp;
+        #endif
+        vWP = (modelMatrix * wpp).xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + LIGHT_GLSL)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directDiffuse += 3.2 * downlights(vWP, normalize(inverseTransformDirection(normal, viewMatrix))) * BRDF_Lambert(material.diffuseColor);`);
+    if (extra) extra(sh);
+    if (prev) prev(sh, r);
   };
-  return m;
+  mat.customProgramCacheKey = () => 'lit' + (extra ? extra.name : '');
+  return mat;
 }
+
+// ---------- shelf atlases ----------
+status('กำลังโหลดภาพสันหนังสือและปก…');
+const texLoader = new THREE.TextureLoader();
+const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = true; res(t); }, undefined, () => res(null)));
+const [sp0, sp1, cv0, cv1] = await Promise.all(['spine0', 'spine1', 'cover0', 'cover1'].map(n => loadTex(`./atlas/${n}.jpg`)));
+const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
+const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
+const cellC = c => { if (c < 0) return [-1, 0, 0]; const l = Math.floor(c / CPL), k = c % CPL, cols = Math.floor(S / CW); return [l, (k % cols) * CW / S, 1 - (Math.floor(k / cols) * CH + CH) / S]; };
+
+function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z back, -X spine, other faces page edges (books) or packaging (goods)
+  Object.assign(sh.uniforms, { tS0: { value: sp0 }, tS1: { value: sp1 }, tC0: { value: cv0 }, tC1: { value: cv1 } });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+    attribute vec3 aS; attribute vec3 aC; attribute vec3 aCol; attribute vec3 aBody; attribute float aKind;
+    varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+    vLoc = position; vLN = normal; vS = aS; vC = aC; vCol = aCol; vBody = aBody; vKind = aKind;`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    uniform sampler2D tS0, tS1, tC0, tC1;
+    varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;
+    vec3 cover(vec2 f) { vec2 cs = vec2(${(CW / S).toFixed(7)}, ${(CH / S).toFixed(7)}), p = vec2(0.6 / ${S}.0);
+      vec2 uv = vC.yz + p + f * (cs - 2.0 * p); return vC.x < 0.5 ? texture2D(tC0, uv).rgb : texture2D(tC1, uv).rgb; }
+    vec3 spine(vec2 f) { vec2 cs = vec2(${(SW / S).toFixed(7)}, ${(SH / S).toFixed(7)}), p = vec2(0.6 / ${S}.0);
+      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : texture2D(tS1, uv).rgb; }`)
+    .replace('#include <map_fragment>', `
+    vec3 c; bool hasC = vC.x > -0.5; vec2 fy = vec2(0.0, vLoc.y + 0.5);
+    if (vLN.z > 0.5) c = hasC ? cover(vec2(vLoc.x + 0.5, fy.y)) : vBody;
+    else if (vLN.z < -0.5) c = (vKind > 0.5 && hasC) ? cover(vec2(0.5 - vLoc.x, fy.y)) : vBody * 0.82;
+    else if (vLN.x < -0.5) c = vKind > 0.5 ? vBody : spine(vec2(vLoc.z + 0.5, fy.y));
+    else c = vKind > 0.5 ? vBody * 0.9 : vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * sin((vLN.x > 0.5 ? vLoc.z : vLoc.z + vLoc.x) * 900.0));
+    diffuseColor.rgb *= c;`);
+}
+const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch);
 
 // ---------- placement ----------
-const slots = [[], []];   // per atlas: {m: Matrix4, it, dims, kind}
-const UP = new THREE.Vector3(0, 0, 1);   // Blender up
-const _m = new THREE.Matrix4();
-let seed = 7; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick = a => a[(R() * a.length) | 0];
-const isBox = it => it.type === 'nonbook';
-function put(it, center, X, Y, Z, w, h, t) {   // vectors in Blender coords; X×Y must equal Z
-  _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(new THREE.Vector3(w, h, t)).setPosition(B(center.x, center.y, center.z));
-  slots[it.atlas].push({ m: _m.clone(), it, dims: [w, h, t], kind: isBox(it) ? 1 : 0 });
-}
-function bookSize(it, maxH, maxW = 0.29) {
-  const [h0, h1] = ZONE_H[it.zone] || [0.2, 0.25];
-  let h = Math.min(maxH, h0 + R() * (h1 - h0)), w = h * (it.aspect || 0.68);
-  if (w > maxW) { w = maxW; h = w / it.aspect; }
-  const t = it.zone === 'manga' || it.zone === 'japanese' ? 0.012 + R() * 0.008 : it.zone === 'children' && R() < .5 ? 0.008 + R() * 0.006 : 0.016 + R() * 0.03;
-  return [w, h, t];
-}
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
+let seed = 11; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const byZone = {}, faceZone = {};
+for (const it of items) { (byZone[it.z] ||= []).push(it); if (it.c >= 0) (faceZone[it.z] ||= []).push(it); }
+for (const z in byZone) byZone[z].sort(() => R() - 0.5);
+const cursor = {}, fcursor = {};
+const nextItem = z => { const p = byZone[z]; cursor[z] = ((cursor[z] ?? -1) + 1) % p.length; return p[cursor[z]]; };
+const nextFace = z => { const p = faceZone[z] || byZone[z]; fcursor[z] = ((fcursor[z] ?? -1) + 1) % p.length; return p[fcursor[z]]; };
+const UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * x + Math.cos(rz) * y, 0);
-// one shelf: local x from x0 to x1 at depth side s (front edge s*D), height z; frame at (ox, oy) turned rz
+const CHUNK = 7, chunks = new Map(), placed = new Set();
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3();
+function put(it, c, X, Y, Z, w, h, t) {   // Blender-space centre and basis (X x Y = Z), size w x h x t
+  _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(_s.set(w, h, t)).setPosition(B(c.x, c.y, c.z));
+  const key = Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK);
+  if (!chunks.has(key)) chunks.set(key, []);
+  chunks.get(key).push({ m: _m.clone(), it, dims: [w, h, t] }); placed.add(it.n);
+}
+const isBox = it => it.k === 1;
+function bookSize(it, maxH, maxW = 0.29) {
+  const [h0, h1] = ZONE_H[it.z] || [0.2, 0.25];
+  let h = Math.min(maxH, h0 + R() * (h1 - h0)), w = h * (it.a || 0.68);
+  if (w > maxW) { w = maxW; h = w / it.a; }
+  const t = THIN.has(it.z) ? 0.011 + R() * 0.008 : it.z === 'children' && R() < .4 ? 0.008 + R() * 0.006 : 0.015 + R() * 0.03;
+  return [w, Math.max(0.08, h), t];
+}
+function standing(it, base, n, maxH, depthAvail, lean) {   // face-out book or a product box, front toward n; returns width used
+  let hh, w, d;
+  if (isBox(it)) { hh = Math.min(maxH, 0.09 + R() * 0.18); w = hh * it.a; if (w > 0.32) { w = 0.32; hh = w / it.a; } d = Math.min(depthAvail - 0.02, Math.max(0.03, w * (0.3 + R() * 0.6))); }
+  else { [w, hh] = bookSize(it, maxH); d = 0.022; }
+  const a = isBox(it) ? 0 : lean;
+  const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
+  const copies = isBox(it) ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1 + (R() * 3 | 0);
+  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d);
+  return w;
+}
 function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
-  const L = rot(rz, 1, 0), n = rot(rz, 0, s), at = (lx, ly, lz) => { const p = rot(rz, lx, ly); return V(ox + p.x, oy + p.y, lz); };
-  const pool = byZone[zone]; let x = x0 + R() * 0.02;
+  const n = rot(rz, 0, s), at = (lx, ly, lz) => { const p = rot(rz, lx, ly); return V(ox + p.x, oy + p.y, lz); };
+  let x = x0 + R() * 0.02;
   while (x < x1 - 0.03) {
-    const it = pick(pool);
-    if (isBox(it) || faceOut) {   // toys / stationery / face-out book: front toward the aisle
-      let hh = Math.min(maxH, isBox(it) ? 0.1 + R() * 0.17 : bookSize(it, maxH)[1]), w = hh * it.aspect;
-      if (w > 0.3) { w = 0.3; hh = w / it.aspect; }
-      const d = isBox(it) ? Math.min(0.24, Math.max(0.04, w * (0.3 + R() * 0.6))) : 0.02;
-      const copies = 1 + (R() * 2 | 0);
-      if (x + w > x1) break;
-      const lean = isBox(it) ? 0 : 0.2, Y = UP.clone().multiplyScalar(Math.cos(lean)).addScaledVector(n, -Math.sin(lean)), Z = n.clone().multiplyScalar(Math.cos(lean)).addScaledVector(UP, Math.sin(lean)), X = Y.clone().cross(Z);
-      for (let c = 0; c < copies; c++) {   // copies stacked behind the front one
-        const base = at(x + w / 2, s * (D - 0.03 - d / 2 - c * (d + 0.01)), z);
-        if (Math.abs(D - 0.03 - d / 2 - c * (d + 0.01)) > D) break;
-        put(it, base.addScaledVector(Y, hh / 2).addScaledVector(Z, isBox(it) ? 0 : -d / 2), X, Y, Z, w, hh, d);
+    const goods = zone === 'toys' || zone === 'jump_shop' || zone === 'stationery';
+    if (faceOut || goods) {
+      const it = goods ? nextItem(zone) : nextFace(zone);
+      if (isBox(it) || faceOut) {
+        const wEst = isBox(it) ? 0.33 : 0.25; if (x + 0.06 > x1) break;
+        const w = standing(it, at(Math.min(x + 0.12, x1 - 0.12), s * (D - 0.02), z), n, maxH, D - 0.04, 0.2);
+        x += Math.min(wEst, w) + 0.02 + R() * 0.03; continue;
       }
-      x += w + 0.02 + R() * 0.03; continue;
+      // books in goods zones fall through to spine-out
+      placeSpine(it); continue;
     }
     if (R() < 0.03) { x += 0.04 + R() * 0.05; continue; }
-    const [w, h, t] = bookSize(it, maxH), copies = 1 + (R() * 3.2 | 0);
-    for (let c = 0; c < copies && x + t < x1; c++) {   // spine out: book -X = aisle normal
-      const X = n.clone().negate(), Y = UP.clone(), Z = X.clone().cross(Y);
-      put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.0015;
+    placeSpine(nextItem(zone));
+    function placeSpine(it) {
+      const [w, h, t] = bookSize(it, maxH), copies = 1 + (R() * 2.6 | 0);
+      for (let c = 0; c < copies && x + t < x1; c++) {
+        const X = n.clone().negate(), Y = UP.clone(), Z = X.clone().cross(Y);
+        put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.0015;
+      }
+      if (copies && x + t >= x1) x = x1;
     }
   }
 }
-function gondola(zone, ox, oy, rz, bays, H, sides) {
-  const levels = []; for (let i = 0; i < 12; i++) { const z = 0.13 + i * 0.33; if (z < H - 0.25) levels.push(z); }
-  for (const s of sides) for (let b = 0; b < bays; b++) levels.forEach((z, li) =>
-    shelf(zone, ox, oy, rz, b * 0.9 + 0.02, (b + 1) * 0.9 - 0.02, s, 0.34, z, 0.3, (li === 2 || li === 3) && R() < 0.3));
-}
-function endcap(zone, ox, oy, rz) {   // four face-out shelves facing the main aisle (local -x)
-  for (const z of [0.13, 0.5, 0.87, 1.24]) shelf(zone, ox - Math.cos(rz) * 0.15, oy - Math.sin(rz) * 0.15, rz + Math.PI / 2, -0.34, 0.34, 1, 0.15, z, 0.32, true);
-}
-function table(zone, cx, cy) {
-  const pool = byZone[zone], flat = (px, py, z, n) => {
-    const it = pick(pool), [w, h, t] = bookSize(it, 0.3), a = (R() - .5) * .08;
-    const Y = V(-Math.sin(a), Math.cos(a), 0), Z = UP.clone(), X = Y.clone().cross(Z);
-    for (let i = 0; i < n; i++) put(it, V(px, py, z + t * (i + .5)), X, Y, Z, w, h, t);
-  };
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) flat(cx - 0.55 + i * 0.367, cy + (j - 0.5) * 0.42, 0.74, 2 + (R() * 4 | 0));
-  for (let i = 0; i < 3; i++) flat(cx - 0.45 + i * 0.45, cy, 0.195, 3 + (R() * 4 | 0));
-  for (let i = 0; i < 3; i++) {   // easel books at the front edge, facing the entrance
-    const it = pick(pool), [w, h] = bookSize(it, 0.26), a = 0.21, n = V(0, -1, 0);
-    const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
-    put(it, V(cx - 0.5 + i * 0.5, cy - 0.475 + 0.11, 0.75).addScaledVector(Y, h / 2), X, Y, Z, w, h, 0.02);
+for (const f of LAY.fixtures) {
+  if (f.t === 'gondola') {
+    const lv = []; for (let i = 0; i < 12; i++) { const z = 0.13 + i * 0.33; if (z < f.H - 0.25) lv.push(z); }
+    for (const s of f.sides) for (let b = 0; b < f.bays; b++) lv.forEach((z, li) =>
+      shelf(f.zone, f.x, f.y, f.rz, b * 0.9 + 0.02, (b + 1) * 0.9 - 0.02, s, 0.34, z, 0.3, li >= 2 && li <= 3 + (f.H > 2 ? 1 : 0) && R() < f.face));
+  } else if (f.t === 'endcap') {
+    for (const z of [0.13, 0.5, 0.87, 1.24]) shelf(f.zone, f.x - Math.cos(f.rz) * 0.15, f.y - Math.sin(f.rz) * 0.15, f.rz + Math.PI / 2, -0.34, 0.34, 1, 0.15, z, 0.33, true);
+  } else if (f.t === 'case') {
+    for (const z of f.levels) for (const s of [-1, 1]) shelf(f.zone, f.x - 0.72, f.y, 0, 0, 1.44, s, 0.25, z, 0.34, true);
+  } else if (f.t === 'table') {
+    const goods = f.zone === 'stationery' || f.zone === 'toys' || f.zone === 'jump_shop';
+    const nx = Math.max(2, Math.round((f.w - 0.3) / 0.36)), top = f.h;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < 2; j++) {
+      const px = f.x - f.w / 2 + 0.2 + i * (f.w - 0.4) / (nx - 1), py = f.y + (j - 0.5) * f.d * 0.45;
+      const it = goods ? nextItem(f.zone) : nextFace(f.zone);
+      if (isBox(it)) { standing(it, V(px, py + (j ? 0.12 : -0.12) * 0, top), V(0, -1, 0), 0.25, 0.3, 0); continue; }
+      const [w, h, t] = bookSize(it, 0.3), a = (R() - .5) * .08, Y = V(-Math.sin(a), Math.cos(a), 0), Z = UP.clone(), X = Y.clone().cross(Z);
+      const n = 2 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(px, py, top + t * (k + .5)), X, Y, Z, w, h, t);
+    }
+    if (!goods) for (let i = 0; i < 3; i++) {   // lower shelf stacks
+      const it = nextFace(f.zone), [w, h, t] = bookSize(it, 0.3), Y = V(0, 1, 0), Z = UP.clone(), X = Y.clone().cross(Z);
+      const n = 3 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(f.x - 0.45 + i * 0.45, f.y, 0.195 + t * (k + .5)), X, Y, Z, w, h, t);
+    }
   }
 }
-const X0 = -8.2, X1 = 8.2, Y1 = 26.5;
-for (let i = 0; i < 12; i++) {
-  const y = 1.6 + i * 2.0;
-  gondola(ROW_R[i], 1.9, y, 0, 3, 1.75, [1, -1]); endcap(ROW_R[i], 1.9, y, 0);
-  gondola(ROW_L[i], -1.9, y, Math.PI, 3, 1.75, [1, -1]); endcap(ROW_L[i], -1.9, y, Math.PI);
-}
-for (let i = 0; i < 7; i++) {
-  const y = -1.4 + i * 3.6;
-  gondola(y + 1.8 < 9 ? 'japanese' : y + 1.8 < 18 ? 'chinese' : 'stationery', X1 - 0.2, y, Math.PI / 2, 4, 2.4, [1]);
-  gondola(y + 1.8 < 12 ? 'art_design' : 'food_travel', X0 + 0.2, y + 3.6, -Math.PI / 2, 4, 2.4, [1]);
-}
-for (let i = 0; i < 4; i++) gondola(i < 2 ? 'children' : 'toys', -3.6 + i * 3.6, Y1 - 0.2, Math.PI, 4, 2.4, [1]);
-[['thai_fiction', 3.0], ['english_fiction', 7.6], ['manga', 12.2], ['children', 16.8]].forEach(([z, y]) => table(z, 0, y));
 
-// ---------- instanced meshes ----------
-const box = new THREE.BoxGeometry(1, 1, 1);
-const bookMeshes = slots.map((list, a) => {
-  if (!list.length) return null;
-  const g = box.clone(), n = list.length;
-  const cell = new Float32Array(n * 2), col = new Float32Array(n * 3), kind = new Float32Array(n);
-  const mesh = new THREE.InstancedMesh(g, bookMaterial(atlasTex[a]), n);
-  const lin = new THREE.Color();
+// ---------- instanced chunks ----------
+const box = new THREE.BoxGeometry(1, 1, 1), bookMeshes = [];
+const lin = (rgb, out, o) => { const c = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); out[o] = c.r; out[o + 1] = c.g; out[o + 2] = c.b; };
+let total = 0;
+for (const list of chunks.values()) {
+  const g = box.clone(), n = list.length; total += n;
+  const aS = new Float32Array(n * 3), aC = new Float32Array(n * 3), aCol = new Float32Array(n * 3), aBody = new Float32Array(n * 3), aKind = new Float32Array(n);
+  const mesh = new THREE.InstancedMesh(g, bookMat, n);
   list.forEach((s, i) => {
-    mesh.setMatrixAt(i, s.m); cell.set(s.it.cell, i * 2); kind[i] = s.kind;
-    const rgb = s.kind ? s.it.bodyRGB : s.it.spineRGB; lin.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); col.set([lin.r, lin.g, lin.b], i * 3);
+    mesh.setMatrixAt(i, s.m); aS.set(cellS(s.it.n), i * 3); aC.set(cellC(s.it.c), i * 3); aKind[i] = s.it.k;
+    lin(s.it.sp, aCol, i * 3); lin(s.it.bd, aBody, i * 3);
   });
-  g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 2)); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(col, 3)); g.setAttribute('aKind', new THREE.InstancedBufferAttribute(kind, 1));
-  mesh.userData.slots = list; mesh.computeBoundingSphere(); scene.add(mesh); return mesh;
-}).filter(Boolean);
-console.log('placed', slots[0].length + slots[1].length, 'books/items from', items.length, 'titles');
+  for (const [k, a, sz] of [['aS', aS, 3], ['aC', aC, 3], ['aCol', aCol, 3], ['aBody', aBody, 3], ['aKind', aKind, 1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, sz));
+  mesh.userData.slots = list; mesh.computeBoundingSphere(); mesh.computeBoundingBox(); scene.add(mesh); bookMeshes.push(mesh);
+}
+console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real items on display;', bookMeshes.length, 'chunks');
 
-// ---------- room ----------
+// ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
+status('กำลังโหลดตัวร้าน…');
 const gltf = await new GLTFLoader().loadAsync('./room.glb');
+gltf.scene.updateMatrixWorld(true);
+const groups = new Map();
 gltf.scene.traverse(o => {
   if (!o.isMesh) return;
-  const m = o.material;
-  if (m.name.startsWith('american_walnut')) m.color.setRGB(1.0, 0.68, 0.45);   // the veneer reads grey under warm light otherwise
-  if (m.name === 'void_black') m.color.setRGB(0.02, 0.015, 0.01);
+  const m = o.material, key = m.uuid + '|' + Object.keys(o.geometry.attributes).sort().join(',');
+  const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  const kk = m.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0);
+  if (!groups.has(kk)) groups.set(kk, { m, gs: [] }); groups.get(kk).gs.push(g);
 });
-scene.add(gltf.scene);
+const roomMeshes = [];
+for (const { m, gs } of groups.values()) {
+  if (m.name.startsWith('american_walnut')) m.color.setRGB(1.0, 0.7, 0.5);
+  if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
+  if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
+  if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x4a4440); }   // bounce light on the manga hall ceiling
+  if (m.name === 'acrylic') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
+  lit(m);
+  const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
+  if (!geo) { console.warn('merge failed', m.name); continue; }
+  const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; scene.add(mesh); roomMeshes.push(mesh);
+}
+console.log('room draw calls', roomMeshes.length);
 
-// ---------- walking + collisions (Blender XY rectangles) ----------
+// ---------- walking + collisions ----------
 const controls = new PointerLockControls(camera, document.body);
-const solids = [];
-const rect = (x0, y0, x1, y1) => solids.push([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
-for (let i = 0; i < 12; i++) { const y = 1.6 + i * 2; rect(1.55, y - 0.4, 4.65, y + 0.4); rect(-1.55, y - 0.4, -4.65, y + 0.4); }
-[3.0, 7.6, 12.2, 16.8].forEach(y => rect(-0.8, y - 0.52, 0.8, y + 0.52));
-for (const x of [-6.2, -1.6, 1.6, 6.2]) for (const y of [0.6, 8.6, 16.6, 24.6]) rect(x - 0.3, y - 0.3, x + 0.3, y + 0.3);
-rect(-6.95, -1.3, -3.85, -0.5); rect(-3.4, -1.45, -2.45, -0.95);
-const BOUND = [-7.5, -2.4, 7.5, 25.85], RAD = 0.25;
-const blocked = (bx, by) => bx < BOUND[0] || bx > BOUND[2] || by < BOUND[1] || by > BOUND[3] ||
-  solids.some(([a, b, c, d]) => bx > a - RAD && bx < c + RAD && by > b - RAD && by < d + RAD);
+const solids = LAY.solids.concat(LAY.outside), BD = LAY.bounds, RAD = 0.25;
+const blocked = (x, y) => x < BD[0] || x > BD[2] || y < BD[1] || y > BD[3] || solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' && held) putBack(); });
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
+  if (!held) return;
+  if (e.code === 'KeyE') putBack();
+  if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') showImage(held.img + (e.code === 'ArrowRight' ? 1 : -1));
+  if (e.code === 'KeyR') openReader();
+});
 addEventListener('keyup', e => { keys[e.code] = false; });
 $('start').addEventListener('click', () => controls.lock());
 controls.addEventListener('lock', () => { $('start').style.display = 'none'; });
-controls.addEventListener('unlock', () => { if (held) putBack(); $('start').style.display = 'grid'; $('load').textContent = 'คลิกเพื่อเดินต่อ'; });
+controls.addEventListener('unlock', () => { if (readerOpen) return; if (held) putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); });
 
 // ---------- pick up / inspect ----------
-const ray = new THREE.Raycaster(); ray.far = 2.6;
-let held = null;   // {mesh, i, slot, obj, t, dir, rx, ry}
+const ray = new THREE.Raycaster(); ray.far = 2.8;
+const _box = new THREE.Box3();
 function aimed() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
-  const h = ray.intersectObjects(bookMeshes, false)[0];
+  const near = bookMeshes.filter(m => ray.ray.intersectsBox(_box.copy(m.boundingBox)) && m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 3);
+  const h = ray.intersectObjects(near, false)[0];
   return h ? { mesh: h.object, i: h.instanceId, slot: h.object.userData.slots[h.instanceId] } : null;
 }
-function spineTexture(it) {
-  const c = document.createElement('canvas'); c.width = 80; c.height = 384; drawSpine(c.getContext('2d'), it, 0, 0, 80, 384);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+const imgURL = (it, k, w = 1000) => CDN + it.im[k] + '?width=' + w;
+const pageMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 });
+function spineTex(it) {
+  const c = document.createElement('canvas'); c.width = 80; c.height = 448; const g = c.getContext('2d');
+  g.fillStyle = `rgb(${it.sp})`; g.fillRect(0, 0, 80, 448);
+  const light = it.sp[0] * .3 + it.sp[1] * .59 + it.sp[2] * .11 > 140; g.fillStyle = light ? '#1a1410' : '#f6efe2';
+  g.save(); g.translate(40, 20); g.rotate(Math.PI / 2); g.textBaseline = 'middle';
+  const F = '"Leelawadee UI","Yu Gothic","Microsoft YaHei",sans-serif'; let fs = 40; g.font = `600 ${fs}px ${F}`;
+  const t = it.t.replace(/\s*[:(（\[【].*$/, '') || it.t; while (g.measureText(t).width > 320 && fs > 18) { fs--; g.font = `600 ${fs}px ${F}`; }
+  g.fillText(t, 0, 0, 330); g.font = `20px ${F}`; g.fillText((it.v || '').slice(0, 16), 340, 0, 80); g.restore();
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
 }
-const pageMat = new THREE.MeshStandardMaterial({ color: 0xcfc3ad, roughness: 0.9 });
+let held = null, readerOpen = false;
 function pickUp(hit) {
   const { slot, mesh, i } = hit, it = slot.it, [w, h, t] = slot.dims;
-  const front = new THREE.TextureLoader().load(COVERS + it.id + '.jpg'); front.colorSpace = THREE.SRGBColorSpace; front.anisotropy = 8;
-  const back = front.clone(); back.repeat.x = -1; back.offset.x = 1; back.needsUpdate = true;
-  const body = new THREE.Color().setRGB(...(slot.kind ? it.bodyRGB : it.spineRGB).map(v => v / 255), THREE.SRGBColorSpace);
-  const side = slot.kind ? new THREE.MeshStandardMaterial({ color: body, roughness: .5 }) : null;
-  const mats = [side || pageMat, side || new THREE.MeshStandardMaterial({ map: spineTexture(it), roughness: .55 }), side || pageMat, side || pageMat,
-    new THREE.MeshStandardMaterial({ map: front, roughness: .45 }), slot.kind ? new THREE.MeshStandardMaterial({ map: back, roughness: .45 }) : new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.85), roughness: .55 })];
+  const body = new THREE.Color().setRGB(it.bd[0] / 255, it.bd[1] / 255, it.bd[2] / 255, THREE.SRGBColorSpace);
+  const frontMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .42 });
+  const backMat = new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.85), roughness: .5 });
+  const side = it.k ? new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.9), roughness: .5 }) : null;
+  const mats = [side || pageMat, side || new THREE.MeshStandardMaterial({ map: spineTex(it), roughness: .55 }), side || pageMat, side || pageMat, frontMat, backMat];
   const obj = new THREE.Mesh(box, mats); obj.scale.set(w, h, t);
   const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m);
   const p = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(p, q, new THREE.Vector3());
   obj.position.copy(p); obj.quaternion.copy(q); scene.add(obj);
   mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true;
-  held = { mesh, i, m, obj, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0 };
-  const zoneName = ZONE_TH[it.zone];
-  $('info').innerHTML = `<b>${esc(it.title)}</b>${esc(it.vendor || '')}${it.price ? ` · ฿${Number(it.price).toLocaleString()}` : ''}<small>โซน ${zoneName} · ขยับเมาส์หมุนเล่ม · คลิกหรือกด E วางคืน</small>`;
+  const dist = Math.max(0.4, Math.max(w, h) * 1.55);
+  held = { mesh, i, m, obj, it, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0, dist, img: 0, frontMat, backMat, tex: [] };
+  // full-size images straight from the store's CDN: image 0 on the front; for books the 2nd image (usually the back cover) on the back
+  const loadImg = (k, mat) => texLoader.load(imgURL(it, k), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (held?.obj === obj) { held.tex.push(tx); mat.map = tx; mat.color.set(0xffffff); mat.needsUpdate = true; } else tx.dispose(); });
+  loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat);
+  infoPanel();
+}
+function infoPanel() {
+  const it = held.it, n = it.im.length;
+  const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null].filter(Boolean).join(' · ');
+  $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${it.i}` : ''}
+    <small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`;
   $('info').style.display = 'block';
+}
+function showImage(k) {
+  const it = held.it, n = it.im.length; if (n < 2) return;
+  held.img = (k + n) % n; infoPanel();
+  texLoader.load(imgURL(it, held.img), tx => { tx.colorSpace = THREE.SRGBColorSpace; if (!held) return tx.dispose(); held.tex.push(tx); held.frontMat.map = tx; held.frontMat.needsUpdate = true; held.ry = 0; held.rx = 0; });
 }
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 function putBack() { if (held) held.dir = -1; $('info').style.display = 'none'; }
-document.addEventListener('mousedown', () => {
-  if (!controls.isLocked) return;
+document.addEventListener('mousedown', e => {
+  if (!controls.isLocked || e.button !== 0) return;
   if (held) { if (held.dir > 0) putBack(); return; }
   const hit = aimed(); if (hit) pickUp(hit);
 });
-document.addEventListener('mousemove', e => { if (held && held.dir > 0 && controls.isLocked) { held.ry += e.movementX * 0.006; held.rx += e.movementY * 0.006; } });
-// while holding, the camera must not turn: undo PointerLockControls' rotation
+document.addEventListener('mousemove', e => { if (held && held.dir > 0 && controls.isLocked) { held.ry += e.movementX * 0.007; held.rx += e.movementY * 0.007; } });
 const camQ = new THREE.Quaternion();
 controls.addEventListener('change', () => { if (held) camera.quaternion.copy(camQ); });
 
-// ---------- loop ----------
-const clock = new THREE.Clock(), vel = new THREE.Vector3();
-let hoverT = 0;
-function zoneAt(bx, by) {
-  const row = Math.max(0, Math.min(11, Math.round((by - 1.6) / 2)));
-  if (bx > 6.5) return by < 7.4 ? 'japanese' : by < 16.4 ? 'chinese' : 'stationery';
-  if (bx < -6.5) return by < 12 ? 'art_design' : 'food_travel';
-  if (by > 24.2) return bx < 0 ? 'children' : 'toys';
-  if (bx > 1) return ROW_R[row]; if (bx < -1) return ROW_L[row]; return null;
+// ---------- sample pages: Google Books embedded viewer (only books Google offers a preview for) ----------
+let gbReady = null;
+function loadGB() {
+  return gbReady ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://www.google.com/books/jsapi.js';
+    s.onload = () => { google.books.load(); const t0 = Date.now(), poll = setInterval(() => {   // the load callback is unreliable; wait for the viewer class
+      if (google.books.DefaultViewer) { clearInterval(poll); res(); } else if (Date.now() - t0 > 15000) { clearInterval(poll); rej(); } }, 100); };
+    s.onerror = rej; document.head.appendChild(s);
+  });
 }
+async function openReader() {
+  const it = held?.it; if (!it?.i) return;
+  readerOpen = true; controls.unlock(); $('reader').style.display = 'grid'; $('rtitle').textContent = it.t + ' — กำลังหาตัวอย่าง…'; $('gb').innerHTML = '';
+  try {
+    await loadGB();
+    const viewer = new google.books.DefaultViewer($('gb'));
+    viewer.load('ISBN:' + it.i, () => { $('rtitle').textContent = it.t + ' — สำนักพิมพ์ไม่ได้เปิดตัวอย่างเล่มนี้ให้อ่านออนไลน์'; $('gb').innerHTML = ''; }, () => { $('rtitle').textContent = it.t + ' — ตัวอย่างเนื้อหา (Google Books)'; });
+  } catch { $('rtitle').textContent = 'โหลดตัวอ่านตัวอย่างไม่ได้'; }
+}
+function closeReader() { readerOpen = false; $('reader').style.display = 'none'; $('gb').innerHTML = ''; putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+$('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code === 'Escape' && readerOpen) closeReader(); });
+
+// ---------- map + zone label ----------
+const mctx = $('map').getContext('2d'), MX = v => 10 + (v - BD[0]) / (BD[2] - BD[0]) * 400, MY = v => 290 - (v - BD[1]) / (BD[3] - BD[1]) * 280;
+function drawMap(px, py, yaw) {
+  mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
+  for (const h of LAY.halls) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
+  mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of LAY.solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
+  mctx.fillStyle = '#ffcf70'; mctx.beginPath(); mctx.arc(MX(px), MY(py), 4, 0, 7); mctx.fill();
+  mctx.strokeStyle = '#ffcf70'; mctx.beginPath(); mctx.moveTo(MX(px), MY(py)); mctx.lineTo(MX(px) + Math.sin(yaw) * -12, MY(py) - Math.cos(yaw) * 12); mctx.stroke();
+}
+const zoneOf = (x, y) => { let best = null, bd = 9; for (const f of LAY.fixtures) { const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = f.zone; } } return best; };
+
+// ---------- loop ----------
+const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
+let hoverT = 0, frames = 0, fpsT = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  frames++; if ((fpsT += dt) > 0.5) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
+  const p = camera.position;
+  for (const m of bookMeshes) m.visible = m.boundingSphere.center.distanceToSquared(p) < (24 + m.boundingSphere.radius) ** 2;   // far shelves read as colour only: skip them
   if (controls.isLocked && !held) {
-    const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : 1.6) * dt;
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.4 : 1.7);
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-    const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, camera.up);
-    vel.copy(fwd).multiplyScalar(f).addScaledVector(right, r); if (vel.lengthSq() > 1) vel.normalize(); vel.multiplyScalar(sp);
-    const p = camera.position;   // Blender x = p.x, y = -p.z; slide along walls by moving one axis at a time
-    if (!blocked(p.x + vel.x, -p.z)) p.x += vel.x;
-    if (!blocked(p.x, -(p.z + vel.z))) p.z += vel.z;
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(fwd, camera.up);
+    const want = new THREE.Vector3().copy(fwd).multiplyScalar(f).addScaledVector(right, r); if (want.lengthSq() > 1) want.normalize();
+    vel.lerp(want.multiplyScalar(sp), 1 - Math.exp(-dt * 12));   // eased start/stop
+    const dx = vel.x * dt, dz = vel.z * dt;
+    if (!blocked(p.x + dx, -p.z)) p.x += dx; else vel.x = 0;
+    if (!blocked(p.x, -(p.z + dz))) p.z += dz; else vel.z = 0;
+    p.y = 1.6 + Math.sin(performance.now() / 160) * 0.012 * Math.min(1, vel.length() / 1.7);   // slight step bob
     camQ.copy(camera.quaternion);
-    if ((hoverT += dt) > 0.12) {
-      hoverT = 0; const a = aimed(); $('hover').textContent = a ? a.slot.it.title.slice(0, 70) : '';
-      const z = zoneAt(p.x, -p.z); $('zone').textContent = z ? 'โซน ' + ZONE_TH[z] : '';
+    if ((hoverT += dt) > 0.15) {
+      hoverT = 0; const a = aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
+      const z = zoneOf(p.x, -p.z); $('zone').textContent = z ? 'โซน ' + ZONE_TH[z] : '';
+      if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
     }
   }
   if (held) {
     $('hover').textContent = '';
     held.t = Math.min(1, Math.max(0, held.t + held.dir * dt * 2.6));
     const e = held.t * held.t * (3 - 2 * held.t);
-    const tgtP = camera.position.clone().add(new THREE.Vector3(0, -0.02, -0.42).applyQuaternion(camera.quaternion));
+    const tgtP = camera.position.clone().add(new THREE.Vector3(0, -0.02, -held.dist).applyQuaternion(camera.quaternion));
     const tgtQ = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(held.rx, held.ry, 0)));
     held.obj.position.lerpVectors(held.from.p, tgtP, e); held.obj.quaternion.slerpQuaternions(held.from.q, tgtQ, e);
     if (held.dir < 0 && held.t === 0) {
-      held.mesh.setMatrixAt(held.i, held.m); held.mesh.instanceMatrix.needsUpdate = true;
-      scene.remove(held.obj); held.obj.material.forEach(m => { m.map?.dispose(); m !== pageMat && m.dispose(); }); held = null;
+      held.mesh.setMatrixAt(held.i, held.m); held.mesh.instanceMatrix.needsUpdate = true; scene.remove(held.obj);
+      held.tex.forEach(t => t.dispose()); held.obj.material.forEach(m => { m.map?.dispose(); if (m !== pageMat) m.dispose(); }); held = null;
     }
   }
   renderer.render(scene, camera);
 });
-$('load').textContent = 'คลิกเพื่อเริ่มเดิน';
-window.__dbg = { scene, camera, items, slots, controls, aimed, pickUp, putBack };
+status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · คลิกเพื่อเริ่มเดิน`);
+window.__dbg = { scene, camera, items, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes };

@@ -1,30 +1,43 @@
 <!doctype html>
-<!-- Walkable bookstore: room from Blender (room.glb), real Kinokuniya Thailand titles placed on the shelves by main.js.
-     Serve shorts/ over http (python -m http.server 8790) and open /walk/ -->
+<!-- Walkable two-hall bookstore. room.glb + layout.json from bookstore2_build.py, items.json + atlas/ from catalog/gen_atlas.mjs.
+     Real titles and product images from the public catalogue of Books Kinokuniya Thailand (images load from its CDN). -->
 <html lang="th">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ร้านหนังสือ — เดินชม</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Leelawadee UI", "Segoe UI", sans-serif; }
-  canvas { display: block; }
-  #start { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 6, .72); color: #f3ead9; text-align: center; cursor: pointer; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0907; font-family: "Leelawadee UI", "Segoe UI", sans-serif; }
+  canvas#gl { display: block; }
+  .ov { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 6, .74); color: #f3ead9; text-align: center; }
+  #start { cursor: pointer; }
   #start h1 { font-weight: 600; margin: 0 0 .4em; font-size: 30px; }
-  #start p { margin: .25em; opacity: .85; }
-  #start .load { margin-top: 1em; font-size: 14px; opacity: .7; }
-  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .8); box-shadow: 0 0 2px #000; pointer-events: none; }
+  #start p { margin: .3em; opacity: .88; }
+  #start .load { margin-top: 1em; font-size: 14px; opacity: .75; }
+  #start kbd { background: #2c231b; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: 0 0 2px #000; pointer-events: none; }
   #hover { position: fixed; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); color: #fff; font-size: 14px; text-shadow: 0 1px 3px #000; pointer-events: none; white-space: nowrap; }
-  #info { position: fixed; left: 24px; bottom: 24px; max-width: 420px; padding: 14px 18px; background: rgba(20, 14, 10, .82); color: #f3ead9; border-radius: 8px; display: none; }
+  #info { position: fixed; left: 20px; bottom: 20px; max-width: 460px; padding: 14px 18px; background: rgba(20, 14, 10, .86); color: #f3ead9; border-radius: 8px; display: none; line-height: 1.45; }
   #info b { display: block; font-size: 18px; margin-bottom: 4px; }
-  #info small { opacity: .75; display: block; margin-top: 6px; }
-  #zone { position: fixed; right: 20px; top: 16px; color: #f3ead9; font-size: 14px; text-shadow: 0 1px 3px #000; }
+  #info small { opacity: .78; display: block; margin-top: 6px; }
+  #zone { position: fixed; right: 18px; top: 14px; color: #f3ead9; font-size: 15px; text-shadow: 0 1px 3px #000; text-align: right; }
+  #fps { position: fixed; left: 10px; top: 8px; color: #9c8; font: 12px monospace; }
+  #map { position: fixed; right: 16px; bottom: 16px; border-radius: 6px; background: rgba(15, 11, 8, .8); display: none; }
+  #reader { display: none; background: rgba(8, 6, 4, .9); }
+  #reader .box { width: min(900px, 94vw); height: 86vh; background: #fff; border-radius: 8px; position: relative; }
+  #reader #gb { width: 100%; height: calc(100% - 44px); }
+  #reader .bar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #222; }
+  #reader button { font: inherit; padding: 4px 12px; cursor: pointer; }
 </style>
-<div id="start"><div>
+<canvas id="gl"></canvas>
+<div id="start" class="ov"><div>
   <h1>เดินชมร้านหนังสือ</h1>
-  <p>คลิกเพื่อเริ่ม · W A S D เดิน · เมาส์มองรอบ · Shift วิ่ง</p>
-  <p>เล็งที่หนังสือแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนเล่ม · คลิกอีกครั้ง = วางคืน</p>
+  <p>คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>M</kbd> แผนที่</p>
+  <p>เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
+  <p><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
 </div></div>
-<div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div>
+<div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
+<div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
