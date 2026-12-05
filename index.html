@@ -4,6 +4,10 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2a1d14">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>ร้านหนังสือ — เดินชม</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0907; font-family: "Leelawadee UI", "Segoe UI", sans-serif; }
@@ -22,6 +26,9 @@
   #zone { position: fixed; right: 18px; top: 14px; color: #f3ead9; font-size: 15px; text-shadow: 0 1px 3px #000; text-align: right; }
   #fps { position: fixed; left: 10px; top: 8px; color: #9c8; font: 12px monospace; }
   #map { position: fixed; right: 16px; bottom: 16px; border-radius: 6px; background: rgba(15, 11, 8, .8); display: none; }
+  .btn { font: inherit; font-size: 16px; padding: 9px 18px; margin: 10px 6px 0; border: 0; border-radius: 6px; background: #c9a46a; color: #1c140d; cursor: pointer; }
+  .btn.ghost { background: #3a2c20; color: #f3ead9; }
+  #fullbtn { position: fixed; right: 16px; top: 44px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #reader { display: none; background: rgba(8, 6, 4, .9); }
   #reader .box { width: min(900px, 94vw); height: 86vh; background: #fff; border-radius: 8px; position: relative; }
   #reader #gb { width: 100%; height: calc(100% - 44px); }
@@ -35,11 +42,18 @@
   <p>เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
   <p><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
+  <button class="btn" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script>
+  // installable app: register the offline cache and offer the browser's install prompt
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+  let deferred; addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; const b = document.getElementById('install'); b.hidden = false;
+    b.onclick = ev => { ev.stopPropagation(); deferred.prompt(); deferred.userChoice.finally(() => { b.hidden = true; }); }; });
 </script>
 <script type="module" src="./main.js"></script>
 </html>

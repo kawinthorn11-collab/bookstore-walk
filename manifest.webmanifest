@@ -1,0 +1,16 @@
+{
+  "name": "ร้านหนังสือ — เดินชม",
+  "short_name": "ร้านหนังสือ",
+  "description": "Walkable 3D bookstore with real books",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0b0907",
+  "theme_color": "#2a1d14",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -32,7 +32,7 @@ renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.18;
 scene.add(new THREE.HemisphereLight(0xffe9cf, 0x3a2617, 0.55));
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.03, 70);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 70);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -41,7 +41,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const G = LAY.lights;
 const lightUniforms = { uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) }, uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) } };
 const LIGHT_GLSL = `
-  uniform vec4 uGrid[${G.length}]; uniform vec3 uGridN[${G.length}]; varying vec3 vWP;
+  uniform vec4 uGrid[${G.length}]; uniform vec3 uGridN[${G.length}];
   vec3 downlights(vec3 wp, vec3 n) {
     vec3 acc = vec3(0.0); vec2 bp = vec2(wp.x, -wp.z);
     for (int g = 0; g < ${G.length}; g++) {
@@ -60,32 +60,51 @@ const LIGHT_GLSL = `
     }
     return acc * vec3(1.0, 0.8, 0.58);
   }`;
-function lit(mat, extra) {   // add the downlight term to a standard material (and run an optional extra patch)
+function lit(mat, extra, perVertex = false) {   // add the downlight term to a standard material (and run an optional extra patch)
+  // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
   if (mat.userData.lit) return mat; mat.userData.lit = true;   // several merged groups can share one material
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, lightUniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 wpp = vec4(transformed, 1.0);
+    const wp = `vec4 wpp = vec4(transformed, 1.0); vec3 wn = objectNormal;
         #ifdef USE_INSTANCING
-          wpp = instanceMatrix * wpp;
+          wpp = instanceMatrix * wpp; wn = mat3(instanceMatrix) * wn;
         #endif
-        vWP = (modelMatrix * wpp).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + LIGHT_GLSL)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        wpp = modelMatrix * wpp; wn = normalize(mat3(modelMatrix) * wn);`;
+    if (perVertex) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+${LIGHT_GLSL}
+varying vec3 vDL;`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+${wp}
+ vDL = downlights(wpp.xyz, wn);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vDL;`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directDiffuse += 3.2 * vDL * BRDF_Lambert(material.diffuseColor);`);
+    } else {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vWP;`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+${wp}
+ vWP = wpp.xyz;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWP;
+${LIGHT_GLSL}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.directDiffuse += 3.2 * downlights(vWP, normalize(inverseTransformDirection(normal, viewMatrix))) * BRDF_Lambert(material.diffuseColor);`);
+    }
     if (extra) extra(sh);
     if (prev) prev(sh, r);
   };
-  mat.customProgramCacheKey = () => 'lit' + (extra ? extra.name : '');
+  mat.customProgramCacheKey = () => 'lit' + (perVertex ? 'v' : 'p') + (extra ? extra.name : '');
   return mat;
 }
 
 // ---------- shelf atlases ----------
 status('กำลังโหลดภาพสันหนังสือและปก…');
 const texLoader = new THREE.TextureLoader();
-const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = true; res(t); }, undefined, () => res(null)));
+const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.flipY = true; res(t); }, undefined, () => res(null)));
 const [sp0, sp1, cv0, cv1] = await Promise.all(['spine0', 'spine1', 'cover0', 'cover1'].map(n => loadTex(`./atlas/${n}.jpg`)));
 const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
 const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
@@ -113,7 +132,7 @@ function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z ba
     else c = vKind > 0.5 ? vBody * 0.9 : vec3(0.8, 0.76, 0.68) * (0.9 + 0.1 * sin((vLN.x > 0.5 ? vLoc.z : vLoc.z + vLoc.x) * 900.0));
     diffuseColor.rgb *= c;`);
 }
-const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch);
+const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch, true);
 
 // ---------- placement ----------
 let seed = 11; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -240,6 +259,9 @@ for (const { m, gs } of groups.values()) {
   if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
   if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
   if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x4a4440); }   // bounce light on the manga hall ceiling
+  if (['marble_01', 'floor_tiles_08'].includes(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }   // walkway/café floor sit on the main floor: no z-fighting
+  if (m.name === 'void_black') m.color.setRGB(0.09, 0.05, 0.028);   // dark cedar behind the slats: black gaps shimmered while walking
+  for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; }
   if (m.name === 'acrylic') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
   lit(m);
   const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
@@ -262,6 +284,12 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') openReader();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// full screen: button on the start screen, F key, or the corner button; pointer lock follows so you can walk straight away
+const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => controls.lock()).catch(() => {});
+$('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(); });
+$('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(); });
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !readerOpen) toggleFull(); });
+document.addEventListener('fullscreenchange', () => { $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
 $('start').addEventListener('click', () => controls.lock());
 controls.addEventListener('lock', () => { $('start').style.display = 'none'; });
 controls.addEventListener('unlock', () => { if (readerOpen) return; if (held) putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); });
@@ -365,12 +393,22 @@ const zoneOf = (x, y) => { let best = null, bd = 9; for (const f of LAY.fixtures
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
-let hoverT = 0, frames = 0, fpsT = 0;
+let hoverT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
+const PR_MAX = Math.min(devicePixelRatio, 1.25); let pr = PR_MAX;
+function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
+  if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
+  if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - 0.1); renderer.setPixelRatio(pr); slowT = 0; }
+  if (fastT > 4.0 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.05); renderer.setPixelRatio(pr); fastT = 0; }
+}
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (!document.hidden) adapt(clock.elapsedTime > 3 ? dt : 0.016);
   frames++; if ((fpsT += dt) > 0.5) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
   const p = camera.position;
-  for (const m of bookMeshes) m.visible = m.boundingSphere.center.distanceToSquared(p) < (24 + m.boundingSphere.radius) ** 2;   // far shelves read as colour only: skip them
+  for (const m of bookMeshes) {   // only chunks well out of sight are skipped; the 4 m band stops them blinking at the edge
+    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius;
+    if (m.visible && d > 34) m.visible = false; else if (!m.visible && d < 30) m.visible = true;
+  }
   if (controls.isLocked && !held) {
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.4 : 1.7);
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -380,7 +418,6 @@ renderer.setAnimationLoop(() => {
     const dx = vel.x * dt, dz = vel.z * dt;
     if (!blocked(p.x + dx, -p.z)) p.x += dx; else vel.x = 0;
     if (!blocked(p.x, -(p.z + dz))) p.z += dz; else vel.z = 0;
-    p.y = 1.6 + Math.sin(performance.now() / 160) * 0.012 * Math.min(1, vel.length() / 1.7);   // slight step bob
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
       hoverT = 0; const a = aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
