@@ -3,7 +3,7 @@
      Real titles and product images from the public catalogue of Books Kinokuniya Thailand (images load from its CDN). -->
 <html lang="th">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2a1d14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
@@ -34,6 +34,25 @@
   #mp { position: fixed; left: 10px; top: 26px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
+  /* touch: thumbstick appears where the left thumb lands; big round buttons on the right */
+  body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch .konly, body:not(.touch) .tonly { display: none; }
+  #touch { display: none; position: fixed; inset: 0; pointer-events: none; }
+  #touch button { pointer-events: auto; position: absolute; border: 0; border-radius: 50%; background: rgba(30, 22, 15, .55); color: #f3ead9; font: 600 15px "Leelawadee UI", sans-serif; box-shadow: 0 0 0 2px rgba(243, 234, 217, .35) inset; touch-action: none; }
+  #touch button:active { background: rgba(201, 164, 106, .7); }
+  #touch #tJump { right: calc(22px + env(safe-area-inset-right)); bottom: 24px; width: 84px; height: 84px; font-size: 30px; }
+  #touch #tPick { right: calc(118px + env(safe-area-inset-right)); bottom: 38px; width: 70px; height: 70px; }
+  #touch #tMap { left: calc(10px + env(safe-area-inset-left)); top: 50px; width: 44px; height: 44px; font-size: 20px; }
+  #touch #tMenu { left: calc(60px + env(safe-area-inset-left)); top: 50px; width: 44px; height: 44px; font-size: 20px; }
+  #joy { position: absolute; width: 112px; height: 112px; border-radius: 50%; background: rgba(20, 14, 10, .25); box-shadow: 0 0 0 2px rgba(243, 234, 217, .3) inset; opacity: .55; }
+  #joy.on { opacity: 1; }
+  #knob { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: rgba(243, 234, 217, .75); }
+  body.touch #info { left: 8px; top: 8px; bottom: auto; max-width: min(460px, 62vw); max-height: calc(100vh - 16px); overflow: auto; padding: 10px 12px; font-size: 14px; z-index: 3; }
+  body.touch #info b { font-size: 15px; }
+  body.touch #info img { max-height: 30vh; }
+  .tbar button { font: inherit; font-size: 15px; margin: 8px 6px 0 0; padding: 8px 12px; border: 0; border-radius: 6px; background: #3a2c20; color: #f3ead9; }
+  body.touch #map { pointer-events: none; top: 100px; bottom: auto; left: 10px; right: auto; width: min(420px, 46vw); height: auto; }
+  body.touch #start h1 { font-size: 24px; }
   #reader { display: none; background: rgba(8, 6, 4, .9); }
   #reader .box { width: min(900px, 94vw); height: 86vh; background: #fff; border-radius: 8px; position: relative; }
   #reader #gb { width: 100%; height: calc(100% - 44px); }
@@ -41,13 +60,17 @@
   #reader button { font: inherit; padding: 4px 12px; cursor: pointer; }
 </style>
 <canvas id="gl"></canvas>
+<div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button></div>
 <div id="start" class="ov"><div>
   <h1>เดินชมร้านหนังสือ</h1>
-  <p>คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>M</kbd> แผนที่</p>
-  <p>เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
-  <p><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
+  <p class="tonly">แตะเพื่อเริ่ม · นิ้วซ้ายลาก = เดิน (ดันสุด = วิ่ง) · นิ้วขวาลาก = มองรอบ</p>
+  <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ☰ กลับหน้านี้</p>
+  <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
+  <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>M</kbd> แผนที่</p>
+  <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
+  <p class="konly"><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
-  <button class="btn" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
+  <button class="btn konly" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <button class="btn ghost" id="invite">👥 ชวนเพื่อนมาเดินด้วยกัน</button></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
