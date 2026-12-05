@@ -19,10 +19,21 @@ const { cdn: CDN, S, SW, SH, CW, CH, items } = DATA;
 const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ', manga_th: 'การ์ตูนไทย', manga_jp: 'การ์ตูนญี่ปุ่น', light_novel: 'ไลท์โนเวล', jump_shop: 'สินค้าคาแรกเตอร์',
   toys: 'ของเล่น · ของสะสม', thai_fiction: 'วรรณกรรม', thai_nonfiction: 'หนังสือไทยทั่วไป', english_fiction: 'นิยายต่างประเทศ', mystery_fantasy: 'สืบสวน · แฟนตาซี',
   business: 'ธุรกิจ · การลงทุน', self_psych: 'พัฒนาตนเอง · จิตวิทยา', science_history: 'วิทยาศาสตร์ · ประวัติศาสตร์', art_design: 'ศิลปะ · การออกแบบ',
-  food_travel: 'อาหาร · ท่องเที่ยว', children: 'หนังสือเด็ก', japanese: 'หนังสือญี่ปุ่น', chinese: 'หนังสือจีน', languages: 'ภาษา · เตรียมสอบ', stationery: 'เครื่องเขียน · อุปกรณ์ศิลปะ' };
+  food_travel: 'อาหาร · ท่องเที่ยว', children: 'หนังสือเด็ก', japanese: 'หนังสือญี่ปุ่น', chinese: 'หนังสือจีน', languages: 'ภาษา · เตรียมสอบ', stationery: 'เครื่องเขียน · อุปกรณ์ศิลปะ',
+  young_adult: 'วรรณกรรมเยาวชน', literature: 'วรรณกรรมต่างประเทศ', arts_media: 'ดนตรี · ภาพยนตร์ · ศิลปะ', society: 'สังคม · ศาสนา · ครอบครัว', hobbies: 'งานอดิเรก · กีฬา',
+  jp_bunko: 'บุนโกะญี่ปุ่น', jp_general: 'หนังสือญี่ปุ่นทั่วไป', cn_more: 'วรรณกรรมจีน', thai_novels: 'นิยายไทย · นิยายแปล', thai_more: 'หนังสือไทยความรู้',
+  kids_more: 'นิทาน · หนังสือเด็ก', gifts: 'ของขวัญ · เครื่องเขียน',
+  ab_fiction: 'นิยายภาษาอังกฤษ', ab_nonfiction: 'สารคดี', ab_children: "Children's Books", ab_arts: 'ศิลปะ · ออกแบบ', ab_business: 'ธุรกิจ',
+  ab_lifestyle: 'ไลฟ์สไตล์', ab_thailand: 'ไทย · อาเซียน', ab_travel: 'ท่องเที่ยว · แผนที่', ab_languages: 'พจนานุกรม · ภาษา', ab_thai_fic: 'นิยาย · วรรณกรรมไทย',
+  ab_thai_non: 'หนังสือไทยความรู้', ab_thai_kids: 'หนังสือเด็กภาษาไทย', ab_magazines: 'นิตยสาร', ab_gifts: 'ของขวัญ · เครื่องเขียน' };
 const ZONE_H = { manga_en: [0.18, 0.2], manga_th: [0.17, 0.19], manga_jp: [0.17, 0.19], light_novel: [0.15, 0.19], japanese: [0.15, 0.21], chinese: [0.2, 0.23],
-  art_design: [0.24, 0.29], children: [0.19, 0.28], food_travel: [0.22, 0.27] };
-const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel']);
+  art_design: [0.24, 0.29], children: [0.19, 0.28], food_travel: [0.22, 0.27],
+  jp_bunko: [0.15, 0.16], jp_general: [0.18, 0.21], cn_more: [0.2, 0.23], thai_novels: [0.19, 0.21], kids_more: [0.19, 0.28], young_adult: [0.2, 0.23], arts_media: [0.23, 0.29],
+  ab_children: [0.19, 0.28], ab_thai_kids: [0.19, 0.26], ab_arts: [0.24, 0.29], ab_travel: [0.19, 0.23], ab_magazines: [0.27, 0.29], ab_thai_fic: [0.19, 0.21] };
+const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel', 'jp_bunko']);
+const GOODS = new Set(['toys', 'jump_shop', 'stationery', 'gifts', 'ab_gifts']);
+// which hall a point (Blender x, y) is in; book chunks never straddle halls so a whole hall can be skipped from outside
+const hallAt = (x, y) => LAY.halls.findIndex(h => x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1);
 items.forEach((it, i) => { it.n = i; });
 
 // ---------- renderer ----------
@@ -105,25 +116,26 @@ ${LIGHT_GLSL}`)
 status('กำลังโหลดภาพสันหนังสือและปก…');
 const texLoader = new THREE.TextureLoader();
 const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.flipY = true; res(t); }, undefined, () => res(null)));
-const [sp0, sp1, cv0, cv1] = await Promise.all(['spine0', 'spine1', 'cover0', 'cover1'].map(n => loadTex(`./atlas/${n}.jpg`)));
+const NSP = Math.ceil(items.length / (Math.floor(S / SW) * Math.floor(S / SH)));   // spine sheets in the atlas (at most 4)
+const [cv0, cv1, ...SP] = await Promise.all(['cover0', 'cover1', ...Array.from({ length: NSP }, (_, k) => 'spine' + k)].map(n => loadTex(`./atlas/${n}.jpg`)));
 const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
 const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
 const cellC = c => { if (c < 0) return [-1, 0, 0]; const l = Math.floor(c / CPL), k = c % CPL, cols = Math.floor(S / CW); return [l, (k % cols) * CW / S, 1 - (Math.floor(k / cols) * CH + CH) / S]; };
 
 function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z back, -X spine, other faces page edges (books) or packaging (goods)
-  Object.assign(sh.uniforms, { tS0: { value: sp0 }, tS1: { value: sp1 }, tC0: { value: cv0 }, tC1: { value: cv1 } });
+  Object.assign(sh.uniforms, { tS0: { value: SP[0] }, tS1: { value: SP[1] ?? SP[0] }, tS2: { value: SP[2] ?? SP[0] }, tS3: { value: SP[3] ?? SP[0] }, tC0: { value: cv0 }, tC1: { value: cv1 } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute vec3 aS; attribute vec3 aC; attribute vec3 aCol; attribute vec3 aBody; attribute float aKind;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
     vLoc = position; vLN = normal; vS = aS; vC = aC; vCol = aCol; vBody = aBody; vKind = aKind;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform sampler2D tS0, tS1, tC0, tC1;
+    uniform sampler2D tS0, tS1, tS2, tS3, tC0, tC1;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;
     vec3 cover(vec2 f) { vec2 cs = vec2(${(CW / S).toFixed(7)}, ${(CH / S).toFixed(7)}), p = vec2(0.6 / ${S}.0);
       vec2 uv = vC.yz + p + f * (cs - 2.0 * p); return vC.x < 0.5 ? texture2D(tC0, uv).rgb : texture2D(tC1, uv).rgb; }
     vec3 spine(vec2 f) { vec2 cs = vec2(${(SW / S).toFixed(7)}, ${(SH / S).toFixed(7)}), p = vec2(0.6 / ${S}.0);
-      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : texture2D(tS1, uv).rgb; }`)
+      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : vS.x < 1.5 ? texture2D(tS1, uv).rgb : vS.x < 2.5 ? texture2D(tS2, uv).rgb : texture2D(tS3, uv).rgb; }`)
     .replace('#include <map_fragment>', `
     // anti-shimmer: once an atlas cell covers fewer pixels than texels, titles and neighbouring cells alias while walking,
     // so fade to the item's own average colour (derivatives taken outside the face branches)
@@ -154,9 +166,9 @@ const UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, 
 const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * x + Math.cos(rz) * y, 0);
 const CHUNK = 7, chunks = new Map(), placed = new Set();
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3();
-function put(it, c, X, Y, Z, w, h, t) {   // Blender-space centre and basis (X x Y = Z), size w x h x t
+function put(it, c, X, Y, Z, w, h, t, full = false) {   // Blender-space centre and basis (X x Y = Z), size w x h x t; full: all six faces (table stacks, boxed goods)
   _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(_s.set(w, h, t)).setPosition(B(c.x, c.y, c.z));
-  const key = Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK);
+  const key = hallAt(c.x, c.y) + ',' + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK) + (full ? ',f' : '');
   if (!chunks.has(key)) chunks.set(key, []);
   chunks.get(key).push({ m: _m.clone(), it, dims: [w, h, t] }); placed.add(it.n);
 }
@@ -168,27 +180,31 @@ function bookSize(it, maxH, maxW = 0.29) {
   const t = THIN.has(it.z) ? 0.011 + R() * 0.008 : it.z === 'children' && R() < .4 ? 0.008 + R() * 0.006 : 0.015 + R() * 0.03;
   return [w, Math.max(0.08, h), t];
 }
-function standing(it, base, n, maxH, depthAvail, lean) {   // face-out book or a product box, front toward n; returns width used
+function standing(it, base, n, maxH, depthAvail, lean, room = 9) {   // face-out book or a product box, front toward n; returns width used (0 = no room)
   let hh, w, d;
   if (isBox(it)) { hh = Math.min(maxH, 0.09 + R() * 0.18); w = hh * it.a; if (w > 0.32) { w = 0.32; hh = w / it.a; } d = Math.min(depthAvail - 0.02, Math.max(0.03, w * (0.3 + R() * 0.6))); }
   else { [w, hh] = bookSize(it, maxH); d = 0.022; }
+  if (w > room) return 0;
+  if (typeof base === 'function') base = base(w);
   const a = isBox(it) ? 0 : lean;
   const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
-  const copies = isBox(it) ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1 + (R() * 3 | 0);
-  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d);
+  const copies = isBox(it) ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1;   // a face-out book hides any copies behind it
+  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d, isBox(it));
   return w;
 }
 function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
   const n = rot(rz, 0, s), at = (lx, ly, lz) => { const p = rot(rz, lx, ly); return V(ox + p.x, oy + p.y, lz); };
   let x = x0 + R() * 0.02;
+  const spineEnd = x0 + (x1 - x0) * (0.6 + R() * 0.2);   // spines fill most of the run, the rest shows a cover or two: room to breathe, not packed solid
   while (x < x1 - 0.03) {
-    const goods = zone === 'toys' || zone === 'jump_shop' || zone === 'stationery';
+    const goods = GOODS.has(zone);
+    if (!faceOut && !goods && x > spineEnd) faceOut = true;
     if (faceOut || goods) {
       const it = goods ? nextItem(zone) : nextFace(zone);
       if (isBox(it) || faceOut) {
-        const wEst = isBox(it) ? 0.33 : 0.25; if (x + 0.06 > x1) break;
-        const w = standing(it, at(Math.min(x + 0.12, x1 - 0.12), s * (D - 0.02), z), n, maxH, D - 0.04, 0.2);
-        x += Math.min(wEst, w) + 0.02 + R() * 0.03; continue;
+        const w = standing(it, (wd) => at(x + wd / 2, s * (D - 0.02), z), n, maxH, D - 0.04, 0.2, x1 - x);
+        if (!w) break;
+        x += w + 0.025 + R() * 0.03; continue;
       }
       // books in goods zones fall through to spine-out
       placeSpine(it); continue;
@@ -196,10 +212,10 @@ function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
     if (R() < 0.03) { x += 0.04 + R() * 0.05; continue; }
     placeSpine(nextItem(zone));
     function placeSpine(it) {
-      const [w, h, t] = bookSize(it, maxH), copies = 1 + (R() * 2.6 | 0);
+      const [w, h, t] = bookSize(it, maxH), copies = R() < 0.7 ? 1 : 2;
       for (let c = 0; c < copies && x + t < x1; c++) {
         const X = n.clone().negate(), Y = UP.clone(), Z = X.clone().cross(Y);
-        put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.0015;
+        put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.004;
       }
       if (copies && x + t >= x1) x = x1;
     }
@@ -209,24 +225,24 @@ for (const f of LAY.fixtures) {
   if (f.t === 'gondola') {
     const lv = []; for (let i = 0; i < 12; i++) { const z = 0.13 + i * 0.33; if (z < f.H - 0.25) lv.push(z); }
     for (const s of f.sides) for (let b = 0; b < f.bays; b++) lv.forEach((z, li) =>
-      shelf(f.zone, f.x, f.y, f.rz, b * 0.9 + 0.02, (b + 1) * 0.9 - 0.02, s, 0.34, z, 0.3, li >= 2 && li <= 3 + (f.H > 2 ? 1 : 0) && R() < f.face));
+      shelf(f.zone, f.x, f.y, f.rz, b * 0.9 + 0.02, (b + 1) * 0.9 - 0.02, s, 0.34, z + (f.z0 || 0), 0.3, li >= 2 && li <= 3 + (f.H > 2 ? 1 : 0) && R() < f.face));
   } else if (f.t === 'endcap') {
     for (const z of [0.13, 0.5, 0.87, 1.24]) shelf(f.zone, f.x - Math.cos(f.rz) * 0.15, f.y - Math.sin(f.rz) * 0.15, f.rz + Math.PI / 2, -0.34, 0.34, 1, 0.15, z, 0.33, true);
   } else if (f.t === 'case') {
     for (const z of f.levels) for (const s of [-1, 1]) shelf(f.zone, f.x - 0.72, f.y, 0, 0, 1.44, s, 0.25, z, 0.34, true);
   } else if (f.t === 'table') {
-    const goods = f.zone === 'stationery' || f.zone === 'toys' || f.zone === 'jump_shop';
+    const goods = GOODS.has(f.zone);
     const nx = Math.max(2, Math.round((f.w - 0.3) / 0.36)), top = f.h;
     for (let i = 0; i < nx; i++) for (let j = 0; j < 2; j++) {
       const px = f.x - f.w / 2 + 0.2 + i * (f.w - 0.4) / (nx - 1), py = f.y + (j - 0.5) * f.d * 0.45;
       const it = goods ? nextItem(f.zone) : nextFace(f.zone);
       if (isBox(it)) { standing(it, V(px, py + (j ? 0.12 : -0.12) * 0, top), V(0, -1, 0), 0.25, 0.3, 0); continue; }
       const [w, h, t] = bookSize(it, 0.3), a = (R() - .5) * .08, Y = V(-Math.sin(a), Math.cos(a), 0), Z = UP.clone(), X = Y.clone().cross(Z);
-      const n = 2 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(px, py, top + t * (k + .5)), X, Y, Z, w, h, t);
+      const n = 2 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(px, py, top + t * (k + .5)), X, Y, Z, w, h, t, true);
     }
     if (!goods) for (let i = 0; i < 3; i++) {   // lower shelf stacks
       const it = nextFace(f.zone), [w, h, t] = bookSize(it, 0.3), Y = V(0, 1, 0), Z = UP.clone(), X = Y.clone().cross(Z);
-      const n = 3 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(f.x - 0.45 + i * 0.45, f.y, 0.195 + t * (k + .5)), X, Y, Z, w, h, t);
+      const n = 3 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(f.x - 0.45 + i * 0.45, f.y, 0.195 + t * (k + .5)), X, Y, Z, w, h, t, true);
     }
   }
 }
@@ -235,8 +251,11 @@ for (const f of LAY.fixtures) {
 const box = new THREE.BoxGeometry(1, 1, 1), bookMeshes = [];
 const lin = (rgb, out, o) => { const c = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); out[o] = c.r; out[o + 1] = c.g; out[o + 2] = c.b; };
 let total = 0;
-for (const list of chunks.values()) {
+// shelf books never show their underside or the edge facing into the shelf: draw only spine, top and both covers
+const SHELF_IDX = [1, 2, 4, 5].flatMap(f => Array.from(box.index.array.slice(f * 6, f * 6 + 6)));
+for (const [key, list] of chunks) {
   const g = box.clone(), n = list.length; total += n;
+  if (!key.endsWith(',f')) g.setIndex(SHELF_IDX);
   const aS = new Float32Array(n * 3), aC = new Float32Array(n * 3), aCol = new Float32Array(n * 3), aBody = new Float32Array(n * 3), aKind = new Float32Array(n);
   const mesh = new THREE.InstancedMesh(g, bookMat, n);
   list.forEach((s, i) => {
@@ -244,7 +263,7 @@ for (const list of chunks.values()) {
     lin(s.it.sp, aCol, i * 3); lin(s.it.bd, aBody, i * 3);
   });
   for (const [k, a, sz] of [['aS', aS, 3], ['aC', aC, 3], ['aCol', aCol, 3], ['aBody', aBody, 3], ['aKind', aKind, 1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, sz));
-  mesh.userData.slots = list; mesh.computeBoundingSphere(); mesh.computeBoundingBox(); scene.add(mesh); bookMeshes.push(mesh);
+  mesh.userData.slots = list; mesh.userData.hall = +key.split(',')[0]; mesh.computeBoundingSphere(); mesh.computeBoundingBox(); scene.add(mesh); bookMeshes.push(mesh);
 }
 console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real items on display;', bookMeshes.length, 'chunks');
 
@@ -268,6 +287,7 @@ for (const { m, gs } of groups.values()) {
   if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
   if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x4a4440); }   // bounce light on the manga hall ceiling
   if (['marble_01', 'floor_tiles_08'].includes(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }   // walkway/café floor sit on the main floor: no z-fighting
+  if (m.name === 'leaf_ceiling') { m.emissive = new THREE.Color(0x6a665e); if (m.map) m.emissiveMap = m.map; }   // pale, softly lit leaf print
   if (m.name === 'void_black') m.color.setRGB(0.09, 0.05, 0.028);   // dark cedar behind the slats: black gaps shimmered while walking
   for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; }
   if (/^potted_plant.*(leaves|_04$)/.test(m.name)) { m.normalMap = null; m.roughnessMap = null; m.map = null; m.roughness = 0.85; m.color.setRGB(0.10, 0.20, 0.07); }   // veined leaf textures + normals sparkled while walking
@@ -303,6 +323,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') putBack();
   if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') showImage(held.img + (e.code === 'ArrowRight' ? 1 : -1));
   if (e.code === 'KeyR') openReader();
+  if (e.code === 'KeyB') openBuy();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // full screen: button on the start screen, F key, or the corner button; pointer lock follows so you can walk straight away
@@ -341,7 +362,12 @@ function aimed() {
   const h = ray.intersectObjects(near, false)[0];
   return h ? { mesh: h.object, i: h.instanceId, slot: h.object.userData.slots[h.instanceId] } : null;
 }
-const imgURL = (it, k, w = 1000) => CDN + it.im[k] + '?width=' + w;
+const imgURL = (it, k, w = 1000) => it.im[k].startsWith('http') ? it.im[k] : CDN + it.im[k] + '?width=' + w;
+// Asia Books' image server sends no CORS header: its photos can be shown as <img> but not used as WebGL textures
+const noCors = it => it.im[0]?.startsWith('https://media.asiabooks.com');
+const buyURL = it => it.u || 'https://kinokuniya.co.th/products/' + it.h;
+const shopName = it => it.u ? 'Asia Books' : 'Kinokuniya';
+function openBuy() { if (held) window.open(buyURL(held.it), '_blank', 'noopener'); }
 const pageMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 });
 function spineTex(it) {
   const c = document.createElement('canvas'); c.width = 80; c.height = 448; const g = c.getContext('2d');
@@ -370,22 +396,28 @@ function pickUp(hit) {
   held = { mesh, i, m, obj, it, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0, dist, img: 0, frontMat, backMat, tex: [] };
   // full-size images straight from the store's CDN: image 0 on the front; for books the 2nd image (usually the back cover) on the back
   const loadImg = (k, mat) => texLoader.load(imgURL(it, k), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (held?.obj === obj) { held.tex.push(tx); mat.map = tx; mat.color.set(0xffffff); mat.needsUpdate = true; } else tx.dispose(); });
-  loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat);
+  if (!noCors(it)) { loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat); }
+  else if (it.c >= 0) {   // low-res cover from the shelf atlas (same GPU texture, just a window onto it)
+    const [l, u0, v0] = cellC(it.c), tx = (l ? cv1 : cv0).clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true;
+    held.tex.push(tx); frontMat.map = tx; }
+  else frontMat.color.copy(body);
   infoPanel();
 }
 function infoPanel() {
   const it = held.it, n = it.im.length;
   const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null].filter(Boolean).join(' · ');
   $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${it.i}` : ''}
+    ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
+    <a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)} (กด B)</a>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`;
   $('info').style.display = 'block';
 }
 function showImage(k) {
   const it = held.it, n = it.im.length; if (n < 2) return;
-  held.img = (k + n) % n; infoPanel();
+  held.img = (k + n) % n; infoPanel(); if (noCors(it)) return;
   texLoader.load(imgURL(it, held.img), tx => { tx.colorSpace = THREE.SRGBColorSpace; if (!held) return tx.dispose(); held.tex.push(tx); held.frontMat.map = tx; held.frontMat.needsUpdate = true; held.ry = 0; held.rx = 0; });
 }
-const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function putBack() { if (held) held.dir = -1; $('info').style.display = 'none'; }
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
@@ -443,9 +475,10 @@ renderer.setAnimationLoop(() => {
   if (!document.hidden) adapt(clock.elapsedTime > 3 ? dt : 0.016);
   frames++; if ((fpsT += dt) > 0.5) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
   const p = camera.position;
-  for (const m of bookMeshes) {   // only chunks well out of sight are skipped; the 4 m band stops them blinking at the edge
-    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius;
-    if (m.visible && d > 34) m.visible = false; else if (!m.visible && d < 30) m.visible = true;
+  const ch = hallAt(p.x, -p.z);
+  for (const m of bookMeshes) {   // same hall: up to 22 m (further shelves cost frame spikes for a few pixels); another hall (seen through a door or shop window): 12 m; 3 m bands stop blinking at the edge
+    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = m.userData.hall === ch ? 22 : 12;
+    if (m.visible && d > far) m.visible = false; else if (!m.visible && d < far - 3) m.visible = true;
   }
   if (controls.isLocked && !held) {
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.4 : 1.7);
@@ -459,7 +492,8 @@ renderer.setAnimationLoop(() => {
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
       hoverT = 0; const a = aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
-      const z = zoneOf(p.x, -p.z); $('zone').textContent = z ? 'โซน ' + ZONE_TH[z] : '';
+      const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : ZONE_TH[zoneOf(p.x, -p.z)];
+      $('zone').textContent = z ? 'โซน ' + z : '';
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
     }
   }

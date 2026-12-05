@@ -23,12 +23,17 @@
   #info { position: fixed; left: 20px; bottom: 20px; max-width: 460px; padding: 14px 18px; background: rgba(20, 14, 10, .86); color: #f3ead9; border-radius: 8px; display: none; line-height: 1.45; }
   #info b { display: block; font-size: 18px; margin-bottom: 4px; }
   #info small { opacity: .78; display: block; margin-top: 6px; }
+  #info img { display: block; max-height: 34vh; max-width: 100%; margin: 8px 0; border-radius: 4px; }
+  #info a { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 5px; background: #c9a46a; color: #1c140d; text-decoration: none; font-weight: 600; }
   #zone { position: fixed; right: 18px; top: 14px; color: #f3ead9; font-size: 15px; text-shadow: 0 1px 3px #000; text-align: right; }
   #fps { position: fixed; left: 10px; top: 8px; color: #9c8; font: 12px monospace; }
   #map { position: fixed; right: 16px; bottom: 16px; border-radius: 6px; background: rgba(15, 11, 8, .8); display: none; }
   .btn { font: inherit; font-size: 16px; padding: 9px 18px; margin: 10px 6px 0; border: 0; border-radius: 6px; background: #c9a46a; color: #1c140d; cursor: pointer; }
   .btn.ghost { background: #3a2c20; color: #f3ead9; }
   #fullbtn { position: fixed; right: 16px; top: 44px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
+  #mp { position: fixed; left: 10px; top: 26px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; }
+  #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
   #reader { display: none; background: rgba(8, 6, 4, .9); }
   #reader .box { width: min(900px, 94vw); height: 86vh; background: #fff; border-radius: 8px; position: relative; }
   #reader #gb { width: 100%; height: calc(100% - 44px); }
@@ -40,12 +45,13 @@
   <h1>เดินชมร้านหนังสือ</h1>
   <p>คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>M</kbd> แผนที่</p>
   <p>เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
-  <p><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · คลิก/<kbd>E</kbd> วางคืน</p>
+  <p><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
   <button class="btn" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
+  <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <button class="btn ghost" id="invite">👥 ชวนเพื่อนมาเดินด้วยกัน</button></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<button class="btn" id="fullbtn">⛶ เต็มจอ</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="toast"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
@@ -56,4 +62,5 @@
     b.onclick = ev => { ev.stopPropagation(); deferred.prompt(); deferred.userChoice.finally(() => { b.hidden = true; }); }; });
 </script>
 <script type="module" src="./main.js"></script>
+<script type="module" src="./mp.js"></script>
 </html>
