@@ -66,6 +66,7 @@
   #bbcol { position: fixed; inset: 6vh 6vw; display: none; overflow: auto; padding: 16px 20px; border-radius: 12px; background: rgba(20, 14, 10, .94); color: #f3ead9; z-index: 7; }
   #bbcol button { float: right; margin: 0; padding: 4px 10px; }
   .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; } .cgrid div { position: relative; font-size: 12px; }
+  #bbcol .cgrid .hold { float: none; display: block; width: 100%; margin: 4px 0 0; padding: 4px; font-size: 12px; background: #4a3526; } #bbcol .cgrid .hold.on { background: #2e7d4f; }
   .cgrid img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 8px; } .cgrid i { position: absolute; right: 4px; top: 4px; background: #c9324a; color: #fff; border-radius: 10px; padding: 0 6px; font-style: normal; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
@@ -111,14 +112,14 @@
   #reader button { font: inherit; padding: 4px 12px; cursor: pointer; }
 </style>
 <canvas id="gl"></canvas>
-<div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tDuck">⬇ ย่อ</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
+<div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tDuck">⬇ ย่อ</button><button id="tBag">🎒</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
 <div id="start" class="ov"><div>
   <h1>เดินชมร้านหนังสือ</h1>
   <p class="tonly">แตะเพื่อเริ่ม · นิ้วซ้ายลาก = เดิน (ดันสุด = วิ่ง) · นิ้วขวาลาก = มองรอบ</p>
   <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ปุ่มกลมด้านขวาบน = นั่ง / ปีน / สั่งอาหาร · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
   <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>X</kbd> ย่อตัว (ดูชั้นล่างสุด) · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
-  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
+  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>P</kbd> ซื้อด้วยเงินในเกม · <kbd>I</kbd> กระเป๋า (ถือโชว์ได้) · <kbd>H</kbd> เก็บของที่ถือ · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
   <p class="konly"><kbd>Tab</kbd> หรือปุ่ม 🖱 = โหมดเมาส์: เห็นเคอร์เซอร์ คลิกของได้เลย · ลากเมาส์ = หันมอง · กด <kbd>Tab</kbd> อีกครั้งกลับโหมดเดิน · ปุ่ม ⏏ ออก = กลับหน้านี้</p>
   <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>

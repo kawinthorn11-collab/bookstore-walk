@@ -412,7 +412,7 @@ const gacha = { open: false, zone: null, price: 0, t: null };   // the blind box
 function showProd(P) {
   const [t, pr, img, url] = P.it; prodSel = { it: P.it, idx: P.o.idx, at: camera.position.clone() };
   const zn = zoneOfIdx(P.o.idx);
-  if (zn?.startsWith('bb_')) {   // blind-box store: buy a box with play money and open it
+  if (BB_TH[zn]) {   // blind-box store: buy a box with play money and open it
     const bp = boxPrice(pr); prodSel.zone = zn; prodSel.price = bp;
     $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:38vh;object-fit:contain;background:#fff;border-radius:8px">
       <b>${esc(t)}</b><span class="bbtag">กล่องสุ่ม ${esc(BB_TH[zn] || '')} · ฿${bp.toLocaleString()}</span>
@@ -423,7 +423,8 @@ function showProd(P) {
   }
   $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:42vh;object-fit:contain;background:#fff;border-radius:8px">
     <b>${esc(t)}</b>${pr ? ` · ฿${Number(pr).toLocaleString()}` : ''}
-    <a href="${esc(safeURL(url))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้าน${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
+    ${pr ? `<button class="bbbuy" data-g="pbuy">💳 ซื้อด้วยเงินในเกม ฿${Number(pr).toLocaleString()}${touchOn ? '' : ' (P)'}</button>` : ''}
+    <a href="${esc(safeURL(url))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้านจริง${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
   $('info').style.display = 'block';
 }
 function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 'none'; } }
@@ -496,6 +497,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
   if (gacha.open) { if (e.code === 'KeyB') buyBox(gacha.zone, gacha.price); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
   if (e.code === 'KeyI') toggleCollection();
+  if (e.code === 'KeyH' && showing) { setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
+  if (e.code === 'KeyP') { if (prodSel && !prodSel.zone) buyProd(); else if (held && !held.carry) buyBook(); }
   if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyBox(prodSel.zone, prodSel.price); else window.open(safeURL(prodSel.it[3]), '_blank', 'noopener'); }
   if (prodSel && e.code === 'KeyE') closeProd();
   if (!held) return;
@@ -611,6 +614,7 @@ function infoPanel() {
   const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน', `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}`].filter(Boolean).join(' · ');
   $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${esc(it.i)}` : ''}
     ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
+    <button class="bbbuy" data-g="bookbuy">💳 ซื้อด้วยเงินในเกม ฿${Math.round(+it.p || 299).toLocaleString()}${touchOn ? '' : ' (P)'}</button>
     <a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
     ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button><button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button><button data-a="back">↩ วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
@@ -672,7 +676,7 @@ const endPointer = tap => e => {
 };
 addEventListener('pointerup', endPointer(true)); addEventListener('pointercancel', endPointer(false));
 joyAt(90, innerHeight - 110); addEventListener('resize', () => { if (joy.id === null) joyAt(90, innerHeight - 110); });
-$('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tDuck').onclick = duck; $('tMenu').onclick = stopTouch;
+$('tBag').onclick = () => toggleCollection(); $('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tDuck').onclick = duck; $('tMenu').onclick = stopTouch;
 $('tMap').onclick = () => { $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block'; };
 $('info').addEventListener('click', e => {
   const a = e.target.dataset?.a; if (!a || !held) return;
@@ -784,23 +788,57 @@ function pull(zone) {   // 3% secret (the dearest few of the series), 17% rare, 
 function buyBox(zone, price) {
   if (wallet < price) { flash(`เงินในเกมไม่พอ: กล่องละ ฿${price.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return; }
   wallet -= price; localStorage.setItem('wallet', wallet); showWallet(false); closeProd();
-  const got = pull(zone), col = bbCol(); col[got.idx] = (col[got.idx] || 0) + 1; localStorage.setItem('bbcol', JSON.stringify(col));
+  const got = pull(zone), col = bbCol(); col[got.idx] = (col[got.idx] || 0) + 1; localStorage.setItem('bbcol', JSON.stringify(col)); addToBag('p' + got.idx, MALL.items[got.idx][0], MALL.items[got.idx][2] + '?width=300', MALL.items[got.idx][1]);
   localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + price);
   Object.assign(gacha, { open: true, zone, price }); clearTimeout(gacha.t);
   const it = MALL.items[got.idx], el = $('gacha'), TIER = { normal: ['ธรรมดา', ''], rare: ['หายาก ★', 'rare'], secret: ['ซีเคร็ต ★★★', 'secret'] }[got.tier];
   el.innerHTML = `<div class="gbox shake"><div class="glid"></div><b>?</b><span>${esc(BB_TH[zone] || '')}</span></div>
     <div class="gwin ${TIER[1]}"><div class="gtier">${TIER[0]}</div><img src="${esc(it[2])}?width=500" alt=""><b>${esc(it[0])}</b>
-    <small>${col[got.idx] > 1 ? `ได้ตัวนี้ซ้ำ (มี ${col[got.idx]} ตัว)` : 'ตัวใหม่! เก็บเข้าคอลเลกชันแล้ว'} · เหลือเงิน ฿${wallet.toLocaleString()}</small>
-    <div class="gbtn"><button data-g="again">🎁 เปิดอีกกล่อง ฿${price.toLocaleString()}${touchOn ? '' : ' (B)'}</button><button data-g="col">📦 คอลเลกชัน${touchOn ? '' : ' (I)'}</button><button data-g="close">✓ ปิด${touchOn ? '' : ' (E)'}</button></div></div>`;
+    <small>${col[got.idx] > 1 ? `ได้ตัวนี้ซ้ำ (มี ${col[got.idx]} ตัว)` : 'ตัวใหม่! เก็บเข้ากระเป๋าแล้ว'} · เหลือเงิน ฿${wallet.toLocaleString()}</small>
+    <div class="gbtn"><button data-g="again">🎁 เปิดอีกกล่อง ฿${price.toLocaleString()}${touchOn ? '' : ' (B)'}</button><button data-g="col">🎒 กระเป๋า${touchOn ? '' : ' (I)'}</button><button data-g="close">✓ ปิด${touchOn ? '' : ' (E)'}</button></div></div>`;
   el.style.display = 'grid'; el.classList.remove('opened');
   gacha.t = setTimeout(() => el.classList.add('opened'), 1500);   // shake, then the lid flies off
 }
 function closeGacha() { gacha.open = false; clearTimeout(gacha.t); $('gacha').style.display = 'none'; }
-function toggleCollection() {
+// ---------- bag: everything bought with play money (books, shop goods, blind-box figures); one thing can be held up to show ----------
+// bag: { 'b<item n>' | 'p<mall idx>': [count, title, image url, price] }
+const bag = JSON.parse(localStorage.getItem('bag') || 'null') || Object.fromEntries(Object.entries(bbCol()).map(([i, c]) => ['p' + i, [c, MALL.items[i][0], MALL.items[i][2], MALL.items[i][1]]]));
+const saveBag = () => localStorage.setItem('bag', JSON.stringify(bag));
+function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, String(t).slice(0, 120), img, pr]; saveBag(); }
+function buyItem(key, t, img, pr) {   // the shop's own price (from its website), paid in play money
+  pr = Math.max(1, Math.round(+pr || 299));
+  if (wallet < pr) { flash(`เงินในเกมไม่พอ: ราคา ฿${pr.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return false; }
+  wallet -= pr; localStorage.setItem('wallet', wallet); showWallet(false);
+  localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + pr);
+  addToBag(key, t, img, pr); flash(`🎒 ซื้อแล้ว ฿${pr.toLocaleString()} — เก็บเข้ากระเป๋า (${touchOn ? 'ปุ่ม 🎒' : 'กด I'}) · เหลือ ฿${wallet.toLocaleString()}`); return true;
+}
+const buyBook = () => { if (!held) return; const it = held.it; if (buyItem('b' + it.n, it.t, imgURL(it, 0, 300), it.p)) { putBack(); } };
+const buyProd = () => { if (!prodSel || prodSel.zone) return; const [t, pr, img] = prodSel.it; if (buyItem('p' + prodSel.idx, t, img + '?width=300', pr)) closeProd(); };
+let showing = localStorage.getItem('showing');   // bag key held up in my hand (friends see it too)
+if (showing && !bag[showing]) showing = null;
+scene.add(camera);
+const handMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.01), handMat);
+hand.position.set(0.17, -0.13, -0.42); hand.rotation.set(0.15, -0.35, 0); hand.visible = false; hand.renderOrder = 50; camera.add(hand);
+function labelTex(t) { const c = document.createElement('canvas'); c.width = 256; c.height = 352; const g = c.getContext('2d'); g.fillStyle = '#6b3f2a'; g.fillRect(0, 0, 256, 352);
+  g.fillStyle = '#fff'; g.font = '600 24px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; const w = String(t).split(' '); let line = '', y = 60;
+  for (const x of w) { if (g.measureText(line + x).width > 220) { g.fillText(line, 128, y); y += 32; line = ''; } line += x + ' '; } g.fillText(line, 128, y); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; }
+function setShowing(key) {
+  showing = key && bag[key] ? key : null; showing ? localStorage.setItem('showing', showing) : localStorage.removeItem('showing');
+  if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; handMat.needsUpdate = true; hand.visible = !!showing;
+  if (!showing) return;
+  const [, t, img] = bag[showing], n = +showing.slice(1);
+  if (showing[0] === 'b') { const tx = coverTex(n); hand.userData.atlas = tx; handMat.map = tx || labelTex(t); hand.scale.set(1, 1, 1); }
+  else { hand.scale.set(1.3, 0.93, 1); handMat.map = labelTex(t); texLoader.load(img, tx => { if (showing !== 'p' + n) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; handMat.map = tx; handMat.needsUpdate = true; }); }
+  handMat.needsUpdate = true;
+}
+setShowing(showing);
+function toggleCollection() {   // the bag (I / 🎒)
   const el = $('bbcol'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
-  const col = bbCol(), ids = Object.keys(col).map(Number), total = ids.reduce((s, i) => s + col[i], 0);
-  el.innerHTML = `<b>📦 คอลเลกชันกล่องสุ่มของฉัน</b> · ${ids.length} แบบ ${total} ตัว · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} <button data-g="colx">✕</button>
-    <div class="cgrid">${ids.length ? ids.map(i => `<div title="${esc(MALL.items[i][0])}"><img src="${esc(MALL.items[i][2])}?width=200" alt="" loading="lazy">${col[i] > 1 ? `<i>×${col[i]}</i>` : ''}<span>${esc(MALL.items[i][0].slice(0, 40))}</span></div>`).join('') : '<p>ยังไม่มี · ไปร้านกล่องสุ่มชั้น 2 แล้วคลิกที่สินค้า</p>'}</div>`;
+  const keys = Object.keys(bag), total = keys.reduce((a, k) => a + bag[k][0], 0);
+  el.innerHTML = `<b>🎒 กระเป๋าของฉัน</b> · ${keys.length} แบบ ${total} ชิ้น · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} · เงินเหลือ ฿${wallet.toLocaleString()} <button data-g="colx">✕</button>
+    <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; return `<div title="${esc(t)}"><img src="${esc(safeURL(img))}" alt="" loading="lazy" referrerpolicy="no-referrer">${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : ''}${esc(t.slice(0, 40))}</span><button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button></div>`; }).join('')
+      : '<p>ยังว่าง · หยิบหนังสือหรือคลิกสินค้าแล้วกด 💳 ซื้อ หรือไปเปิดกล่องสุ่มที่ชั้น 2</p>'}</div>
+    <small>ซื้อด้วยเงินในเกม (เงินสมมุติ) ตามราคาจริงจากเว็บร้าน · ของที่ถือโชว์ เพื่อนในห้องเห็นด้วย${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
   el.style.display = 'block';
 }
 document.addEventListener('click', e => {
@@ -810,6 +848,9 @@ document.addEventListener('click', e => {
   else if (g === 'close') closeGacha();
   else if (g === 'col') { closeGacha(); toggleCollection(); }
   else if (g === 'colx') toggleCollection();
+  else if (g === 'bookbuy') buyBook();
+  else if (g === 'pbuy') buyProd();
+  else if (g.startsWith('show:')) { const k = g.slice(5); setShowing(showing === k ? null : k); toggleCollection(); toggleCollection(); }
 }, true);
 // the visitor's own local time, like the clock above a mall corridor
 const tickClock = () => { const d = new Date(); $('clock').textContent = '🕒 ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' + d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -1044,7 +1085,7 @@ async function searchIndex() {
 function runSearch() {
   if (!SIDX) return;
   const q = norm($('sq').value), cat = $('scat').value, qg = grams(q), words = q.split(' ').filter(Boolean);
-  const inCat = r => !cat || (cat === '@b' ? r.k === 'b' : cat === '@p' ? r.k === 'p' : cat === '@bb' ? r.z?.startsWith('bb_') : r.z === cat);
+  const inCat = r => !cat || (cat === '@b' ? r.k === 'b' : cat === '@p' ? r.k === 'p' : cat === '@bb' ? !!BB_TH[r.z] : r.z === cat);
   const out = [];
   for (const r of SIDX) {
     if (!inCat(r)) continue;
@@ -1108,7 +1149,7 @@ $('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
 const _gd = new THREE.Vector3();
 (function guideLoop(t) {
   requestAnimationFrame(guideLoop); if (!guide) return;
-  const p = camera.position, d = Math.hypot(guide.p.x - p.x, guide.p.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5); bGlow.scale.set(s, s, 1);   // grows with distance so it stays easy to spot bBeam.material.opacity = 0.3 + 0.2 * Math.sin(t / 300);
+  const p = camera.position, d = Math.hypot(guide.p.x - p.x, guide.p.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5); bGlow.scale.set(s, s, 1);   // grows with distance so it stays easy to spot bBeam.material.opacity = 0.3 + 0.2 * Math.sin(t / 300); bBeam.visible = d > 2.5;   // up close the column would hide the shelf
   camera.getWorldDirection(_gd);
   const ang = Math.atan2(guide.p.x - p.x, -(guide.p.z - p.z)) - Math.atan2(_gd.x, -_gd.z);   // 0 = straight ahead
   const other = guide.f !== fl;
@@ -1190,5 +1231,5 @@ if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
-const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', sh: showing || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
+window.__dbg = { MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
