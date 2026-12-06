@@ -185,15 +185,16 @@
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
 <button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="cart"></div><div id="pay"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
-<button class="btn" id="market-button">🛍 ตู้โชว์ผู้เล่น</button>
+<button class="btn" id="market-button">🛍 ร้านผู้เล่น</button>
 <dialog id="market" aria-labelledby="market-title">
   <button class="market-close" type="button" aria-label="ปิด">✕</button>
-  <h2 id="market-title">ตู้โชว์ผู้เล่น</h2>
+  <h2 id="market-title">ร้านผู้เล่น</h2>
   <p role="status"></p>
+  <p><button class="market-toggle" type="button" aria-pressed="false">เปิดร้านของฉัน</button></p>
   <form>
     <select name="item" aria-label="ของจากกระเป๋า" required></select>
     <input name="price" type="number" min="1" max="1000000" step="1" placeholder="ราคาในเกม" aria-label="ราคาในเกม" required>
-    <button type="submit">ตั้งโชว์</button>
+    <button type="submit">วางสินค้า</button>
   </form>
   <div class="market-content"></div>
 </dialog>

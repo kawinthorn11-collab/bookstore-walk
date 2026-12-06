@@ -4,6 +4,7 @@ const read = (key, fallback) => {
 };
 const write = (key, value) => localStorage.setItem('market.' + key, JSON.stringify(value));
 const validPrice = n => Number.isInteger(n) && n > 0 && n <= 1_000_000;
+const MAX_LISTINGS = 12;
 const validKey = key => typeof key === 'string' && /^[bp]\d{1,7}$/.test(key);
 const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 const photoHosts = new Set(['cdn.shopify.com', 'media.asiabooks.com', 'www.supersports.co.th', 'www.levi.co.th',
@@ -21,6 +22,7 @@ const money = n => '฿' + n.toLocaleString();
 export function createMarket({ bag, debit, refund, sell, receive, paint, open, locate, name }) {
   const listings = read('listings', []).filter(x => validId(x.id) && validPrice(x.price) && validKey(x.key));
   const receipts = read('receipts', {});
+  let shopOpen = read('open', listings.length > 0);
   let pending = read('pending', null), submitting = false;
   const peers = new Map(), offers = new Map(), quotes = new Map();
   let state, rpc, message, lastNotice = '';
@@ -28,6 +30,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
   const dialog = document.getElementById('market');
   const panel = dialog.querySelector('.market-content');
   const editor = dialog.querySelector('form');
+  const shopToggle = dialog.querySelector('.market-toggle');
   const select = editor.elements.namedItem('item');
   const input = editor.elements.namedItem('price');
   const status = dialog.querySelector('[role=status]');
@@ -37,9 +40,18 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
   }] : []);
 
   function update() {
-    button.textContent = offers.size ? '🛍 ตู้โชว์ · ข้อเสนอใหม่ ' + offers.size : '🛍 ตู้โชว์ผู้เล่น';
-    paint([...ownRows(), ...[...peers.values()].flat()].slice(0, 3));
+    button.textContent = offers.size ? '🛍 ร้านผู้เล่น · ข้อเสนอ ' + offers.size : '🛍 ร้านผู้เล่น';
+    const shops = [...(shopOpen ? [ownRows()] : []), ...peers.values()].filter(rows => rows.length);
+    const bays = [];
+    for (let offset = 0; offset < MAX_LISTINGS && bays.length < MAX_LISTINGS; offset += 3) {
+      for (const rows of shops) if (rows[offset] && bays.length < MAX_LISTINGS) {
+        bays.push(rows[offset], rows[offset + 1], rows[offset + 2]);
+      }
+    }
+    paint(bays);
     if (!dialog.open) return;
+    shopToggle.textContent = shopOpen ? 'ปิดร้านของฉัน' : 'เปิดร้านของฉัน';
+    shopToggle.setAttribute('aria-pressed', String(shopOpen));
     panel.replaceChildren();
     status.textContent = lastNotice || (rpc ? 'ซื้อขายด้วยเงินในเกมกับผู้เล่นในห้องเดียวกัน' : 'กำลังรอเชื่อมต่อห้องออนไลน์');
     const previous = select.value;
@@ -53,12 +65,18 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
       ['แก้ราคา', () => { select.add(new Option(x.title, x.key)); select.value = x.key; input.value = x.price; input.focus(); }],
       ['เก็บเข้ากระเป๋า', () => { removeListing(x.id); publish(); }]
     ]);
-    for (const [user, rows] of peers) for (const x of rows) {
-      const quote = quotes.get(user + ':' + x.id);
-      row(x.title + ' · ' + x.seller + ' · ' + money(quote?.price ?? x.price), x.img, [
-        [quote ? 'ซื้อราคาที่ตกลง' : 'ซื้อ', () => purchase(user, x, quote)],
-        ['ต่อราคา', () => bid(user, x)]
-      ]);
+    for (const [user, rows] of peers) {
+      if (!rows.length) continue;
+      const title = document.createElement('h3');
+      title.textContent = 'ร้านของ ' + rows[0].seller;
+      panel.append(title);
+      for (const x of rows) {
+        const quote = quotes.get(user + ':' + x.id);
+        row(x.title + ' · ' + money(quote?.price ?? x.price), x.img, [
+          [quote ? 'ซื้อราคาที่ตกลง' : 'ซื้อ', () => purchase(user, x, quote)],
+          ['ต่อราคา', () => bid(user, x)]
+        ]);
+      }
     }
     for (const [key, x] of offers) row(x.title + ' · ' + x.name + ' เสนอ ' + money(x.price), null, [
       ['ตกลง', () => answer(key, x, true)], ['ปฏิเสธ', () => answer(key, x, false)]
@@ -90,7 +108,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
 
   function publish() {
     write('listings', listings);
-    state?.set(ownRows());
+    state?.set(shopOpen ? ownRows() : []);
     update();
   }
 
@@ -169,11 +187,21 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
       clearNegotiation(current.id);
       current.price = price;
     } else {
-      if (listings.length >= 3) return notice('มีที่วาง 3 ชิ้น กรุณาเก็บของเดิมหนึ่งชิ้นก่อน');
+      if (listings.length >= MAX_LISTINGS) return notice('วางได้สูงสุด 12 ชิ้น กรุณาเก็บของเดิมหนึ่งชิ้นก่อน');
       listings.push({ id: crypto.randomUUID(), key, price });
     }
     editor.reset();
-    notice('ตั้งโชว์แล้ว');
+    notice(shopOpen ? 'นำสินค้าขึ้นชั้นแล้ว' : 'บันทึกสินค้าแล้ว กดเปิดร้านเพื่อให้ผู้ชมเห็น');
+    publish();
+  };
+  shopToggle.onclick = () => {
+    shopOpen = !shopOpen;
+    write('open', shopOpen);
+    if (!shopOpen) {
+      offers.clear();
+      quotes.clear();
+    }
+    notice(shopOpen ? 'เปิดร้านแล้ว' : 'ปิดร้านแล้ว สินค้าและราคายังบันทึกอยู่');
     publish();
   };
   button.onclick = () => {
@@ -185,17 +213,18 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
   dialog.querySelector('.market-close').onclick = () => dialog.close();
   dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.addEventListener('click', e => e.stopPropagation());
+  update();
 
   return {
     connect(room) {
       peers.clear();
-      state = room.makeUserState('showcase', [], { maxBytes: 6000 });
+      state = room.makeUserState('showcase', [], { maxBytes: 24576 });
       rpc = room.makeAction('market-buy', { kind: 'request' });
       message = room.makeAction('market-bid');
       state.onChange((rows, { userId, self, removed, online }) => {
         if (self) return;
         if (removed || !online || !Array.isArray(rows)) peers.delete(userId);
-        else peers.set(userId, rows.slice(0, 3).filter(x => x && validId(x.id) && validKey(x.key) && validPrice(x.price)
+        else peers.set(userId, rows.slice(0, MAX_LISTINGS).filter(x => x && validId(x.id) && validKey(x.key) && validPrice(x.price)
           && typeof x.title === 'string' && typeof x.seller === 'string').map(x => ({
           id: x.id, key: x.key, price: x.price, title: x.title.slice(0, 120), seller: x.seller.slice(0, 20), img: cleanImage(x.img)
         })));
@@ -204,7 +233,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
       message.onMessage((d, { userId }) => {
         if (!d || !validId(d.id) || !validPrice(d.price)) return;
         if (d.type === 'bid') {
-          const x = ownRows().find(x => x.id === d.id);
+          const x = shopOpen && ownRows().find(x => x.id === d.id);
           if (x && d.price < x.price) offers.set(userId + ':' + d.id, { ...x, user: userId, price: d.price, name: String(d.name || 'ผู้ชม').slice(0, 20) });
         } else if (d.type === 'reply') {
           if (validId(d.token)) quotes.set(userId + ':' + d.id, { price: d.price, token: d.token });
@@ -216,7 +245,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
         if (!d || !validId(d.tx) || !validId(d.id) || !validPrice(d.price)) return { ok: false };
         const receiptKey = userId + ':' + d.tx;
         if (receipts[receiptKey]) return receipts[receiptKey];
-        const x = ownRows().find(x => x.id === d.id && x.key === d.key);
+        const x = shopOpen && ownRows().find(x => x.id === d.id && x.key === d.key);
         const quote = quotes.get(d.token);
         if (!x || (d.price !== x.price && !(quote?.user === userId && quote.id === d.id && quote.price === d.price))) return { ok: false };
         if (!sell(x.key, d.price)) return { ok: false };
