@@ -3,6 +3,14 @@
   "door": [-6, 0],
   "model": "showcase.glb",
   "loadFromX": -25,
+  "court": {
+    "center": [-67, -3],
+    "outer": 12.35,
+    "voids": [6.15, 6.65, 0],
+    "connector": [-57.4, -5.85, -54.65, -0.15],
+    "lift": [-76.45, -3],
+    "liftLobby": [-74.85, -3]
+  },
   "marketRoute": {
     "arrival": [-38, -3, 1.1],
     "waypoints": [

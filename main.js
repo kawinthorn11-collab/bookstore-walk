@@ -31,6 +31,11 @@ const [LAY, DATA, WING] = await Promise.all([
 ]);
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
 const marketEntrance = B(...WING.marketRoute.arrival);
+const COURT = WING.court, [courtX, courtY] = COURT.center;
+const [linkX0, linkY0, linkX1, linkY1] = COURT.connector;
+const courtRadius = (x, y) => Math.hypot(x - courtX, y - courtY);
+const liftLobby = B(...COURT.liftLobby, 0);
+const eastCourt = B(linkX0 - 0.55, courtY, 1.1);
 const marketWaypoints = WING.marketRoute.waypoints.map(({ untilX, belowY = Infinity, point }) => ({ untilX, belowY, point: B(...point) }));
 const { cdn: CDN, S, SW, SH, CW, CH } = DATA || { S: 4096, SW: 16, SH: 96, CW: 48, CH: 72 };
 const items = [];
@@ -77,7 +82,8 @@ const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel', 'jp_bun
 const GOODS = new Set(['toys', 'jump_shop', 'stationery', 'gifts', 'ab_gifts']);
 // which hall a point (Blender x, y) is in; book chunks never straddle halls so a whole hall can be skipped from outside
 let curFZ = 0;   // level of the mall floor you are on: 0 (books, food), -5.6 (sports, fashion), -11.2 (fashion, event court)
-const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz && x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1);
+const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz &&
+  (h.name === 'round-court' ? courtRadius(x, y) < COURT.outer : x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1));
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
@@ -118,6 +124,7 @@ function lightZone(id, G) {
 }
 const baseLights = lightZone('base', LAY.lights);
 const wingLights = lightZone('west', WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 })));
+const courtLights = lightZone('court', WING.levels.map(({ z }) => ({ x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24 })));
 function lit(mat, extra, perVertex = false, lighting = baseLights) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
   if (mat.userData.lit) return mat; mat.userData.lit = true;   // several merged groups can share one material
@@ -249,13 +256,15 @@ const nextFace = z => {
 };
 const UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * x + Math.cos(rz) * y, 0);
-const CHUNK = 7, chunks = new Map(), placed = new Set();
+const CHUNK = 7, chunks = new Map(), placed = new Set(), bookHall = new Map();
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 function put(it, c, X, Y, Z, w, h, t, full = false, fo = false) {   // fo: its +Z face (the cover) is in view   // Blender-space centre and basis (X x Y = Z), size w x h x t; full: all six faces (table stacks, boxed goods)
   _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(_s.set(w, h, t)).setPosition(B(c.x, c.y, c.z));
-  const key = hallAt(c.x, c.y) + ',' + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK) + (full ? ',f' : '');
+  const hall = hallAt(c.x, c.y);
+  const key = hall + ',' + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK) + (full ? ',f' : '');
   if (!chunks.has(key)) chunks.set(key, []);
   chunks.get(key).push({ m: _m.clone(), it, dims: [w, h, t], fo }); placed.add(it.n);
+  if (!bookHall.has(it.n)) bookHall.set(it.n, hall);
 }
 const isBox = it => it.k === 1;
 function bookSize(it, maxH, maxW = 0.29) {
@@ -494,13 +503,32 @@ uniform vec3 uBoard;`)
 
 const nearShowcase = (x, y) => showcase && Math.abs(floorZ) < 0.4 && x > west && x < east && y > south && y < north;
 const displayLights = [];
+const liftCabin = [];
 function attachWing(model) {
   showcase = model;
+  const courtMaterials = new Map();
   showcase.traverse(o => {
     if (!o.isMesh) return;
-    lit(o.material, undefined, false, wingLights);
+    if (o.name.startsWith('CourtCabin')) liftCabin.push(o);
+    const inCourt = o.name.startsWith('Court');
+    if (inCourt) {
+      if (!courtMaterials.has(o.material)) {
+        const mat = o.material.clone();
+        delete mat.userData.lit;
+        courtMaterials.set(o.material, mat);
+      }
+      o.material = courtMaterials.get(o.material);
+    }
+    lit(o.material, undefined, false, inCourt ? courtLights : wingLights);
     if (o.material.map) o.material.map.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
-    o.castShadow = true;
+    if (o.material.name === 'Court glass') {
+      o.material.transparent = true;
+      o.material.opacity = 0.24;
+      o.material.transmission = 0;
+      o.material.depthWrite = false;
+      o.layers.set(1);
+    }
+    o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });
   const signCanvas = document.createElement('canvas');
@@ -522,8 +550,10 @@ function attachWing(model) {
   showcase.add(...displayCards);
   paintShowcase(latestShowcaseRows);
   scene.add(showcase);
-  for (const level of WING.levels)
+  for (const level of WING.levels) {
     LAY.halls.push({ name: 'west-wing', th: level.name, fz: level.z, x0: west, x1: east, y0: south, y1: north });
+    LAY.halls.push({ name: 'round-court', th: 'โถงวงกลม', fz: level.z });
+  }
   for (const wall of portalWalls) wall.removeFromParent();
   addWingCollisions();
   WING.bays.forEach(({ x, y, face }, index) => {
@@ -568,10 +598,18 @@ function addWingCollisions() { FLOORS.forEach((floor, index) => {
   floor.solids = floor.solids.filter(([a, b, c, d]) => !(a < -36 && c > -36 && b === entrySouth && d === entryNorth));
   floor.solids.push(
     [west, south, east, south + 0.20], [west, north - 0.20, east, north],
-    [west, south, west + 0.22, north],
+    [west, south, west + 0.22, linkY0], [west, linkY1, west + 0.22, north],
     [-36.15, south, east, entrySouth], [-36.15, entryNorth, east, north]
   );
   for (const y of [-5.25, -0.6]) floor.solids.push([-54.2, y - 0.29, -52.6, y + 0.29]);
+  for (const x of [-51.7, -40.3]) for (const y of [-6.3, 0.3])
+    floor.solids.push([x - 0.13, y - 0.13, x + 0.13, y + 0.13]);
+  const [lx, ly] = COURT.lift;
+  floor.solids.push([lx - 1.05, ly - 1.01, lx + 1.05, ly + 1.01]);
+  for (const y of [courtY - 11.3, courtY + 11.3]) {
+    floor.solids.push([courtX - 0.73, y - 0.36, courtX + 0.73, y + 0.36],
+      [courtX + 1.22, y - 0.23, courtX + 1.68, y + 0.23]);
+  }
   if (index === 0) {
     for (const { x, y, face } of WING.bays) {
       const back = y - face * 0.95;
@@ -585,13 +623,16 @@ const blockedOn = (k, x, y) => {
   const D = FLOORS[k].bounds;
   const inBase = x >= D[0] && x <= D[2] && y >= D[1] && y <= D[3];
   const inWing = showcase && x >= west && x <= D[0] && y >= south && y <= north;
-  return !(inBase || inWing) || FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
+  const r = showcase ? courtRadius(x, y) : Infinity;
+  const inCourt = r < COURT.outer - RAD - 0.17 && r > (COURT.voids[k] || 3.26) + RAD;
+  const inLink = showcase && x >= linkX0 && x <= linkX1 && y > linkY0 + RAD && y < linkY1 - RAD;
+  return !(inBase || inWing || inCourt || inLink) || FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
 };
 const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
 addEventListener('keydown', e => {
-  if (document.getElementById('market').open) return;
+  if (storeDialogOpen()) return;
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
@@ -770,7 +811,8 @@ function resetJoy() {
 }
 function resetTouch() { resetJoy(); look.id = null; }
 const touchPanels = ['search', 'pay', 'menu', 'marks', 'bbcol', 'gacha', 'reader'].map($);
-const touchPanelOpen = () => $('market').open || touchPanels.some(el => ['block', 'grid'].includes(el.style.display));
+const storeDialogOpen = () => $('market').open || $('directory').open || $('court-lift').open;
+const touchPanelOpen = () => storeDialogOpen() || touchPanels.some(el => ['block', 'grid'].includes(el.style.display));
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!touchOn || e.button !== 0 || touchPanelOpen()) return;
   if (e.clientX < innerWidth * 0.42 && joy.id === null) {
@@ -841,9 +883,19 @@ $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code
 let mapWest = BD[0];
 const mctx = $('map').getContext('2d'), MX = v => 10 + (v - mapWest) / (BD[2] - mapWest) * 400, MY = v => 290 - (v - BD[1]) / (BD[3] - BD[1]) * 280;
 function drawMap(px, py, yaw) {
-  mapWest = showcase ? west : BD[0];
+  mapWest = showcase ? courtX - COURT.outer : BD[0];
   mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
-  for (const h of LAY.halls) if ((h.fz || 0) === curFZ) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
+  for (const h of LAY.halls) if ((h.fz || 0) === curFZ && h.name !== 'round-court') mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
+  if (showcase) {
+    const ring = r => {
+      mctx.moveTo(MX(courtX + r), MY(courtY));
+      mctx.ellipse(MX(courtX), MY(courtY), MX(courtX + r) - MX(courtX), MY(courtY) - MY(courtY + r), 0, 0, Math.PI * 2);
+    };
+    mctx.beginPath(); ring(COURT.outer);
+    if (COURT.voids[fl]) ring(COURT.voids[fl]);
+    mctx.fill('evenodd');
+    mctx.fillRect(MX(linkX0), MY(linkY1), MX(linkX1) - MX(linkX0), MY(linkY0) - MY(linkY1));
+  }
   if (fl) mctx.fillRect(MX(-36), MY(0), MX(60) - MX(-36), MY(-6) - MY(0));
   mctx.fillStyle = '#ffcf70'; mctx.font = '600 13px "Leelawadee UI",sans-serif'; mctx.textAlign = 'left'; mctx.fillText('ชั้น ' + FLOORS[fl].name, 14, 18);
   mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fl].solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
@@ -1286,6 +1338,8 @@ function findCtx(x, y) {
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
   const C = cart.length && atCounter(x, y); if (C) { const n = cart.filter(i => i.shop === C.shop).length; if (n) return { k: 'pay', C, t: `💳 จ่ายเงิน ${n} ชิ้น ฿${cartTotal(C.shop).toLocaleString()}` }; }
   if (lvl || inStair(x, y) || laneAt(x, y)) return null;
+  if (showcase && Math.abs(floorZ - FLOORS[fl].z) < 0.4 && Math.hypot(x - liftLobby.x, y + liftLobby.z) < 1.42)
+    return { k: 'lift', t: 'ขึ้นลิฟต์แก้ว' };
   if (nearShowcase(x, y)) return { k: 'showcase', t: '🛍 เข้าร้านผู้เล่น' };
   const st = fl ? null : STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
   let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy, , sz = 0], i) => { const d = Math.hypot(sx - x, sy - y); if (sz === curFZ && d < bd) { bd = d; bi = i; } });
@@ -1305,10 +1359,116 @@ function doCtx() {
   else if (ctx.k === 'order') openMenu(ctx.st);
   else if (ctx.k === 'pay') openPay(ctx.C);
   else if (ctx.k === 'showcase') $('market-button').click();
+  else if (ctx.k === 'lift') openCourtLift();
   else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
   else if (ctx.k === 'down') { ladder = null; eyeH = crouch ? 0.85 : 1.6; ladderMesh.visible = false; }
   showCtx();
 }
+
+const hallTitles = {
+  books: 'ร้านหนังสือหลัก', manga: 'ร้านมังงะและการ์ตูน', hallC: 'ร้านหนังสือและมุมอ่าน',
+  asia: 'Asia Books', food: 'ศูนย์อาหาร', restroom: 'ห้องน้ำ',
+  sport: 'ร้านกีฬา', blindbox: 'ร้านกล่องสุ่ม', court: 'ลานคริสต์มาส', 'round-court': 'โถงวงกลม'
+};
+function hallTitle(h) {
+  return h.th || hallTitles[h.name] || h.name.replace(/^shop:|^fashion:/, '');
+}
+
+function showStoreDialog(dialog) {
+  if (controls.isLocked) toggleMouse();
+  resetTouch();
+  vel.set(0, 0, 0);
+  for (const k of Object.keys(keys)) keys[k] = false;
+  dialog.showModal();
+}
+
+function openCourtLift() {
+  const dialog = $('court-lift'), list = $('lift-floors');
+  list.replaceChildren();
+  FLOORS.forEach((floor, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'ชั้น ' + floor.name + (i === fl ? ' · ชั้นนี้' : ' · ' + WING.levels[i].name);
+    b.disabled = i === fl;
+    b.onclick = () => {
+      dialog.close();
+      fl = i;
+      floorZ = curFZ = floor.z;
+      for (const part of liftCabin) part.position.y = floorZ - FLOORS.at(-1).z;
+      lvl = 0;
+      camera.position.set(liftLobby.x, floorZ + curEye, liftLobby.z);
+      camera.lookAt(courtX, camera.position.y, -courtY);
+      camQ.copy(camera.quaternion);
+      if (guide?.court) endGuide();
+      flash('ถึงชั้น ' + floor.name);
+      showCtx();
+    };
+    list.append(b);
+  });
+  showStoreDialog(dialog);
+}
+
+function directToService(h, i) {
+  const floor = FLOORS[i];
+  if (h.name === 'round-court') {
+    const p = eastCourt.clone().setY(floor.z + 1.1);
+    guideToPoint('โถงวงกลม · ชั้น ' + floor.name, p, i, 'court');
+    if (!showcase) loadWing().then(ok => { if (!ok && guide?.court) flash('โหลดโถงวงกลมไม่สำเร็จ เปิดรายชื่อร้านเพื่อลองอีกครั้ง'); });
+    return;
+  }
+  if (h.name === 'food' || h.name === 'shop:BEAN & LEAF') {
+    const stall = STALLS.find(s => s.name === (h.name === 'food' ? 'fc4' : 'cafe'));
+    if (stall) {
+      const x = (stall.x0 + stall.x1) / 2, y = (stall.y0 + stall.y1) / 2;
+      if (fl === i && Math.hypot(camera.position.x - x, camera.position.z + y) < 2.3) openMenu(stall);
+      else guideToPoint(hallTitle(h), B(x, y, floor.z + 1.1), i, 'service');
+      return;
+    }
+  }
+  const x = (h.x0 + h.x1) / 2, y = (h.y0 + h.y1) / 2;
+  let closest;
+  for (let dx = -3; dx <= 3; dx += 0.5) for (let dy = -3; dy <= 3; dy += 0.5) {
+    const d = dx * dx + dy * dy;
+    if ((!closest || d < closest.d) && !blockedOn(i, x + dx, y + dy)) closest = { d, x: x + dx, y: y + dy };
+  }
+  if (closest) guideToPoint(hallTitle(h), B(closest.x, closest.y, floor.z + 1.1), i, 'service');
+}
+
+function openDirectory() {
+  const dialog = $('directory'), rows = $('directory-rows');
+  rows.replaceChildren();
+  FLOORS.forEach((floor, i) => {
+    const header = document.createElement('h3');
+    header.textContent = 'ชั้น ' + floor.name;
+    rows.append(header);
+    const entries = LAY.halls.map((h, id) => ({ h, id })).filter(({ h }) => (h.fz || 0) === floor.z && !['west-wing', 'round-court'].includes(h.name));
+    entries.push({ h: { name: 'round-court' } });
+    if (i === 0) entries.push({ h: { name: 'market', th: 'ร้านผู้เล่น' } });
+    for (const { h, id } of entries) {
+      const retail = !['food', 'restroom', 'court', 'round-court', 'market', 'shop:BEAN & LEAF'].includes(h.name);
+      const row = document.createElement('div'), title = document.createElement('span'), detail = document.createElement('small');
+      row.className = 'store-row';
+      title.textContent = hallTitle(h);
+      detail.textContent = h.name === 'market' ? 'ตั้งร้าน ซื้อขายและต่อราคา' : h.name === 'round-court' ? 'ระเบียงรอบโถงและลิฟต์แก้ว' :
+        h.name === 'food' || h.name === 'shop:BEAN & LEAF' ? 'ดูเมนูและสั่งอาหารที่เคาน์เตอร์' : h.name === 'blindbox' ? 'เลือกซื้อและเปิดกล่องสุ่ม' :
+        h.name === 'restroom' ? 'บริการผู้มาเยือน' : h.name === 'court' ? 'พื้นที่กิจกรรม' : 'ค้นหาและนำทางไปยังชั้นวางของร้านนี้';
+      title.append(detail);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = retail ? 'ดูสินค้า' : 'นำทาง';
+      b.onclick = () => {
+        dialog.close();
+        if (retail) { if ($('search').style.display === 'block') closeSearch(); openSearch(id); }
+        else if (h.name === 'market') $('market-button').click();
+        else directToService(h, i);
+      };
+      row.append(title, b);
+      rows.append(row);
+    }
+  });
+  showStoreDialog(dialog);
+}
+$('directory-button').onclick = openDirectory;
 
 // ---------- sharp covers: real full-size cover photos laid over the nearest face-out books (medium and high graphics) ----------
 // The shelf atlas holds each cover at 48x72 px, which looks soft up close; these planes sit a hair in front of the cover face.
@@ -1400,7 +1560,7 @@ const MALL_TH = { bb_shoes: 'รองเท้าบาส', bb_gear: 'อุ�
 const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const grams = s => { const g = new Set(), w = s.replace(/ /g, ''); for (let i = 0; i < w.length - 1; i++) g.add(w.substr(i, 2)); return g; };
 let SIDX = null;   // [{ k: 'b'|'p', n, t, v, z, s: normalised text }]
-let sLoad = null;
+let sLoad = null, searchHall = -1;
 const searchIndex = () => sLoad ||= loadIndex().catch(err => { sLoad = null; throw err; });
 async function loadIndex() {
   const SIDX_ = [];
@@ -1408,8 +1568,17 @@ async function loadIndex() {
   if (!response.ok) throw new Error('Search index HTTP ' + response.status);
   const B_ = await response.json();
   let n = 0; B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX_.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
-  const seen = new Set();
-  for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad && !seen.has(o.idx)) { seen.add(o.idx); const it = MALL.items[o.idx]; SIDX_.push({ k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')) }); }
+  const productRows = new Map();
+  for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad) {
+    const h = hallAt(o.x, o.y, FLOORS[floorOfPos(B(o.x, o.y, o.z))].z);
+    const row = productRows.get(o.idx);
+    if (row) row.halls.add(h);
+    else {
+      const it = MALL.items[o.idx];
+      productRows.set(o.idx, { k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')), halls: new Set([h]) });
+    }
+  }
+  SIDX_.push(...productRows.values());
   const sel = $('scat'), zs = [...new Set(SIDX_.map(r => r.z))];
   const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
   sel.innerHTML = opt('', 'ทุกหมวด') + opt('@b', '📚 หนังสือทั้งหมด') + opt('@p', '🛍 สินค้าห้างทั้งหมด') + opt('@bb', '🎁 กล่องสุ่มทั้งหมด')
@@ -1423,6 +1592,7 @@ function runSearch() {
   const inCat = r => !cat || (cat === '@b' ? r.k === 'b' : cat === '@p' ? r.k === 'p' : cat === '@bb' ? !!BB_TH[r.z] : r.z === cat);
   const out = [];
   for (const r of SIDX) {
+    if (searchHall >= 0 && (r.k === 'b' ? bookHall.get(r.n) !== searchHall : !r.halls.has(searchHall))) continue;
     if (!inCat(r)) continue;
     let sc = 0;
     if (!q) sc = 1;   // a category on its own lists what it holds
@@ -1447,17 +1617,27 @@ function posOf(r) {   // three.js position of the result (products may stand on 
     return bookPos.get(r.n);
   }
   let best = null, bd = 1e9;
-  for (const m of prodMeshes) for (const o of m.userData.list) if (o.idx === r.n) { const v = B(o.x, o.y, o.z), d = v.distanceToSquared(camera.position); if (d < bd) { bd = d; best = v; } }
+  for (const m of prodMeshes) for (const o of m.userData.list) if (o.idx === r.n) {
+    const v = B(o.x, o.y, o.z);
+    if (searchHall >= 0 && hallAt(o.x, o.y, FLOORS[floorOfPos(v)].z) !== searchHall) continue;
+    const d = v.distanceToSquared(camera.position); if (d < bd) { bd = d; best = v; }
+  }
   return best;
 }
 const floorOfPos = v => { if (!v) return -1; let k = 0, bz = -1e9; FLOORS.forEach((f, i) => { if (f.z <= v.y + 0.3 && f.z > bz) { bz = f.z; k = i; } }); return k; };
-function openSearch() {
+function openSearch(hall = -1) {
   const el = $('search'); if (el.style.display === 'block') return closeSearch();
+  searchHall = hall;
   if (controls.isLocked) toggleMouse();
-  el.style.display = 'block'; $('sq').focus(); $('sres').innerHTML = '<p>กำลังเตรียมรายการ…</p>';
+  const q = $('sq');
+  q.value = '';
+  q.placeholder = hall < 0 ? 'ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…' : 'ค้นหาใน ' + hallTitle(LAY.halls[hall]);
+  $('scat').value = '';
+  sResults = [];
+  el.style.display = 'block'; q.focus(); $('sres').innerHTML = '<p>กำลังเตรียมรายการ…</p>';
   searchIndex().then(runSearch).catch(() => { $('sres').innerHTML = '<p>โหลดรายการไม่สำเร็จ ปิดแล้วเปิดค้นหาใหม่เพื่อลองอีกครั้ง</p>'; });
 }
-function closeSearch() { $('search').style.display = 'none'; $('sq').blur(); }
+function closeSearch() { $('search').style.display = 'none'; $('sq').blur(); searchHall = -1; }
 let sT;
 $('sq').addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(runSearch, 120); });
 $('scat').addEventListener('change', runSearch);
@@ -1486,15 +1666,16 @@ const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
 (function guideLoop(t) {
   requestAnimationFrame(guideLoop); if (!guide) return;
   const p = camera.position;
-  const step = guide.showcase && fl === guide.f && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
-  const ascent = guide.showcase && fl > guide.f && ESC.find(lane => lane.up && lane.zb === FLOORS[fl].z);
+  const westRoute = guide.showcase || guide.court;
+  const step = westRoute && fl === guide.f && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
+  const ascent = westRoute && fl > guide.f && ESC.find(lane => lane.up && lane.zb === FLOORS[fl].z);
   let target = step ? step.point : guide.p;
   if (ascent) {
     const onLane = laneAt(p.x, -p.z) === ascent;
     const x = onLane ? ascent.xt - ascent.sg * 0.35 : ascent.xt + ascent.sg * (ascent.fl + ascent.run + 0.35);
     target = marketEscalatorPoint.set(x, p.y, -(ascent.y0 + ascent.y1) / 2);
   }
-  if (guide.showcase) beacon.position.copy(target);
+  if (westRoute) beacon.position.copy(target);
   const d = Math.hypot(target.x - p.x, target.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5);
   bGlow.scale.set(s, s, 1);
   bBeam.material.opacity = 0.3 + 0.2 * Math.sin(t / 300);
@@ -1527,7 +1708,7 @@ renderer.setAnimationLoop(() => {
   if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn || mouseMode) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
   if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
   const jumpOff = jumpT >= 0 ? 0.42 * Math.sin(Math.PI * jumpT) : 0;
-  const touchPaused = touchOn && touchPanelOpen();
+  const touchPaused = storeDialogOpen() || (touchOn && touchPanelOpen());
   if (touchPaused) {
     if (joy.id !== null || look.id !== null) resetTouch();
     vel.set(0, 0, 0);
@@ -1560,7 +1741,7 @@ renderer.setAnimationLoop(() => {
       if (fl || laneAt(p.x, -p.z) || (p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
       if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
       const hall = LAY.halls[ch], hn = hall?.name;
-      const z = hn === 'west-wing' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
+      const z = hn === 'west-wing' || hn === 'round-court' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
       $('zone').textContent = (z ? 'ชั้น ' + FLOORS[fl].name + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
       music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }

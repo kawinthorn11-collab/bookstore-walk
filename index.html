@@ -33,6 +33,16 @@
   #gfx { position: fixed; right: 16px; top: 78px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #sbtn { position: fixed; right: 16px; top: 184px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #market-button { position: fixed; right: 16px; top: 219px; z-index: 5; background: #164c41; color: #fff6de; font-size: 13px; padding: 6px 11px; }
+  #directory-button { position: fixed; right: 16px; top: 255px; z-index: 5; background: #44372a; color: #fff6de; font-size: 13px; padding: 6px 11px; }
+  .site-panel { width: min(620px, calc(100% - 32px)); max-height: 80dvh; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; border: 1px solid #bdac92; border-radius: 14px; padding: 18px; background: #f8f3e9; color: #18382f; }
+  .site-panel::backdrop { background: #182620a8; }
+  .site-panel h2 { margin: 0 45px 14px 0; }
+  .site-panel h3 { margin: 16px 0 6px; }
+  .site-panel button { min-height: 44px; font: inherit; padding: 6px 12px; border: 1px solid #bdac92; border-radius: 7px; background: #eef1e9; color: #17382d; cursor: pointer; }
+  .site-panel form { float: right; }
+  .site-panel .store-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #e2d6c4; }
+  .site-panel .store-row small { display: block; color: #4d5c51; }
+  #lift-floors { display: grid; gap: 8px; }
   #market { width: min(540px, calc(100% - 32px)); max-height: 80dvh; box-sizing: border-box; padding: 20px; border: 1px solid #b19970; border-radius: 14px; background: #f9f2e4; color: #243a33; }
   #market::backdrop { background: #121d19aa; }
   #market h2 { margin: 0 0 12px; }
@@ -144,9 +154,10 @@
   body.touch #search .srow { position: sticky; top: 0; background: #1c140e; }
   body.touch :is(#search, #market, #bbcol, #menu, #marks, #info, #pay .pbox, #start) { touch-action: pan-y; }
   body.touch :is(#pname, #scat, #market input, #market select) { font-size: 16px; }
-  body.touch :is(#sbtn, #market-button, #gfx, #fullbtn) { right: max(10px, env(safe-area-inset-right)); margin: 0; min-height: 44px; }
+  body.touch :is(#sbtn, #market-button, #directory-button, #gfx, #fullbtn) { right: max(10px, env(safe-area-inset-right)); margin: 0; min-height: 44px; }
   body.touch #sbtn { top: 146px; }
   body.touch #market-button { top: 194px; }
+  body.touch #directory-button { top: 242px; }
   body.touch #gfx { top: 96px; }
   body.touch #fullbtn { top: 48px; }
   body.touch #cart { max-width: calc(100% - 20px); box-sizing: border-box; }
@@ -162,6 +173,7 @@
     body.touch #info { top: 145px; max-height: calc(100dvh - 158px); width: min(340px, 46vw); }
     body.touch #sbtn { top: 88px; }
     body.touch #market-button { top: 134px; }
+    body.touch #directory-button { top: 180px; }
     body.touch #gfx { top: 42px; }
     body.touch #fullbtn { display: none; }
   }
@@ -186,6 +198,17 @@
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
 <button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="cart"></div><div id="pay"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
 <button class="btn" id="market-button">🛍 ร้านผู้เล่น</button>
+<button class="btn" id="directory-button">รายชื่อร้าน</button>
+<dialog id="directory" class="site-panel" aria-labelledby="directory-title">
+  <form method="dialog"><button aria-label="ปิด">✕</button></form>
+  <h2 id="directory-title">ร้านและบริการ</h2>
+  <div id="directory-rows"></div>
+</dialog>
+<dialog id="court-lift" class="site-panel" aria-labelledby="lift-title">
+  <form method="dialog"><button aria-label="ปิด">✕</button></form>
+  <h2 id="lift-title">ลิฟต์แก้ว · โถงวงกลม</h2>
+  <div id="lift-floors"></div>
+</dialog>
 <dialog id="market" aria-labelledby="market-title">
   <button class="market-close" type="button" aria-label="ปิด">✕</button>
   <h2 id="market-title">ร้านผู้เล่น</h2>

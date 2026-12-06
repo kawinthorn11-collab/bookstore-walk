@@ -4,6 +4,7 @@ import json
 import math
 from random import Random
 from pathlib import Path
+from mathutils import Vector
 
 root = Path(__file__).resolve().parent
 plan = json.loads((root / 'west-wing.json').read_text(encoding='utf-8'))
@@ -36,6 +37,12 @@ terrazzo = material('Warm terrazzo', (0.57, 0.51, 0.43), 0.43)
 slate = material('Taupe tile joints', (0.24, 0.21, 0.17), 0.8)
 daylight = material('Skylight diffuser', (0.66, 0.82, 1.0), 0.3, glow=0.8)
 green = material('Plant foliage', (0.09, 0.24, 0.11), 0.83)
+olive = material('Powder coated green', (0.052, 0.17, 0.12), 0.41, 0.23)
+planted_soil = material('Planting bed', (0.073, 0.046, 0.029), 0.88)
+glass = material('Court glass', (0.40, 0.67, 0.70), 0.08)
+glass_shader = next(n for n in glass.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+glass_shader.inputs['Alpha'].default_value = 0.26
+glass_shader.inputs['Transmission Weight'].default_value = 0.38
 
 
 def surface_pattern(mat, name, color, grain=False, flecks=False):
@@ -49,6 +56,8 @@ def surface_pattern(mat, name, color, grain=False, flecks=False):
                 detail = 0.09 * math.sin(x / 2.8 + bend) + 0.06 * math.sin(x / 9 + 2 * bend)
             else:
                 detail = 0.07 * math.sin((x + y) / 15 + 2 * math.sin(y / 46))
+            if flecks:
+                detail = 0
             chip = rng.choice((-0.19, -0.13, 0.12)) if flecks and rng.random() < 0.13 else 0
             tone = 1 + detail + chip + rng.uniform(-0.055, 0.055)
             pixels.extend((*(max(0, min(1, v * tone)) for v in color), 1))
@@ -83,6 +92,62 @@ def block(name, x, y, z, w, d, h, mat, bevel=0.012):
     chamfer.width = bevel
     chamfer.segments = 3
     obj.modifiers.new('Flat panel normals', 'WEIGHTED_NORMAL')
+    return obj
+
+
+def tube(name, start, end, radius, mat, tip=None):
+    a, b = Vector(start), Vector(end)
+    direction = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=radius, radius2=tip or radius,
+                                   depth=direction.length, location=(a + b) / 2)
+    part = bpy.context.object
+    part.name = name
+    part.rotation_euler = direction.to_track_quat('Z', 'Y').to_euler()
+    part.data.materials.append(mat)
+    return part
+
+
+def curved_band(name, inner, outer, z0, z1, mat, start=0, stop=math.tau, steps=72):
+    cx, cy = plan['court']['center']
+    verts, faces = [], []
+    for i in range(steps + 1):
+        a = start + (stop - start) * i / steps
+        for radius, z in [(inner, z0), (outer, z0), (outer, z1), (inner, z1)]:
+            verts.append((cx + radius * math.cos(a), cy + radius * math.sin(a), z))
+    for i in range(steps):
+        for j in range(4):
+            a, b = 4 * i + j, 4 * i + ((j + 1) % 4)
+            faces.append((b, a, a + 4, b + 4))
+    faces.extend([(0, 1, 2, 3), (len(verts)-1, len(verts)-2, len(verts)-3, len(verts)-4)])
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    uv = mesh.uv_layers.new()
+    for loop in mesh.loops:
+        p = mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (p.x / 2.4, p.y / 2.4)
+    mesh.materials.append(mat)
+    part = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(part)
+    return part
+
+
+def planting(x, y, z, seed):
+    rng = Random(seed)
+    block('Limestone planter', x, y, z + 0.39, 1.45, 0.72, 0.78, stone, 0.09)
+    block('Soil inset', x, y, z + 0.79, 1.27, 0.56, 0.032, planted_soil, 0.02)
+    for i in range(15):
+        px, py = x + rng.uniform(-0.56, 0.56), y + rng.uniform(-0.22, 0.22)
+        h = rng.uniform(0.25, 0.69)
+        a = rng.uniform(0, math.tau)
+        tip = (px + 0.22 * math.cos(a), py + 0.22 * math.sin(a), z + 0.8 + h)
+        tube('Foliage stem', (px, py, z + 0.79), tip, 0.014, olive)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, location=tip)
+        leaf = bpy.context.object
+        leaf.name = 'Planter leaves'
+        leaf.scale = (0.16, 0.065, 0.16)
+        leaf.rotation_euler = (0, math.radians(40), a)
+        leaf.data.materials.append(green if i % 3 else olive)
 
 
 for index, level in enumerate(plan['levels']):
@@ -97,13 +162,12 @@ for index, level in enumerate(plan['levels']):
         block('Stone skirting', center_x, y, z + 0.12, width, 0.24, 0.24, stone)
     for y0, y1 in [(south, entry_south), (entry_north, north)]:
         block('Portal return', east - 0.24, (y0 + y1) / 2, z + 2.15, 0.22, y1 - y0, 4.3, plaster)
-    block('Window base', west + 0.10, center_y, z + 0.50, 0.22, depth - 0.2, 1, stone)
     block('Window header', west + 0.10, center_y, z + 4.05, 0.22, depth - 0.2, 0.5, stone)
-    pane = (depth - 0.2) / 5
-    for i in range(5):
-        y = south + 0.1 + pane * (i + 0.5)
-        block('Backlit facade panel', west + 0.05, y, z + 2.38, 0.13, pane - 0.06, 2.9, daylight)
-        block('Facade mullion', west + 0.20, y + pane / 2, z + 2.38, 0.13, 0.06, 2.98, metal)
+    _, link_south, _, link_north = plan['court']['connector']
+    for y0, y1 in [(south, link_south), (link_north, north)]:
+        y = (y0 + y1) / 2
+        block('Stone gateway wall', west + 0.10, y, z + 2.15, 0.22, y1 - y0, 4.3, plaster)
+        block('Gateway fluted trim', west + 0.20, y, z + 2.15, 0.06, y1 - y0 - 0.12, 4.25, olive)
     for y, raft_depth in [(-8.8, 4.4), (-3, 5.1), (2.8, 4.4)]:
         block('Ceiling raft', center_x, y, z + 4.34, width, raft_depth, 0.18, plaster)
     block('Ceiling pocket backing', center_x, center_y, z + 4.58, width, depth, 0.12, plaster)
@@ -114,6 +178,13 @@ for index, level in enumerate(plan['levels']):
         for y in (-8, 2):
             block('Lighting trim', x, y, z + 4.22, 0.62, 0.40, 0.09, metal)
             block('Recessed luminaire', x, y, z + 4.16, 0.48, 0.31, 0.04, light)
+    for x in (-51.7, -40.3):
+        for side in (-1, 1):
+            start = (x, center_y + side * 3.3, z + 0.1)
+            knee = (x, center_y + side * 3.3, z + 2.9)
+            tube('Concourse branching pier', start, knee, 0.115, plaster, 0.085)
+            tube('Concourse branch to canopy', knee, (x, center_y + side * 1.65, z + 4.18), 0.085, plaster, 0.05)
+            tube('Concourse branch toward shops', knee, (x, center_y + side * 4.3, z + 4.12), 0.075, plaster, 0.05)
     if index:
         for y in (-8.6, 2.7):
             for x in (-50.3, -43.7):
@@ -145,26 +216,111 @@ for bay in plan['bays']:
         block('Display island top', x + dx, y, 0.85, 1.49, 0.93, 0.08, stone)
         block('Display mat', x + dx, y, 0.91, 1.12, 0.63, 0.04, felt)
 
+wing_objects = set(bpy.context.scene.objects)
+cx, cy = plan['court']['center']
+radius = plan['court']['outer']
+lx, ly = plan['court']['lift']
+link_w, link_s, link_e, link_n = plan['court']['connector']
+opening = math.asin((link_n - cy) / radius) + 0.015
+for index, level in enumerate(plan['levels']):
+    z = level['z']
+    hole = plan['court']['voids'][index]
+    curved_band('Circular terrazzo slab', hole or 0.4, radius, z - 0.25, z, terrazzo)
+    block('Bridge at west portal', (link_w + link_e) / 2, cy, z - 0.125,
+          link_e - link_w, link_n - link_s, 0.25, terrazzo)
+    for side_y in (link_s, link_n):
+        block('Stone bridge reveal', (link_w + link_e) / 2, side_y, z + 1.8,
+              link_e - link_w, 0.13, 3.6, plaster)
+        block('Bridge lighting', (link_w + link_e) / 2, side_y, z + 3.62,
+              link_e - link_w, 0.20, 0.06, light)
+    curved_band('Stone lower wall', radius - 0.23, radius, z, z + 0.58, stone, opening, math.tau - opening)
+    curved_band('Backlit curtain wall', radius - 0.16, radius, z + 0.58, z + 4.35, daylight, opening, math.tau - opening)
+    curved_band('Upper bronze reveal', radius - 0.31, radius, z + 4.31, z + 4.50, metal, opening, math.tau - opening)
+    if hole:
+        curved_band('Layered limestone balcony', hole - 0.08, hole + 0.34, z - 0.44, z + 0.10, stone)
+        curved_band('Concealed warm balcony light', hole - 0.03, hole + 0.14, z - 0.43, z - 0.37, light)
+        curved_band('Clear curved balustrade', hole + 0.12, hole + 0.15, z + 0.12, z + 1.08, glass)
+        curved_band('Bronze balcony cap', hole + 0.08, hole + 0.21, z + 1.07, z + 1.12, metal)
+    for a in [math.tau * i / 24 for i in range(1, 24)]:
+        if min(a, math.tau - a) < opening:
+            continue
+        x, y = cx + (radius - 0.28) * math.cos(a), cy + (radius - 0.28) * math.sin(a)
+        tube('Curtain wall mullion', (x, y, z + 0.56), (x, y, z + 4.35), 0.038, metal)
+    for angle in (0.63, 1.17, 1.96, 2.50, 3.78, 4.32, 5.10, 5.65):
+        # The arch is on the inside face of the circular curtain wall.
+        nx, ny = math.cos(angle), math.sin(angle)
+        tx, ty = -ny, nx
+        x, y = cx + (radius - 0.6) * nx, cy + (radius - 0.6) * ny
+        span, spring = 1.16, z + 2.63
+        for side in (-1, 1):
+            px, py = x + side * span * tx, y + side * span * ty
+            tube('Arched gallery jamb', (px, py, z + 0.58), (px, py, spring), 0.115, plaster)
+        for j in range(12):
+            start, end = math.pi * j / 12, math.pi * (j + 1) / 12
+            def arch_point(a):
+                return x + span * math.cos(a) * tx, y + span * math.cos(a) * ty, spring + span * math.sin(a)
+            tube('Arched gallery lintel', arch_point(start), arch_point(end), 0.112, plaster)
+        curved_band('Green gallery apron', radius - 0.31, radius - 0.22, z + 0.08, z + 0.54,
+                    olive, angle - 0.105, angle + 0.105, 8)
+    for a in (math.pi / 2, math.pi * 1.5):
+        x, y = cx, cy + math.sin(a) * 11.3
+        planting(x, y, z, index + int(a * 100))
+        start, knee = (x + 1.45, y, z + 0.62), (x + 1.45, y, z + 2.88)
+        tube('Court tree column', start, knee, 0.21, plaster, 0.14)
+        for dx in (-1.25, 1.25):
+            tube('Court canopy branch', knee, (x + 1.45 + dx, y - math.sin(a) * 1.3, z + 4.44),
+                 0.12, plaster, 0.052)
+    block('Lift glass back', lx - 1.0, ly, z + 2.35, 0.05, 1.9, 4.7, glass)
+    for y in (ly - 0.96, ly + 0.96):
+        block('Lift glass side', lx, y, z + 2.35, 2.0, 0.055, 4.7, glass)
+        for x in (lx - 1.0, lx + 1.0):
+            tube('Lift bronze rail', (x, y, z + 0.05), (x, y, z + 4.72), 0.053, metal)
+    block('Lift header', lx + 1.02, ly, z + 2.69, 0.11, 1.99, 0.34, olive)
+    block('Lift panel trim', lx + 1.08, ly - 1.08, z + 1.20, 0.14, 0.18, 0.35, metal)
+    block('Lift call light', lx + 1.157, ly - 1.08, z + 1.22, 0.025, 0.065, 0.105, light)
+
+z = plan['levels'][-1]['z']
+curved_band('Event dais', 0.01, 3.25, z - 0.02, z + 0.27, oak, steps=64)
+curved_band('Stage perimeter lighting', 3.21, 3.26, z + 0.06, z + 0.10, light, steps=64)
+block('Event wall', cx - 2.02, cy, z + 1.55, 0.18, 4.4, 2.56, felt)
+for y in (cy - 2.13, cy + 2.13):
+    tube('Event banner light', (cx - 1.92, y, z + 0.4), (cx - 1.92, y, z + 2.74), 0.027, light)
+curved_band('Skylight perimeter', 8.2, radius, 4.48, 4.72, plaster)
+curved_band('Daylight glazing', 0.01, 8.19, 4.54, 4.62, daylight)
+for a in [math.tau * i / 12 for i in range(12)]:
+    tube('Radial skylight rafter', (cx, cy, 4.49), (cx + 8.2 * math.cos(a), cy + 8.2 * math.sin(a), 4.49), 0.055, metal)
+
+set_before_cabin = set(bpy.context.scene.objects)
+block('Cabin floor', lx, ly, z + 0.13, 1.74, 1.68, 0.15, stone)
+block('Cabin illuminated ceiling', lx, ly, z + 2.34, 1.74, 1.68, 0.12, light)
+block('Cabin rear glass', lx - 0.838, ly, z + 1.25, 0.028, 1.59, 2.1, glass)
+for y in (ly - 0.82, ly + 0.82):
+    block('Cabin side glass', lx, y, z + 1.25, 1.71, 0.028, 2.1, glass)
+    for x in (lx - 0.85, lx + 0.85):
+        tube('Cabin champagne rail', (x, y, z + 0.19), (x, y, z + 2.29), 0.032, metal)
+
 # Keep geometry grouped by elevation and material to keep draw calls low.
 depsgraph = bpy.context.evaluated_depsgraph_get()
 groups = {}
 for obj in list(bpy.context.scene.objects):
     material_name = obj.data.materials[0].name
-    floor = min(plan['levels'], key=lambda level: abs(obj.location.z - level['z'] - 1.8))['name']
+    zone = 'Wing' if obj in wing_objects else 'Court' if obj in set_before_cabin else 'CourtCabin'
+    center_z = sum((obj.matrix_world @ Vector(v)).z for v in obj.bound_box) / 8
+    floor = min(plan['levels'], key=lambda level: abs(center_z - level['z'] - 1.8))['name']
     baked = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)
     baked.transform(obj.matrix_world)
     part = bpy.data.objects.new(material_name, baked)
     bpy.context.collection.objects.link(part)
-    groups.setdefault((floor, material_name), []).append(part)
+    groups.setdefault((zone, floor, material_name), []).append(part)
     bpy.data.objects.remove(obj, do_unlink=True)
-for (floor, material_name), parts in groups.items():
+for (zone, floor, material_name), parts in groups.items():
     bpy.ops.object.select_all(action='DESELECT')
     for part in parts:
         part.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
     if len(parts) > 1:
         bpy.ops.object.join()
-    parts[0].name = f'{floor} - {material_name}'
+    parts[0].name = f'{zone} - {floor} - {material_name}'
 
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(root / 'showcase.blend'))
