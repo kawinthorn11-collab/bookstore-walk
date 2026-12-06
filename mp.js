@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const SEND_HZ = 10, CAP = 20, APP = 'kawinthorn11-collab/bookstore-walk';
+// the shop's admin (admin.html): Trystero verifies this userId's signature, so only the holder of its key can give money, kick or ban
+const ADMINS = ['J8GAmjwlW12cDS6uzSNqLw'];
 
 let room = null, me = null, roomNo = 1;
 const peers = new Map();   // userId -> { obj, tag, target, yaw, s, book, pins }
@@ -49,8 +51,19 @@ function setPins(p, marks) {   // their starred products, in their colour
   for (const sp of p.pins) { window.__dbg.scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); }
   p.pins = marks.map(([, x, y, z]) => { const sp = window.__dbg.makePin(p.col); sp.position.set(x, y + 0.26, z); window.__dbg.scene.add(sp); return sp; });
 }
+// peer state comes from strangers: keep only the fields we use, as numbers/strings of sane size
+const num = (v, lo, hi, d = 0) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
+const str = (v, n) => (typeof v === 'string' ? v : '').replace(/[\x00-\x1f‪-‮⁦-⁩]/g, '').slice(0, n);
+function clean(s) {
+  s = s && typeof s === 'object' ? s : {};
+  const nItems = window.__dbg.items.length;
+  return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 20), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
+    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(s.food, 30), sit: !!s.sit, carry: !!s.carry,
+    marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
+}
 function upsert(id, s) {
-  const { scene } = window.__dbg;
+  const { scene } = window.__dbg; s = clean(s);
+  if (!peers.has(id) && peers.size >= CAP + 5) return;   // ignore a flood of fake peers
   let p = peers.get(id);
   if (!p) { p = { ...figure(id), target: new THREE.Vector3(s.x, s.fy || 0, s.z), yaw: s.yaw, pins: [], col: colOf(id), bookN: -1 }; p.obj.position.copy(p.target); scene.add(p.obj); peers.set(id, p); toast(`${s.name} เข้ามาในร้านแล้ว`); }
   const hi = window.__dbg.items[s.held]; if (hi && !hi.t) window.__dbg.ensureInfo(hi.z);
@@ -66,18 +79,31 @@ function remove(id) {
   setPins(p, []); window.__dbg.scene.remove(p.obj); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
   peers.delete(id); toast(`${p.name} ออกไปแล้ว`); count();
 }
+function leaveAll() { const old = room; room = null; for (const id of [...peers.keys()]) remove(id); old?.leave(); count(); }
 const count = () => { $('mp').textContent = room ? `👥 ออนไลน์ ${peers.size + 1} คน${roomNo > 1 ? ` (ห้อง ${roomNo})` : ''}${peers.size ? ' · ' + [...peers.values()].map(p => p.name).join(', ') : ''}` : ''; };
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; }, 3500); }
 // for the map: friends' positions (Blender x/y), colour, name, floor, marks
 window.__mpPeers = () => [...peers.values()].map(p => ({ x: p.obj.position.x, y: -p.obj.position.z, col: p.col, name: p.name, up: (p.s?.fy || 0) > 1, fy: p.s?.fy || 0, marks: p.s?.marks || [] }));
 
-let joinRoom = null;
+let joinRoom = null, roles = null;
 async function join(n) {
-  joinRoom ||= (await import('https://esm.run/trystero@0.27.0')).joinRoom;
-  roomNo = n; room = joinRoom({ appId: APP }, 'lobby-' + n);
+  if (!joinRoom) ({ joinRoom, roles } = await import('https://esm.run/trystero@0.27.0'));
+  const kicked = +localStorage.getItem('kickedUntil') || 0;
+  if (kicked > Date.now()) { toast('แอดมินเชิญออกจากห้องออนไลน์ชั่วคราว — เดินเล่นคนเดียวได้ตามปกติ'); return; }
+  roomNo = n; room = joinRoom({ appId: APP, use: [roles({ admins: ADMINS })] }, 'lobby-' + n);
+  const isAdmin = id => room.getRoles?.(id)?.includes('admin');
+  const adm = room.makeAction('adm', { roles: ['admin'] });
+  adm.onMessage((d, { userId }) => {   // only verified admins get through (checked again here)
+    if (!isAdmin(userId) || !d || typeof d !== 'object') return;
+    if (d.t === 'give') { const a = Math.round(num(d.amt, -1e12, 1e12)); window.__dbg.addMoney(a); toast(`💰 แอดมิน${a >= 0 ? 'ให้' : 'หัก'}เงินในเกม ฿${Math.abs(a).toLocaleString()}${d.msg ? ' — ' + str(d.msg, 60) : ''}`); }
+    if (d.t === 'kick') { localStorage.setItem('kickedUntil', Date.now() + num(d.min, 1, 1440, 10) * 60000); leaveAll(); toast('แอดมินเชิญคุณออกจากห้องออนไลน์' + (d.msg ? ' — ' + str(d.msg, 60) : '')); }
+    if (d.t === 'say') toast('📢 แอดมิน: ' + str(d.msg, 120));
+  });
+  room.onError?.(e => { if (e?.code === 'banned') { leaveAll(); toast('บัญชีนี้ถูกแอดมินแบนจากห้องออนไลน์'); } });
   me = room.makeUserState('pos', { x: 0, z: 0, yaw: 0, name: myName(), fy: 0 });
-  me.onChange((s, { userId, self, removed }) => { if (self) return; removed ? remove(userId) : upsert(userId, s); });
+  me.onChange((s, { userId, self, removed }) => { if (self || isAdmin(userId)) return;   // the admin console watches unseen
+    removed ? remove(userId) : upsert(userId, s); });
   count();
   // a full room (20 already there) sends us on to the next one
   setTimeout(() => { if (peers.size >= CAP && room) { const old = room; room = null; for (const id of [...peers.keys()]) remove(id); old.leave(); join(n + 1); } }, 4000);
@@ -89,7 +115,7 @@ let last = 0; const e = new THREE.Euler();
   const { camera } = window.__dbg;
   if (t - last > 1000 / SEND_HZ) {
     last = t; e.setFromQuaternion(camera.quaternion, 'YXZ');
-    me.set({ x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +e.y.toFixed(2), name: myName(), ...window.__dbg.me() });
+    me.set({ x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +e.y.toFixed(2), name: myName(), wal: +(localStorage.getItem('wallet') ?? 1000), ...window.__dbg.me() });
   }
   for (const p of peers.values()) {
     p.obj.position.lerp(p.target, 0.18);

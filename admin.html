@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>หลังบ้าน · ห้างหนังสือ</title>
+<style>
+  body { margin: 0; font: 14px "Leelawadee UI", "Segoe UI", sans-serif; background: #17120e; color: #f3ead9; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #2a1d14; position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+  header b { font-size: 17px; } header .sp { flex: 1; }
+  button, select, input { font: inherit; border-radius: 6px; border: 1px solid #6a4e36; background: #3a2a1e; color: #f3ead9; padding: 5px 10px; }
+  button { cursor: pointer; } button:hover { background: #4d3828; } button.red { background: #7a2018; } button.gold { background: #7a5a10; }
+  input { background: #fff8ee; color: #222; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; padding: 14px 16px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background: #221911; border-radius: 10px; padding: 12px; }
+  h2 { margin: 0 0 8px; font-size: 15px; color: #ffcf70; }
+  table { width: 100%; border-collapse: collapse; } td, th { padding: 6px; border-bottom: 1px solid #3a2a1e; text-align: left; vertical-align: middle; }
+  th { color: #c9b08a; font-weight: 600; font-size: 12px; } td .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  td.act { white-space: nowrap; } td.act input { width: 90px; } small { opacity: .7; }
+  canvas { width: 100%; background: #120d09; border-radius: 8px; display: block; margin-bottom: 8px; }
+  #login { max-width: 520px; margin: 12vh auto; background: #221911; padding: 20px; border-radius: 12px; }
+  #login input { width: 100%; box-sizing: border-box; margin: 10px 0; }
+  #log { max-height: 200px; overflow: auto; font-size: 12px; opacity: .85; white-space: pre-wrap; }
+  .tabs button.on { background: #7a5a10; }
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>🔐 เข้าสู่หลังบ้าน (แอดมิน)</h2>
+  <p>วางกุญแจแอดมิน (ข้อความ <code>trystero_uk_…</code> ในไฟล์ ADMIN_KEY.txt) — กุญแจไม่ถูกส่งไปไหน ใช้เซ็นคำสั่งในเครื่องนี้เท่านั้น</p>
+  <input id="key" type="password" autocomplete="off" placeholder="trystero_uk_…">
+  <label><input type="checkbox" id="remember" style="width:auto;margin:0 6px 0 0">จำไว้ในเครื่องนี้</label>
+  <p><button class="gold" id="go">เข้าสู่ระบบ</button> <span id="lerr" style="color:#ff8a7a"></span></p>
+</div>
+<div id="app" hidden>
+<header>
+  <b>🛠 หลังบ้าน</b>
+  <label>ห้อง <select id="roomsel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+  <span id="stat">กำลังเชื่อมต่อ…</span>
+  <span class="sp"></span>
+  <button class="gold" id="selfmoney">💰 เสกเงินให้เครื่องนี้</button>
+  <button id="say">📢 ประกาศ</button>
+  <button id="logout">ออกจากระบบ</button>
+</header>
+<main>
+  <section>
+    <h2>👥 คนในห้อง</h2>
+    <table><thead><tr><th>ชื่อ</th><th>ชั้น / ตำแหน่ง</th><th>กำลังทำ</th><th>เงินในเกม</th><th>จัดการ</th></tr></thead><tbody id="rows"></tbody></table>
+    <p id="empty"><small>ยังไม่มีใครในห้องนี้ (รอสักครู่ ระบบกำลังหาเพื่อน)</small></p>
+    <h2 style="margin-top:16px">⛔ ถูกแบน</h2><div id="bans"><small>ไม่มี</small></div>
+    <h2 style="margin-top:16px">📝 บันทึก</h2><div id="log"></div>
+  </section>
+  <section>
+    <h2>🗺 ตำแหน่ง</h2>
+    <div class="tabs" id="ftabs"></div>
+    <canvas id="map" width="840" height="600"></canvas>
+    <small>จุดสีคือแต่ละคน · เส้นสั้นคือทิศที่หันหน้า</small>
+  </section>
+</main>
+</div>
+<script type="module">
+// admin console: joins the same peer-to-peer rooms as the store with the admin identity. Trystero signs every admin action with
+// that key and visitors' browsers verify it, so knowing this page's address is not enough to act as admin.
+const APP = 'kawinthorn11-collab/bookstore-walk', ADMIN = 'J8GAmjwlW12cDS6uzSNqLw';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
+const T = await import('https://esm.run/trystero@0.27.0');
+const LAY = await fetch('./layout.json').then(r => r.json());
+const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds; FLOORS[0].solids = (LAY.solids || []).concat(LAY.outside || []);
+
+let ident = null, room = null, adm = null, me = null;
+const peers = new Map();   // userId -> { s, t }
+const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360, colOf = id => `hsl(${hue(id)},70%,62%)`;
+const log = t => { $('log').textContent = `${new Date().toLocaleTimeString('th-TH')} ${t}\n` + $('log').textContent.slice(0, 4000); };
+const floorOf = fy => fy < -8 ? 2 : fy < -3 ? 1 : 0;   // index into FLOORS (3, 2, 1)
+
+async function login(k) {
+  try { ident = await T.importUserIdentity(k.trim()); } catch { ident = null; }
+  if (ident?.userId !== ADMIN) { $('lerr').textContent = 'กุญแจไม่ถูกต้อง'; ident = null; return false; }
+  if ($('remember').checked) localStorage.setItem('admKey', k.trim());
+  $('login').hidden = true; $('app').hidden = false; join(+$('roomsel').value); return true;
+}
+$('go').onclick = () => login($('key').value);
+$('key').onkeydown = e => { if (e.key === 'Enter') login($('key').value); };
+$('logout').onclick = () => { localStorage.removeItem('admKey'); location.reload(); };
+if (localStorage.getItem('admKey')) { $('remember').checked = true; login(localStorage.getItem('admKey')); }
+
+function join(n) {
+  if (room) room.leave(); peers.clear(); render();
+  room = T.joinRoom({ appId: APP, identity: ident, use: [T.roles({ admins: [ADMIN] })] }, 'lobby-' + n);
+  adm = room.makeAction('adm', { roles: ['admin'] });
+  me = room.makeUserState('pos', { admin: true });
+  me.onChange((s, { userId, self, removed }) => {
+    if (self || userId === ADMIN) return;
+    if (removed) { const p = peers.get(userId); peers.delete(userId); if (p) log(`${p.s.name} ออกไป`); }
+    else { if (!peers.has(userId)) log(`${String(s?.name || '?').slice(0, 20)} เข้ามา`); peers.set(userId, { s: s || {}, t: Date.now() }); }
+    render();
+  });
+  room.onError?.(e => log('ข้อผิดพลาด: ' + (e?.code || e)));
+  $('stat').textContent = `ห้อง ${n} · เชื่อมต่อแล้ว`; log(`เข้าห้อง ${n}`);
+}
+$('roomsel').onchange = () => join(+$('roomsel').value);
+
+const send = (d, to) => adm.send(d, { target: to }).then(() => true, e => { log('ส่งไม่สำเร็จ: ' + e.message); return false; });
+async function give(id, amt) {
+  amt = Math.round(num(amt)); if (!amt) return;
+  if (await send({ t: 'give', amt }, id)) log(`ให้เงิน ฿${amt.toLocaleString()} แก่ ${peers.get(id)?.s.name}`);
+}
+async function kick(id) {
+  const min = prompt('เชิญออกกี่นาที? (1–1440)', '10'); if (min == null) return;
+  if (await send({ t: 'kick', min: Math.min(1440, Math.max(1, num(min, 10))) }, id)) log(`เตะ ${peers.get(id)?.s.name} ออก ${min} นาที`);
+}
+async function ban(id) {
+  const name = peers.get(id)?.s.name; if (!confirm(`แบน ${name} ออกจากห้องนี้ถาวร? (ยกเลิกแบนได้ภายหลัง)`)) return;
+  try { await room.ban(id, { reason: 'admin' }); bans.set(id, name); log(`แบน ${name}`); renderBans(); } catch (e) { log('แบนไม่สำเร็จ: ' + e.message); }
+}
+const bans = new Map();
+function renderBans() {
+  $('bans').innerHTML = bans.size ? [...bans].map(([id, n]) => `<div>${esc(n)} <small>${esc(id)}</small> <button data-unban="${esc(id)}">ยกเลิกแบน</button></div>`).join('') : '<small>ไม่มี</small>';
+}
+$('bans').onclick = async e => { const id = e.target.dataset.unban; if (!id) return; try { await room.unban(id); bans.delete(id); log('ยกเลิกแบนแล้ว'); renderBans(); } catch (er) { log(er.message); } };
+$('rows').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const id = b.closest('tr').dataset.id;
+  if (b.dataset.a === 'give') give(id, b.parentElement.querySelector('input').value);
+  if (b.dataset.a === 'kick') kick(id);
+  if (b.dataset.a === 'ban') ban(id);
+};
+$('say').onclick = async () => { const m = prompt('ข้อความประกาศถึงทุกคนในห้อง'); if (m && await send({ t: 'say', msg: m.slice(0, 120) })) log('ประกาศ: ' + m); };
+$('selfmoney').onclick = () => {   // same site, same browser: the store's wallet lives in this localStorage
+  const a = Math.round(num(prompt('เสกเงินให้ร้านในเบราว์เซอร์นี้กี่บาท?', '1000000'))); if (!a) return;
+  const w = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, (+localStorage.getItem('wallet') || 0) + a)); localStorage.setItem('wallet', w);
+  log(`เสกเงินให้เครื่องนี้ ฿${a.toLocaleString()} → มี ฿${w.toLocaleString()} (รีเฟรชหน้าร้านเพื่อเห็นยอดใหม่)`);
+};
+
+function render() {
+  const list = [...peers].filter(([, p]) => !p.s.admin);
+  $('empty').hidden = list.length > 0;
+  // rebuild rows only when the set changes; otherwise update text (keeps typed amounts)
+  const ids = list.map(([id]) => id).join();
+  if ($('rows').dataset.ids !== ids) {
+    $('rows').dataset.ids = ids;
+    $('rows').innerHTML = list.map(([id]) => `<tr data-id="${esc(id)}"><td></td><td></td><td></td><td></td>
+      <td class="act"><input type="number" value="1000" step="100"> <button class="gold" data-a="give">💰 ให้</button> <button data-a="kick">⏏ เตะ</button> <button class="red" data-a="ban">⛔ แบน</button></td></tr>`).join('');
+  }
+  for (const tr of $('rows').children) {
+    const p = peers.get(tr.dataset.id), s = p.s, c = tr.children;
+    c[0].innerHTML = `<span class="dot" style="background:${colOf(tr.dataset.id)}"></span>${esc(String(s.name || '').slice(0, 20))}`;
+    c[1].textContent = `ชั้น ${FLOORS[floorOf(num(s.fy))]?.name ?? '?'} · (${num(s.x).toFixed(0)}, ${(-num(s.z)).toFixed(0)})`;
+    c[2].textContent = s.food ? '🍽 ' + String(s.food).slice(0, 30) : s.sit ? '🪑 นั่งอยู่' : num(s.held, -1) >= 0 ? '📖 ถือหนังสือ' : 'เดินดู';
+    c[3].textContent = '฿' + Math.round(num(s.wal)).toLocaleString();
+  }
+  $('stat').textContent = `ห้อง ${$('roomsel').value} · ออนไลน์ ${list.length} คน`;
+}
+setInterval(render, 1000);
+
+// map: halls and shelves of one floor from the store's layout, everyone on that floor as a dot
+let fsel = 0;
+$('ftabs').innerHTML = FLOORS.map((f, i) => `<button data-f="${i}">ชั้น ${esc(f.name)}</button>`).join(' ');
+$('ftabs').onclick = e => { if (e.target.dataset.f != null) fsel = +e.target.dataset.f; };
+const g = $('map').getContext('2d'), W = 840, H = 600, MX = v => 10 + (v - BD[0]) / (BD[2] - BD[0]) * (W - 20), MY = v => H - 10 - (v - BD[1]) / (BD[3] - BD[1]) * (H - 20);
+(function draw() {
+  requestAnimationFrame(draw);
+  for (const b of $('ftabs').children) b.classList.toggle('on', +b.dataset.f === fsel);
+  g.clearRect(0, 0, W, H); g.fillStyle = '#2a2018';
+  for (const h of LAY.halls || []) if ((h.fz || 0) === FLOORS[fsel].z) g.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
+  g.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fsel].solids || []) g.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
+  for (const [id, p] of peers) {
+    const s = p.s; if (s.admin || floorOf(num(s.fy)) !== fsel) continue;
+    const x = MX(num(s.x)), y = MY(-num(s.z)), yaw = num(s.yaw);
+    g.fillStyle = g.strokeStyle = colOf(id); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+    g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.sin(yaw) * 16, y - Math.cos(yaw) * 16); g.stroke();
+    g.fillStyle = '#fff'; g.font = '600 13px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; g.fillText(String(s.name || '').slice(0, 20), x, y - 10);
+  }
+})();
+</script>
+</body>
+</html>

@@ -31,6 +31,15 @@
   .btn { font: inherit; font-size: 16px; padding: 9px 18px; margin: 10px 6px 0; border: 0; border-radius: 6px; background: #c9a46a; color: #1c140d; cursor: pointer; }
   .btn.ghost { background: #3a2c20; color: #f3ead9; }
   #gfx { position: fixed; right: 16px; top: 78px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
+  #sbtn { position: fixed; right: 16px; top: 184px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
+  body.touch #sbtn { top: auto; bottom: 46%; right: 10px; }
+  #search { display: none; position: fixed; left: 50%; top: 8vh; transform: translateX(-50%); width: min(640px, 94vw); max-height: 80vh; overflow: auto; padding: 12px; border-radius: 10px; background: rgba(28, 20, 14, .96); color: #f3ead9; z-index: 20; font: 14px "Leelawadee UI", "Segoe UI", sans-serif; }
+  #search .srow { display: flex; gap: 6px; } #sq { flex: 1; min-width: 0; font-size: 16px; padding: 8px 10px; border-radius: 6px; border: 1px solid #7a5c40; background: #fff8ee; color: #222; }
+  #scat { max-width: 38%; font-size: 14px; border-radius: 6px; } #search .srow button { background: #5a4030; color: #fff; border: 0; border-radius: 6px; padding: 0 12px; cursor: pointer; }
+  #sres button { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 8px 10px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .07); color: #f3ead9; cursor: pointer; font: inherit; }
+  #sres button:hover { background: rgba(102, 230, 255, .18); } #sres b { display: block; } #sres span { font-size: 12px; opacity: .8; } #sres i { color: #8fe9ff; } #sres small { display: block; margin-top: 8px; opacity: .7; }
+  #guide { display: none; position: fixed; left: 50%; top: 62px; transform: translateX(-50%); align-items: center; gap: 10px; padding: 6px 12px; border-radius: 20px; background: rgba(10, 40, 50, .85); color: #dffaff; z-index: 6; font: 600 14px "Leelawadee UI", sans-serif; max-width: 92vw; }
+  #garrow { display: inline-block; font-size: 22px; color: #6ef; transition: transform .1s; } #gx { background: none; border: 0; color: #fff; cursor: pointer; font-size: 15px; }
   #mousebtn { position: fixed; right: 16px; top: 112px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #exitbtn { position: fixed; right: 16px; top: 146px; font-size: 13px; padding: 5px 10px; background: rgba(120, 30, 24, .8); color: #fff; z-index: 5; }
   body.touch #mousebtn, body.touch #exitbtn { display: none; }
@@ -109,7 +118,7 @@
   <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ปุ่มกลมด้านขวาบน = นั่ง / ปีน / สั่งอาหาร · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
   <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>X</kbd> ย่อตัว (ดูชั้นล่างสุด) · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
-  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
+  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
   <p class="konly"><kbd>Tab</kbd> หรือปุ่ม 🖱 = โหมดเมาส์: เห็นเคอร์เซอร์ คลิกของได้เลย · ลากเมาส์ = หันมอง · กด <kbd>Tab</kbd> อีกครั้งกลับโหมดเดิน · ปุ่ม ⏏ ออก = กลับหน้านี้</p>
   <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
@@ -119,7 +128,7 @@
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>

@@ -418,12 +418,12 @@ function showProd(P) {
       <b>${esc(t)}</b><span class="bbtag">กล่องสุ่ม ${esc(BB_TH[zn] || '')} · ฿${bp.toLocaleString()}</span>
       <button class="bbbuy" data-g="buy">🎁 ซื้อกล่องสุ่ม ฿${bp.toLocaleString()} แล้วเปิดลุ้น${touchOn ? '' : ' (กด B)'}</button>
       <small>ในกล่องมีได้ทุกตัวในซีรีส์นี้ (${MALL.zones[zn][1]} แบบ) · ธรรมดา 80% · หายาก ★ 17% · ซีเคร็ต ★★★ 3% · เงินในเกมมี ฿${wallet.toLocaleString()}
-      · <a href="${esc(url)}" target="_blank" rel="noopener" style="display:inline;margin:0">ดูของจริงที่ร้าน</a> · ${touchOn ? '' : 'I '}คอลเลกชันของฉัน · ${touchOn ? 'แตะที่อื่นเพื่อปิด' : 'คลิกหรือ E ปิด'}</small>`;
+      · <a href="${esc(safeURL(url))}" target="_blank" rel="noopener" style="display:inline;margin:0">ดูของจริงที่ร้าน</a> · ${touchOn ? '' : 'I '}คอลเลกชันของฉัน · ${touchOn ? 'แตะที่อื่นเพื่อปิด' : 'คลิกหรือ E ปิด'}</small>`;
     $('info').style.display = 'block'; return;
   }
   $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:42vh;object-fit:contain;background:#fff;border-radius:8px">
     <b>${esc(t)}</b>${pr ? ` · ฿${Number(pr).toLocaleString()}` : ''}
-    <a href="${esc(url)}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้าน${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
+    <a href="${esc(safeURL(url))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้าน${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
   $('info').style.display = 'block';
 }
 function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 'none'; } }
@@ -496,7 +496,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
   if (gacha.open) { if (e.code === 'KeyB') buyBox(gacha.zone, gacha.price); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
   if (e.code === 'KeyI') toggleCollection();
-  if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyBox(prodSel.zone, prodSel.price); else window.open(prodSel.it[3], '_blank', 'noopener'); }
+  if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyBox(prodSel.zone, prodSel.price); else window.open(safeURL(prodSel.it[3]), '_blank', 'noopener'); }
   if (prodSel && e.code === 'KeyE') closeProd();
   if (!held) return;
   if (e.code === 'KeyE') putBack();
@@ -567,7 +567,7 @@ const imgURL = (it, k, w = 1000) => it.im[k].startsWith('http') ? it.im[k] : CDN
 const noCors = it => it.im[0]?.startsWith('https://media.asiabooks.com');
 const buyURL = it => it.u || 'https://kinokuniya.co.th/products/' + it.h;
 const shopName = it => it.u ? 'Asia Books' : 'Kinokuniya';
-function openBuy() { if (held) window.open(buyURL(held.it), '_blank', 'noopener'); }
+function openBuy() { if (held) window.open(safeURL(buyURL(held.it)), '_blank', 'noopener'); }
 const pageMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 });
 function spineTex(it) {
   const c = document.createElement('canvas'); c.width = 80; c.height = 448; const g = c.getContext('2d');
@@ -609,9 +609,9 @@ async function pickUp(hit) {
 function infoPanel() {
   const it = held.it, n = it.im.length;
   const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน', `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}`].filter(Boolean).join(' · ');
-  $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${it.i}` : ''}
+  $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${esc(it.i)}` : ''}
     ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
-    <a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
+    <a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
     ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button><button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button><button data-a="back">↩ วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
     : `<small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
@@ -622,7 +622,8 @@ function showImage(k) {
   held.img = (k + n) % n; infoPanel(); if (noCors(it)) return;
   texLoader.load(imgURL(it, held.img), tx => { tx.colorSpace = THREE.SRGBColorSpace; if (!held) return tx.dispose(); held.tex.push(tx); held.frontMat.map = tx; held.frontMat.needsUpdate = true; held.ry = 0; held.rx = 0; });
 }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const safeURL = u => /^https:\/\//i.test(u) ? u : '#';   // links and photos only ever point at https shop/CDN pages
 function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').style.display = 'none'; $('tPick').textContent = '✋ หยิบ'; }
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
@@ -711,6 +712,7 @@ function drawMap(px, py, yaw) {
   mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fl].solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
   const star = (x, y, col) => { mctx.fillStyle = col; mctx.font = '13px sans-serif'; mctx.textAlign = 'center'; mctx.fillText('★', MX(x), MY(y) + 5); };
   for (const m of marks) star(m.p[0], -m.p[2], '#ffcf40');
+  if (guide && guide.f === fl) { mctx.fillStyle = '#4ef'; mctx.beginPath(); mctx.arc(MX(guide.p.x), MY(-guide.p.z), 5 + 2 * Math.sin(performance.now() / 200), 0, 7); mctx.fill(); }   // search target
   for (const f of window.__mpPeers?.() || []) {   // friends: coloured dot + name, their marks as stars in their colour
     for (const m of f.marks) star(m[1], -m[3], f.col);
     mctx.fillStyle = f.col; mctx.beginPath(); mctx.arc(MX(f.x), MY(f.y), 4.5, 0, 7); mctx.fill();
@@ -898,7 +900,7 @@ async function toggleMarks() {
   const el = $('marks'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
   await Promise.all(marks.map(m => ensureInfo(items[m.n]?.z)));
   el.innerHTML = `<b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b>` + (marks.length ? marks.map(m => { const it = items[m.n] || {};
-    return `<div class="mk"><span>${esc((it.t || '').slice(0, 60))}</span><a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
+    return `<div class="mk"><span>${esc((it.t || '').slice(0, 60))}</span><a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
     + `<small>ดาวสีทองบนแผนที่ (M) คือของที่มาร์ค · ดาวสีอื่นคือของที่เพื่อนมาร์ค</small>`;
   el.style.display = 'block';
 }
@@ -1018,6 +1020,100 @@ function adapt(dt) {   // smoothness first: drop render scale when frames run lo
   if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
   // never step back up: switching resolution up and down mid-walk flashes the whole picture
 }
+// ---------- search (/ or 🔍): books on display and mall products, with a category list; pick one and a glowing beacon shows the way ----------
+const MALL_TH = { bb_shoes: 'รองเท้าบาส', bb_gear: 'อุปกรณ์บาส', run_shoes: 'รองเท้าวิ่ง', football: 'ฟุตบอล', racket: 'แบดมินตัน · เทนนิส', denim: 'ยีนส์', western: 'เวสเทิร์น', casual: 'แฟชั่นลำลอง', lifestyle: 'ไลฟ์สไตล์' };
+const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const grams = s => { const g = new Set(), w = s.replace(/ /g, ''); for (let i = 0; i < w.length - 1; i++) g.add(w.substr(i, 2)); return g; };
+let SIDX = null;   // [{ k: 'b'|'p', n, t, v, z, s: normalised text }]
+async function searchIndex() {
+  if (SIDX) return SIDX;
+  SIDX = [];
+  const B_ = await fetch('./search.json').then(r => r.json()).catch(() => null);
+  let n = 0; if (B_) B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
+  const seen = new Set();
+  for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad && !seen.has(o.idx)) { seen.add(o.idx); const it = MALL.items[o.idx]; SIDX.push({ k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')) }); }
+  const sel = $('scat'), zs = [...new Set(SIDX.map(r => r.z))];
+  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+  sel.innerHTML = opt('', 'ทุกหมวด') + opt('@b', '📚 หนังสือทั้งหมด') + opt('@p', '🛍 สินค้าห้างทั้งหมด') + opt('@bb', '🎁 กล่องสุ่มทั้งหมด')
+    + `<optgroup label="หนังสือ">${zs.filter(z => ZONE_TH[z]).map(z => opt(z, ZONE_TH[z])).join('')}</optgroup>`
+    + `<optgroup label="สินค้าห้าง ชั้น 1–2">${zs.filter(z => MALL_TH[z] || BB_TH[z]).map(z => opt(z, MALL_TH[z] || '🎁 ' + BB_TH[z])).join('')}</optgroup>`;
+  return SIDX;
+}
+function runSearch() {
+  if (!SIDX) return;
+  const q = norm($('sq').value), cat = $('scat').value, qg = grams(q), words = q.split(' ').filter(Boolean);
+  const inCat = r => !cat || (cat === '@b' ? r.k === 'b' : cat === '@p' ? r.k === 'p' : cat === '@bb' ? r.z?.startsWith('bb_') : r.z === cat);
+  const out = [];
+  for (const r of SIDX) {
+    if (!inCat(r)) continue;
+    let sc = 0;
+    if (!q) sc = 1;   // a category on its own lists what it holds
+    else { const p = r.s.indexOf(q);
+      if (p >= 0) sc = 200 - Math.min(p, 99);
+      else if (words.every(w => r.s.includes(w))) sc = 100;
+      else if (qg.size > 1) { let h = 0; for (const g of qg) if (r.s.includes(g)) h++; const d = h / qg.size; if (d >= 0.6) sc = d * 90; }   // close spelling: shares most letter pairs
+    }
+    if (sc) out.push([sc, r]);
+  }
+  out.sort((a, b) => b[0] - a[0]);
+  const top = out.slice(0, 40);
+  $('sres').innerHTML = top.length ? top.map(([sc, r], i) => `<button data-s="${i}"><b>${esc(r.t.slice(0, 80))}</b><span>${r.k === 'b' ? '📚 ' + esc(ZONE_TH[r.z] || r.z) : (BB_TH[r.z] ? '🎁 ' + esc(BB_TH[r.z]) : '🛍 ' + esc(MALL_TH[r.z] || r.z)) + (r.pr ? ' · ฿' + Number(r.pr).toLocaleString() : '')}${r.v ? ' · ' + esc(r.v.slice(0, 40)) : ''}${q && sc < 100 ? ' · <i>ใกล้เคียง</i>' : ''} · ชั้น ${FLOORS[floorOfPos(posOf(r))]?.name ?? '?'}</span></button>`).join('')
+    + (out.length > 40 ? `<small>พบ ${out.length.toLocaleString()} รายการ แสดง 40 อันดับแรก — พิมพ์เพิ่มเพื่อให้แคบลง</small>` : '')
+    : `<p>${q ? 'ไม่พบ — ลองคำสั้นลง หรือเปลี่ยนหมวด' : 'พิมพ์ชื่อหนังสือ ผู้แต่ง หรือสินค้า'}</p>`;
+  sResults = top.map(x => x[1]);
+}
+let sResults = [], bookPos = null;
+function posOf(r) {   // three.js position of the result (products may stand on several shelves: the nearest)
+  if (r.k === 'b') {
+    if (!bookPos) { bookPos = new Map(); for (const list of chunks.values()) for (const e of list) if (!bookPos.has(e.it.n)) bookPos.set(e.it.n, new THREE.Vector3().setFromMatrixPosition(e.m)); }
+    return bookPos.get(r.n);
+  }
+  let best = null, bd = 1e9;
+  for (const m of prodMeshes) for (const o of m.userData.list) if (o.idx === r.n) { const v = B(o.x, o.y, o.z), d = v.distanceToSquared(camera.position); if (d < bd) { bd = d; best = v; } }
+  return best;
+}
+const floorOfPos = v => { if (!v) return -1; let k = 0, bz = -1e9; FLOORS.forEach((f, i) => { if (f.z <= v.y + 0.3 && f.z > bz) { bz = f.z; k = i; } }); return k; };
+function openSearch() {
+  const el = $('search'); if (el.style.display === 'block') return closeSearch();
+  if (controls.isLocked) toggleMouse();
+  el.style.display = 'block'; $('sq').focus(); $('sres').innerHTML = '<p>กำลังเตรียมรายการ…</p>';
+  searchIndex().then(runSearch);
+}
+function closeSearch() { $('search').style.display = 'none'; $('sq').blur(); }
+let sT;
+$('sq').addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(runSearch, 120); });
+$('scat').addEventListener('change', runSearch);
+for (const id of ['sq', 'scat']) $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') closeSearch(); if (e.code === 'Enter' && sResults[0]) guideTo(sResults[0]); });
+$('search').addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-s]'); if (b) guideTo(sResults[+b.dataset.s]); if (e.target.dataset.x != null) closeSearch(); });
+$('sbtn').addEventListener('click', e => { e.stopPropagation(); openSearch(); });
+addEventListener('keydown', e => { if (e.code === 'Slash' && !e.repeat && !readerOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); openSearch(); } });
+// the beacon: a soft glow over the item and a light column above it, seen through shelves and walls
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(120,240,255,.9)'); gr.addColorStop(1, 'rgba(60,200,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const beacon = new THREE.Group(); beacon.visible = false; scene.add(beacon);
+const bGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, depthTest: false, transparent: true, blending: THREE.AdditiveBlending }));
+const bBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 3, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x66e6ff, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+bGlow.renderOrder = bBeam.renderOrder = 40; bBeam.position.y = 1.6; beacon.add(bGlow, bBeam);
+let guide = null;   // { r, p: Vector3, f: floor index }
+function guideTo(r) {
+  const p = posOf(r); if (!p) { flash('หาตำแหน่งสินค้านี้ไม่เจอ'); return; }
+  guide = { r, p, f: floorOfPos(p) }; beacon.position.copy(p); beacon.visible = true; closeSearch();
+  if (r.k === 'b') ensureInfo(r.z);
+  $('guide').style.display = 'flex'; flash('✨ ของที่ค้นหาเรืองแสงอยู่ — เดินตามลูกศรได้เลย');
+}
+function endGuide() { guide = null; beacon.visible = false; $('guide').style.display = 'none'; }
+$('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
+const _gd = new THREE.Vector3();
+(function guideLoop(t) {
+  requestAnimationFrame(guideLoop); if (!guide) return;
+  const p = camera.position, d = Math.hypot(guide.p.x - p.x, guide.p.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5); bGlow.scale.set(s, s, 1);   // grows with distance so it stays easy to spot bBeam.material.opacity = 0.3 + 0.2 * Math.sin(t / 300);
+  camera.getWorldDirection(_gd);
+  const ang = Math.atan2(guide.p.x - p.x, -(guide.p.z - p.z)) - Math.atan2(_gd.x, -_gd.z);   // 0 = straight ahead
+  const other = guide.f !== fl;
+  $('garrow').style.transform = `rotate(${ang}rad)`;
+  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : d < 1.6 ? 'ถึงแล้ว! ของที่เรืองแสงอยู่ตรงนี้' : `อีก ${d.toFixed(0)} ม.`}`;
+})(0);
+
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (!document.hidden) adapt(clock.elapsedTime > 3 ? dt : 0.016);
@@ -1093,4 +1189,4 @@ status(`พร้อมแล้ว · ${placed.size.toLocaleString()} ราย
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+window.__dbg = { addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
