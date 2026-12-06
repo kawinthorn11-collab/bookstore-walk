@@ -416,14 +416,14 @@ function showProd(P) {
     const bp = boxPrice(pr); prodSel.zone = zn; prodSel.price = bp;
     $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:38vh;object-fit:contain;background:#fff;border-radius:8px">
       <b>${esc(t)}</b><span class="bbtag">กล่องสุ่ม ${esc(BB_TH[zn] || '')} · ฿${bp.toLocaleString()}</span>
-      <button class="bbbuy" data-g="buy">🎁 ซื้อกล่องสุ่ม ฿${bp.toLocaleString()} แล้วเปิดลุ้น${touchOn ? '' : ' (กด B)'}</button>
+      <button class="bbbuy" data-g="buy">🧺 หยิบกล่องไปจ่ายที่เคาน์เตอร์ ฿${bp.toLocaleString()}${touchOn ? '' : ' (B)'}</button>
       <small>ในกล่องมีได้ทุกตัวในซีรีส์นี้ (${MALL.zones[zn][1]} แบบ) · ธรรมดา 80% · หายาก ★ 17% · ซีเคร็ต ★★★ 3% · เงินในเกมมี ฿${wallet.toLocaleString()}
       · <a href="${esc(safeURL(url))}" target="_blank" rel="noopener" style="display:inline;margin:0">ดูของจริงที่ร้าน</a> · ${touchOn ? '' : 'I '}คอลเลกชันของฉัน · ${touchOn ? 'แตะที่อื่นเพื่อปิด' : 'คลิกหรือ E ปิด'}</small>`;
     $('info').style.display = 'block'; return;
   }
   $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:42vh;object-fit:contain;background:#fff;border-radius:8px">
     <b>${esc(t)}</b>${pr ? ` · ฿${Number(pr).toLocaleString()}` : ''}
-    ${pr ? `<button class="bbbuy" data-g="pbuy">💳 ซื้อด้วยเงินในเกม ฿${Number(pr).toLocaleString()}${touchOn ? '' : ' (P)'}</button>` : ''}
+    ${pr ? `<button class="bbbuy" data-g="pbuy">🧺 หยิบไปจ่ายที่เคาน์เตอร์ ฿${Number(pr).toLocaleString()}${touchOn ? '' : ' (P)'}</button>` : ''}
     <a href="${esc(safeURL(url))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้านจริง${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
   $('info').style.display = 'block';
 }
@@ -486,6 +486,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
+  if (payC) { if (e.code === 'KeyC' || e.code === 'Enter') { if ($('pay').querySelector('[data-g=paynow]')) payNow(); else closePay(); } else if (['KeyE', 'Escape'].includes(e.code)) closePay(); return; }
   if (e.code === 'KeyC') doCtx();
   if (e.code === 'KeyX') duck();
   if (e.code === 'Tab') { e.preventDefault(); toggleMouse(); }
@@ -495,11 +496,11 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
   if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
-  if (gacha.open) { if (e.code === 'KeyB') buyBox(gacha.zone, gacha.price); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
+  if (gacha.open) { if (e.code === 'KeyB') openNextBox(gacha.zone) || openNextBox(); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
   if (e.code === 'KeyI') toggleCollection();
-  if (e.code === 'KeyH' && showing) { setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
-  if (e.code === 'KeyP') { if (prodSel && !prodSel.zone) buyProd(); else if (held && !held.carry) buyBook(); }
-  if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyBox(prodSel.zone, prodSel.price); else window.open(safeURL(prodSel.it[3]), '_blank', 'noopener'); }
+  if (e.code === 'KeyH' && (showing || carrying)) { carrying = null; setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
+  if (e.code === 'KeyP') { if (prodSel) buyProd(); else if (held && !held.carry) buyBook(); }
+  if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyProd(); else window.open(safeURL(prodSel.it[3]), '_blank', 'noopener'); }
   if (prodSel && e.code === 'KeyE') closeProd();
   if (!held) return;
   if (e.code === 'KeyE') putBack();
@@ -614,7 +615,7 @@ function infoPanel() {
   const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน', `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}`].filter(Boolean).join(' · ');
   $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${esc(it.i)}` : ''}
     ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
-    <button class="bbbuy" data-g="bookbuy">💳 ซื้อด้วยเงินในเกม ฿${Math.round(+it.p || 299).toLocaleString()}${touchOn ? '' : ' (P)'}</button>
+    <button class="bbbuy" data-g="bookbuy">🧺 หยิบไปจ่ายที่เคาน์เตอร์ ฿${Math.round(+it.p || 299).toLocaleString()}${touchOn ? '' : ' (P)'}</button>
     <a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
     ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button><button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button><button data-a="back">↩ วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
@@ -786,7 +787,7 @@ function pull(zone) {   // 3% secret (the dearest few of the series), 17% rare, 
   const p = pool.length ? pool : ids; return { idx: p[Math.floor(Math.random() * p.length)], tier };
 }
 function buyBox(zone, price) {
-  if (wallet < price) { flash(`เงินในเกมไม่พอ: กล่องละ ฿${price.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return; }
+  if (price && wallet < price) { flash(`เงินในเกมไม่พอ: กล่องละ ฿${price.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return; }
   wallet -= price; localStorage.setItem('wallet', wallet); showWallet(false); closeProd();
   const got = pull(zone), col = bbCol(); col[got.idx] = (col[got.idx] || 0) + 1; localStorage.setItem('bbcol', JSON.stringify(col)); addToBag('p' + got.idx, MALL.items[got.idx][0], MALL.items[got.idx][2] + '?width=300', MALL.items[got.idx][1]);
   localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + price);
@@ -795,7 +796,7 @@ function buyBox(zone, price) {
   el.innerHTML = `<div class="gbox shake"><div class="glid"></div><b>?</b><span>${esc(BB_TH[zone] || '')}</span></div>
     <div class="gwin ${TIER[1]}"><div class="gtier">${TIER[0]}</div><img src="${esc(it[2])}?width=500" alt=""><b>${esc(it[0])}</b>
     <small>${col[got.idx] > 1 ? `ได้ตัวนี้ซ้ำ (มี ${col[got.idx]} ตัว)` : 'ตัวใหม่! เก็บเข้ากระเป๋าแล้ว'} · เหลือเงิน ฿${wallet.toLocaleString()}</small>
-    <div class="gbtn"><button data-g="again">🎁 เปิดอีกกล่อง ฿${price.toLocaleString()}${touchOn ? '' : ' (B)'}</button><button data-g="col">🎒 กระเป๋า${touchOn ? '' : ' (I)'}</button><button data-g="close">✓ ปิด${touchOn ? '' : ' (E)'}</button></div></div>`;
+    <div class="gbtn">${boxesLeft() ? `<button data-g="again">🎁 เปิดกล่องถัดไป (เหลือ ${boxesLeft()})${touchOn ? '' : ' (B)'}</button>` : ''}<button data-g="col">🎒 กระเป๋า${touchOn ? '' : ' (I)'}</button><button data-g="close">✓ ปิด${touchOn ? '' : ' (E)'}</button></div></div>`;
   el.style.display = 'grid'; el.classList.remove('opened');
   gacha.t = setTimeout(() => el.classList.add('opened'), 1500);   // shake, then the lid flies off
 }
@@ -805,49 +806,223 @@ function closeGacha() { gacha.open = false; clearTimeout(gacha.t); $('gacha').st
 const bag = JSON.parse(localStorage.getItem('bag') || 'null') || Object.fromEntries(Object.entries(bbCol()).map(([i, c]) => ['p' + i, [c, MALL.items[i][0], MALL.items[i][2], MALL.items[i][1]]]));
 const saveBag = () => localStorage.setItem('bag', JSON.stringify(bag));
 function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, String(t).slice(0, 120), img, pr]; saveBag(); }
-function buyItem(key, t, img, pr) {   // the shop's own price (from its website), paid in play money
-  pr = Math.max(1, Math.round(+pr || 299));
-  if (wallet < pr) { flash(`เงินในเกมไม่พอ: ราคา ฿${pr.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return false; }
-  wallet -= pr; localStorage.setItem('wallet', wallet); showWallet(false);
-  localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + pr);
-  addToBag(key, t, img, pr); flash(`🎒 ซื้อแล้ว ฿${pr.toLocaleString()} — เก็บเข้ากระเป๋า (${touchOn ? 'ปุ่ม 🎒' : 'กด I'}) · เหลือ ฿${wallet.toLocaleString()}`); return true;
+// ---------- shops, cashiers and staff: carry what you want to the shop's counter, pay, the staff bag it in the shop's bag ----------
+// bag: paper or plastic, in the shop's colours; img: a photo of a real bag can replace the drawn one (shop -> image url)
+const SHOPS = {
+  books: { th: 'ร้านหนังสือ', en: 'BOOKS', col: '#7a1f1f', ink: '#fff', bag: 'paper', paper: '#c79a64' },
+  toy: { th: 'ของเล่น · ของสะสม', en: 'TOY PLANET', col: '#1d4f9a', ink: '#fff', bag: 'plastic' },
+  paper: { th: 'เครื่องเขียน · สมุด', en: 'PAPER & INK', col: '#1f5e3a', ink: '#fff', bag: 'paper', paper: '#f3efe6' },
+  char: { th: 'สินค้าคาแรกเตอร์', en: 'CHARACTER LAND', col: '#b3261e', ink: '#fff', bag: 'plastic' },
+  gift: { th: 'ของขวัญ · ของตกแต่ง', en: 'GIFT GALLERY', col: '#c8961a', ink: '#3a2400', bag: 'paper', paper: '#fbf6ea' },
+  home: { th: 'ของขวัญ · ของใช้ในบ้าน', en: 'HOME & GIFTS', col: '#2f6b45', ink: '#fff', bag: 'paper', paper: '#c79a64' },
+  sport: { th: 'กีฬา · บาสเกตบอล · วิ่ง', en: 'SPORTS', col: '#c0221b', ink: '#fff', bag: 'plastic' },
+  denim: { th: 'ยีนส์ · เสื้อผ้าลำลอง', en: 'DENIM', col: '#1d3a6b', ink: '#fff', bag: 'paper', paper: '#c79a64' },
+  western: { th: 'ยีนส์ · เวสเทิร์น', en: 'WESTERN WEAR', col: '#5a3a22', ink: '#f3e3c8', bag: 'paper', paper: '#d8b98c' },
+  casual: { th: 'เสื้อผ้าแฟชั่น', en: 'CASUAL', col: '#1f6b4a', ink: '#fff', bag: 'paper', paper: '#f4f1ea' },
+  lifestyle: { th: 'แฟชั่น · ไลฟ์สไตล์', en: 'LIFESTYLE', col: '#222', ink: '#fff', bag: 'paper', paper: '#f4f1ea' },
+  blindbox: { th: 'กล่องสุ่ม · ฟิกเกอร์', en: 'BLIND BOX', col: '#6b2fa0', ink: '#fff', bag: 'plastic' },
+};
+const SHOP_IDS = Object.keys(SHOPS);
+const HALL_SHOP = { books: 'books', manga: 'books', hallC: 'books', asia: 'books', 'shop:TOY PLANET': 'toy', 'shop:PAPER & INK': 'paper', 'shop:CHARACTER LAND': 'char',
+  'shop:GIFT GALLERY': 'gift', 'shop:HOME & GIFTS': 'home', sport: 'sport', 'fashion:denim': 'denim', 'fashion:western': 'western', 'fashion:casual': 'casual', 'fashion:lifestyle': 'lifestyle', blindbox: 'blindbox' };
+const ZONE_SHOP = { bb_shoes: 'sport', bb_gear: 'sport', run_shoes: 'sport', football: 'sport', racket: 'sport', denim: 'denim', western: 'western', casual: 'casual', lifestyle: 'lifestyle' };
+const shopOfZone = z => BB_TH[z] ? 'blindbox' : ZONE_SHOP[z] || 'sport';
+// counters (Blender x, y, floor z): along = the counter's long axis, s = which way the staff stand from it (they face the other way)
+const F2Z = FLOORS[1]?.z ?? -5.6, F1Z = FLOORS[2]?.z ?? -11.2;
+const COUNTERS = [
+  ...[[-4.2, 0.9], [16, 0.9], [-14.6, 1.0], [52.2, 1.4]].map(([x, y]) => ({ shop: 'books', x, y, fz: 0, len: 2.4, along: 'x', s: [0, -1], off: 0.62 })),   // against the front wall: staff between it and the counter
+  { shop: 'sport', x: 9.0, y: 9.4, fz: F2Z, len: 2.4, along: 'x', s: [0, 1] },
+  { shop: 'blindbox', x: -6.5, y: -8.0, fz: F2Z, len: 3.0, along: 'x', s: [0, 1] },
+  ...[['denim', 13.75, F2Z], ['western', 37.75, F2Z], ['casual', -34.25, F1Z], ['lifestyle', -4.25, F1Z]].map(([shop, x, fz]) => ({ shop, x, y: 1.75, fz, len: 2.4, along: 'x', s: [0, 1], build: true })),
+  ...[['toy', -31.3], ['paper', -24.85], ['char', -18.2], ['gift', -11.85], ['home', 58]].map(([shop, x]) => ({ shop, x, y: -7, fz: 0, len: 1.0, along: 'y', s: [1, 0], build: true })),
+];
+// the shop's bag, drawn: kraft or white paper with a printed band, or a glossy plastic carrier
+const bagCanvas = {};
+function drawBag(id, handles = true) {
+  const k = id + handles; if (bagCanvas[k]) return bagCanvas[k];
+  const S_ = SHOPS[id], c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d'), top = handles ? 60 : 0;
+  if (handles) { g.strokeStyle = S_.bag === 'paper' ? '#8a6a44' : S_.col; g.lineWidth = 9; for (const x of [78, 178]) { g.beginPath(); g.arc(x, top + 4, 34, Math.PI, 0); g.stroke(); } }
+  if (S_.bag === 'paper') { g.fillStyle = S_.paper; g.fillRect(14, top, 228, 320 - top); g.fillStyle = 'rgba(0,0,0,.08)'; for (let y = top; y < 320; y += 7) g.fillRect(14, y, 228, 1); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(14, top, 228, 10); }
+  else { const gr = g.createLinearGradient(14, 0, 242, 0); gr.addColorStop(0, '#e9e9e6'); gr.addColorStop(0.45, '#ffffff'); gr.addColorStop(1, '#dcdcd8'); g.fillStyle = gr; g.fillRect(14, top, 228, 320 - top);
+    g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(30 + i * 37, top + 10); g.lineTo(20 + i * 40, 316); g.stroke(); } }
+  const mid = top + (320 - top) * 0.48;
+  g.fillStyle = S_.col; g.fillRect(14, mid - 46, 228, 92);
+  g.fillStyle = S_.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = 34; g.font = `800 ${fs}px "Segoe UI",sans-serif`; while (g.measureText(S_.en).width > 210 && fs > 14) { fs -= 2; g.font = `800 ${fs}px "Segoe UI",sans-serif`; }
+  g.fillText(S_.en, 128, mid - 10); g.font = '600 16px "Leelawadee UI",sans-serif'; g.fillText(S_.th, 128, mid + 24, 210);
+  g.fillStyle = S_.bag === 'paper' ? 'rgba(60,40,20,.55)' : S_.col; g.font = '600 13px "Segoe UI",sans-serif'; g.fillText('THANK YOU · ขอบคุณที่อุดหนุน', 128, 300);
+  return (bagCanvas[k] = c);
 }
-const buyBook = () => { if (!held) return; const it = held.it; if (buyItem('b' + it.n, it.t, imgURL(it, 0, 300), it.p)) { putBack(); } };
-const buyProd = () => { if (!prodSel || prodSel.zone) return; const [t, pr, img] = prodSel.it; if (buyItem('p' + prodSel.idx, t, img + '?width=300', pr)) closeProd(); };
-let showing = localStorage.getItem('showing');   // bag key held up in my hand (friends see it too)
-if (showing && !bag[showing]) showing = null;
+const bagTex = {};
+function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the printed sides, handles
+  if (!bagTex[id]) { bagTex[id] = new THREE.CanvasTexture(drawBag(id, false)); bagTex[id].colorSpace = THREE.SRGBColorSpace; }
+  const S_ = SHOPS[id], side = new THREE.MeshStandardMaterial({ color: S_.bag === 'paper' ? S_.paper : '#efefec', roughness: S_.bag === 'paper' ? 0.9 : 0.35 });
+  const face = new THREE.MeshStandardMaterial({ map: bagTex[id], roughness: S_.bag === 'paper' ? 0.9 : 0.3 });
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.12), [side, side, side, side, face, face]);
+  body.position.y = 0.17; g.add(body);
+  const hm = new THREE.MeshStandardMaterial({ color: S_.bag === 'paper' ? '#8a6a44' : S_.col });
+  for (const z of [-0.05, 0.05]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.006, 6, 16, Math.PI), hm); h.position.set(0, 0.34, z); g.add(h); }
+  g.scale.setScalar(scale); return g;
+}
+// staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
+function staffFigure(col, k) {
+  const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: ['#e8c9a8', '#d9b08c', '#c99a74', '#f0d2b4'][k % 4], roughness: 0.7 });
+  const shirt = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }), apron = new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 0.8 }), hair = new THREE.MeshStandardMaterial({ color: ['#1b1410', '#3a2618', '#0d0d0d'][k % 3], roughness: 0.8 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.75, 6, 14), shirt); torso.position.y = 0.78;
+  const ap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.02), apron); ap.position.set(0, 0.72, -0.2);
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.01), new THREE.MeshStandardMaterial({ color: '#f5f0e0' })); badge.position.set(0.09, 1.08, -0.205);
+  const head = new THREE.Group(); head.position.y = 1.5;
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 14), skin), hr = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14, 0, Math.PI * 2, 0, Math.PI * (k % 2 ? 0.55 : 0.45)), hair);
+  hr.position.y = 0.015; hr.rotation.x = -0.25; head.add(face, hr);
+  for (const x of [-0.05, 0.05]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: '#1a1a1a' })); e.position.set(x, 0.02, -0.13); head.add(e); }
+  const arms = []; for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.42, 4, 8), shirt); a.position.set(s * 0.25, 0.95, -0.05); a.rotation.x = -0.5; g.add(a); arms.push(a); }
+  g.add(torso, ap, badge, head); g.userData = { head, arms }; return g;
+}
+function bubble(text) {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 84; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(4, 4, 376, 62, 18); g.fill(); g.beginPath(); g.moveTo(180, 66); g.lineTo(192, 82); g.lineTo(204, 66); g.fill();
+  g.fillStyle = '#2a1d14'; g.font = '600 24px "Leelawadee UI","Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 192, 36, 360);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); sp.material.map.colorSpace = THREE.SRGBColorSpace;
+  sp.scale.set(0.95, 0.21, 1); sp.renderOrder = 31; return sp;
+}
+COUNTERS.forEach((C, k) => {
+  const S_ = SHOPS[C.shop], ax = C.along === 'x', fi = FLOORS.findIndex(f => Math.abs(f.z - C.fz) < 0.5);
+  if (C.build) {   // shops that had no till: a counter in the shop's colour, with a card machine and a stack of the shop's bags
+    const w = ax ? C.len : 0.6, d = ax ? 0.6 : C.len, body = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, d), new THREE.MeshStandardMaterial({ color: S_.col, roughness: 0.6 }));
+    const topM = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.04, d + 0.08), new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.3 }));
+    body.position.copy(B(C.x, C.y, C.fz + 0.5)); topM.position.copy(B(C.x, C.y, C.fz + 1.02)); scene.add(body, topM);
+    if (fi >= 0) FLOORS[fi].solids.push([C.x - w / 2 - 0.05, C.y - d / 2 - 0.05, C.x + w / 2 + 0.05, C.y + d / 2 + 0.05]);
+  }
+  const pos = B(C.x + (ax ? C.len * 0.25 : 0), C.y + (ax ? 0 : C.len * 0.2), C.fz + 1.04);
+  const pos2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.16), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); pos2.position.copy(pos); scene.add(pos2);
+  const stack = shopBagMesh(C.shop, 0.7); stack.position.copy(B(C.x - (ax ? C.len * 0.3 : 0), C.y - (ax ? 0 : C.len * 0.25), C.fz + 1.04)); stack.rotation.y = ax ? 0 : Math.PI / 2; scene.add(stack);
+  const off = C.off || 0.75, sx = C.x + C.s[0] * off, sy = C.y + C.s[1] * off;
+  const fig = staffFigure(S_.col, k); fig.scale.setScalar(1.08); fig.position.copy(B(sx, sy, C.fz)); fig.userData.face0 = Math.atan2(C.s[0], -C.s[1]); fig.rotation.y = fig.userData.face0;   // facing away from the wall, toward customers
+  scene.add(fig); Object.assign(C, { fig, sx, sy, greet: 0, say: null, sayT: 0, male: k % 3 === 1 });
+});
+const pol = C => C.male ? 'ครับ' : 'ค่ะ';
+function say(C, text, sec = 3) { if (C.say) { C.fig.remove(C.say); C.say.material.map.dispose(); C.say.material.dispose(); } C.say = bubble(text); C.say.position.y = 2.05; C.fig.add(C.say); C.sayT = sec; }
+const nearestCounter = (shop, x, y) => { let best = null, bd = 1e9; for (const C of COUNTERS) if (C.shop === shop) { const d = Math.hypot(C.x - x, C.y - y) + Math.abs(C.fz - curFZ) * 20; if (d < bd) { bd = d; best = C; } } return best; };
+const atCounter = (x, y) => COUNTERS.find(C => Math.abs(C.fz - curFZ) < 0.5 && Math.hypot(C.x - x, C.y - y) < (C.len > 2 ? 2.4 : 1.9));
+// cart: what you are carrying to the till (not paid yet)
+const cart = [];   // { key, t, img, pr, shop, zone (blind box) }
+const cartTotal = shop => cart.filter(i => !shop || i.shop === shop).reduce((a, i) => a + i.pr, 0);
+function toCart(item) {
+  cart.push(item); const C = nearestCounter(item.shop, camera.position.x, -camera.position.z), S_ = SHOPS[item.shop];
+  if (C) guideToPoint(`จ่ายที่เคาน์เตอร์ ${S_.en}`, B(C.x, C.y, C.fz + 1.1), FLOORS.findIndex(f => Math.abs(f.z - C.fz) < 0.5), 'till');
+  flash(`🧺 ถือไว้ ${cart.length} ชิ้น — เดินตามลูกศรไปจ่ายที่เคาน์เตอร์ ${S_.en} แล้วกด ${touchOn ? 'ปุ่มจ่ายเงิน' : 'C'}`); updateHand(); showCart();
+}
+function showCart() {
+  const el = $('cart'); if (!cart.length) { el.style.display = 'none'; return; }
+  const shops = [...new Set(cart.map(i => i.shop))];
+  el.innerHTML = `🧺 ถือไว้ ${cart.length} ชิ้น · ฿${cartTotal().toLocaleString()} <small>ยังไม่จ่าย · จ่ายที่ ${shops.map(s => esc(SHOPS[s].en)).join(', ')}</small><button data-g="cartx" title="วางคืนทั้งหมด">✕</button>`;
+  el.style.display = 'flex';
+}
+const buyBook = () => { if (!held) return; const it = held.it, h = LAY.halls[hallAt(held.from.p.x, -held.from.p.z, 0)];
+  toCart({ key: 'b' + it.n, t: it.t, img: imgURL(it, 0, 300), pr: Math.max(1, Math.round(+it.p || 299)), shop: HALL_SHOP[h?.name] || 'books' }); putBack(); };
+const buyProd = () => { if (!prodSel) return; const [t, pr, img] = prodSel.it;
+  if (prodSel.zone) toCart({ key: 'x' + prodSel.zone, t: 'กล่องสุ่ม ' + (BB_TH[prodSel.zone] || ''), img: img + '?width=300', pr: prodSel.price, shop: 'blindbox', zone: prodSel.zone });
+  else toCart({ key: 'p' + prodSel.idx, t, img: img + '?width=300', pr: Math.max(1, Math.round(+pr || 299)), shop: shopOfZone(zoneOfIdx(prodSel.idx)) });
+  closeProd(); };
+// at the till
+let payC = null;
+function openPay(C) {
+  const due = cart.filter(i => i.shop === C.shop), S_ = SHOPS[C.shop]; if (!due.length) return;
+  payC = C;
+  say(C, `ทั้งหมด ${due.length} ชิ้น ฿${cartTotal(C.shop).toLocaleString()} ${pol(C)}`, 5);
+  $('pay').innerHTML = `<div class="pbox"><div class="phead" style="background:${esc(S_.col)};color:${esc(S_.ink)}"><b>${esc(S_.en)}</b> ${esc(S_.th)} · เคาน์เตอร์ชำระเงิน</div>
+    <p class="staff">🧑‍💼 พนักงาน: “รับ ${due.length} ชิ้นนะ${pol(C)} ทั้งหมด ฿${cartTotal(C.shop).toLocaleString()} ${pol(C)}”</p>
+    <div class="plist">${due.map(i => `<div><img src="${esc(safeURL(i.img))}" alt="" referrerpolicy="no-referrer"><span>${esc(i.t.slice(0, 60))}</span><em>฿${i.pr.toLocaleString()}</em></div>`).join('')}</div>
+    <p class="ptot">รวม <b>฿${cartTotal(C.shop).toLocaleString()}</b> · เงินในเกมมี ฿${wallet.toLocaleString()}</p>
+    <div class="pbtn"><button data-g="paynow">💳 จ่ายเงิน${touchOn ? '' : ' (C)'}</button><button data-g="payx" class="ghost">ยังก่อน${touchOn ? '' : ' (E)'}</button></div></div>`;
+  $('pay').style.display = 'grid';
+}
+function closePay() { payC = null; $('pay').style.display = 'none'; }
+function payNow() {
+  const C = payC; if (!C) return; const due = cart.filter(i => i.shop === C.shop), total = cartTotal(C.shop), S_ = SHOPS[C.shop];
+  if (wallet < total) { say(C, `เงินไม่พอ${pol(C)} ขาดอีก ฿${(total - wallet).toLocaleString()}`, 4); $('pay').querySelector('.staff').textContent = `🧑‍💼 พนักงาน: “ขอโทษนะ${pol(C)} ยอดเงินในเกมไม่พอ ขาดอีก ฿${(total - wallet).toLocaleString()} — วางบางชิ้นคืน หรือเดินเลือกดูสินค้าสะสมเงินก่อน${pol(C)}”`; return; }
+  wallet -= total; localStorage.setItem('wallet', wallet); showWallet(false); localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + total);
+  for (const i of due) { addToBag(i.key, i.t, i.img, i.pr); cart.splice(cart.indexOf(i), 1); }
+  const boxes = due.filter(i => i.zone).length;
+  carrying = C.shop; if (guide?.till) endGuide(); updateHand(); showCart(); showCtx();
+  const bagImg = drawBag(C.shop).toDataURL();
+  say(C, `ห่อใส่ถุงให้นะ${pol(C)}`, 2.5); C.wrapT = 1.6;
+  $('pay').innerHTML = `<div class="pbox"><div class="phead" style="background:${esc(S_.col)};color:${esc(S_.ink)}"><b>${esc(S_.en)}</b> ${esc(S_.th)}</div>
+    <p class="staff">🧑‍💼 พนักงานกำลังห่อของใส่${S_.bag === 'paper' ? 'ถุงกระดาษ' : 'ถุงพลาสติก'}ของร้าน…</p>
+    <div class="wrap"><div class="fly">${due.slice(0, 8).map((i, k) => `<img src="${esc(safeURL(i.img))}" alt="" referrerpolicy="no-referrer" style="animation-delay:${k * 0.18}s">`).join('')}</div><img class="sbag" src="${bagImg}" alt="ถุงของร้าน"></div>
+    <p class="ptot done" hidden>✓ จ่ายแล้ว ฿${total.toLocaleString()} · เหลือ ฿${wallet.toLocaleString()} · ของ${due.length} ชิ้นอยู่ในกระเป๋า 🎒 · ถือถุงของร้านออกไปได้เลย${pol(C)}</p>
+    <div class="pbtn done" hidden>${boxes ? `<button data-g="openbox">🎁 เปิดกล่องสุ่มเลย (${boxes} กล่อง)</button>` : ''}<button data-g="payx">✓ ขอบคุณ${touchOn ? '' : ' (E)'}</button></div></div>`;
+  setTimeout(() => { if (payC !== C) return; $('pay').querySelectorAll('.done').forEach(e => { e.hidden = false; }); $('pay').querySelector('.staff').textContent = `🧑‍💼 พนักงาน: “ขอบคุณที่อุดหนุนนะ${pol(C)} 🙏”`; say(C, `ขอบคุณที่อุดหนุน${pol(C)} 🙏`, 4); }, 1900);
+}
+// blind boxes are opened after paying (at the till, or later from the bag)
+function openNextBox(zone) {
+  const k = zone ? 'x' + zone : Object.keys(bag).find(k => k[0] === 'x'); if (!k || !bag[k]) return false;
+  if (--bag[k][0] <= 0) delete bag[k]; saveBag(); buyBox(k.slice(1), 0); return true;
+}
+const boxesLeft = () => Object.keys(bag).filter(k => k[0] === 'x').reduce((a, k) => a + bag[k][0], 0);
+// what is in my hand: the thing I am taking to the till, else the shop bag I just paid for, else what I chose to show from my bag
+let showing = localStorage.getItem('showing'); if (showing && !bag[showing]) showing = null;
+let carrying = null;   // shop id of the bag I walk out with
 scene.add(camera);
 const handMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.01), handMat);
 hand.position.set(0.17, -0.13, -0.42); hand.rotation.set(0.15, -0.35, 0); hand.visible = false; hand.renderOrder = 50; camera.add(hand);
+let handBag = null;
 function labelTex(t) { const c = document.createElement('canvas'); c.width = 256; c.height = 352; const g = c.getContext('2d'); g.fillStyle = '#6b3f2a'; g.fillRect(0, 0, 256, 352);
   g.fillStyle = '#fff'; g.font = '600 24px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; const w = String(t).split(' '); let line = '', y = 60;
   for (const x of w) { if (g.measureText(line + x).width > 220) { g.fillText(line, 128, y); y += 32; line = ''; } line += x + ' '; } g.fillText(line, 128, y); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; }
-function setShowing(key) {
-  showing = key && bag[key] ? key : null; showing ? localStorage.setItem('showing', showing) : localStorage.removeItem('showing');
-  if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; handMat.needsUpdate = true; hand.visible = !!showing;
-  if (!showing) return;
-  const [, t, img] = bag[showing], n = +showing.slice(1);
-  if (showing[0] === 'b') { const tx = coverTex(n); hand.userData.atlas = tx; handMat.map = tx || labelTex(t); hand.scale.set(1, 1, 1); }
-  else { hand.scale.set(1.3, 0.93, 1); handMat.map = labelTex(t); texLoader.load(img, tx => { if (showing !== 'p' + n) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; handMat.map = tx; handMat.needsUpdate = true; }); }
+let handKey = null;
+const handWant = () => cart.length ? cart[cart.length - 1].key : carrying ? 'g' + SHOP_IDS.indexOf(carrying) : showing;
+function updateHand() {
+  const key = handWant(); if (key === handKey) return; handKey = key;
+  if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; hand.userData.atlas = null; hand.visible = false;
+  if (handBag) { camera.remove(handBag); handBag = null; }
+  if (!key) return;
+  if (key[0] === 'g') { handBag = shopBagMesh(carrying, 0.55); handBag.position.set(0.2, -0.36, -0.5); handBag.rotation.set(0.1, -0.5, 0); handBag.traverse(o => { if (o.material) { o.renderOrder = 50; [].concat(o.material).forEach(m => { m.depthTest = false; }); } }); camera.add(handBag); return; }
+  const src = cart.find(i => i.key === key) || (bag[key] && { t: bag[key][1], img: bag[key][2] }); if (!src) return;
+  const n = +key.slice(1); hand.visible = true;
+  if (key[0] === 'b') { const tx = coverTex(n); hand.userData.atlas = tx; handMat.map = tx || labelTex(src.t); hand.scale.set(1, 1, 1); }
+  else { hand.scale.set(1.3, 0.93, 1); handMat.map = labelTex(src.t); texLoader.load(src.img, tx => { if (handKey !== key) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; handMat.map = tx; handMat.needsUpdate = true; }); }
   handMat.needsUpdate = true;
 }
-setShowing(showing);
+function setShowing(key) { showing = key && bag[key] ? key : null; showing ? localStorage.setItem('showing', showing) : localStorage.removeItem('showing'); if (showing) carrying = null; updateHand(); }
+updateHand();
 function toggleCollection() {   // the bag (I / 🎒)
   const el = $('bbcol'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
   const keys = Object.keys(bag), total = keys.reduce((a, k) => a + bag[k][0], 0);
   el.innerHTML = `<b>🎒 กระเป๋าของฉัน</b> · ${keys.length} แบบ ${total} ชิ้น · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} · เงินเหลือ ฿${wallet.toLocaleString()} <button data-g="colx">✕</button>
-    <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; return `<div title="${esc(t)}"><img src="${esc(safeURL(img))}" alt="" loading="lazy" referrerpolicy="no-referrer">${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : ''}${esc(t.slice(0, 40))}</span><button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button></div>`; }).join('')
-      : '<p>ยังว่าง · หยิบหนังสือหรือคลิกสินค้าแล้วกด 💳 ซื้อ หรือไปเปิดกล่องสุ่มที่ชั้น 2</p>'}</div>
-    <small>ซื้อด้วยเงินในเกม (เงินสมมุติ) ตามราคาจริงจากเว็บร้าน · ของที่ถือโชว์ เพื่อนในห้องเห็นด้วย${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
+    <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; return `<div title="${esc(t)}"><img src="${esc(safeURL(img))}" alt="" loading="lazy" referrerpolicy="no-referrer">${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : k[0] === 'x' ? '🎁 ' : ''}${esc(t.slice(0, 40))}</span>${k[0] === 'x'
+        ? `<button class="hold" data-g="open:${esc(k.slice(1))}">🎁 เปิดกล่อง</button>` : `<button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button>`}</div>`; }).join('')
+      : '<p>ยังว่าง · หยิบหนังสือหรือคลิกสินค้า กด 🧺 แล้วถือไปจ่ายที่เคาน์เตอร์ของร้าน</p>'}</div>
+    <small>จ่ายด้วยเงินในเกม (เงินสมมุติ) ตามราคาจริงจากเว็บร้าน ที่เคาน์เตอร์ของแต่ละร้าน · ของที่ถือโชว์ เพื่อนในห้องเห็นด้วย${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
   el.style.display = 'block';
 }
+// staff: face the shop, turn to a visitor who comes close, say hello once in a while; hidden on other floors
+const _sv = new THREE.Vector3();
+(function staffLoop(t) {
+  requestAnimationFrame(staffLoop);
+  const p = camera.position, dt = 1 / 60;
+  for (const C of COUNTERS) {
+    const same = Math.abs(C.fz - curFZ) < 0.5, d = Math.hypot(C.sx - p.x, C.sy + p.z); C.fig.visible = same && d < 40; if (!C.fig.visible) continue;
+    let want = C.fig.userData.face0;
+    if (d < 5) { want = Math.atan2(-(p.x - C.sx), -(p.z + C.sy)); if (d < 3.2 && t - C.greet > 45000) { C.greet = t; say(C, `สวัสดี${pol(C)} ยินดีต้อนรับ${cart.some(i => i.shop === C.shop) ? ' · จ่ายเงินที่นี่ได้เลย' : ''}`); } }
+    let dy = want - C.fig.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.fig.rotation.y += dy * 0.08;
+    C.fig.userData.head.position.y = 1.5 + Math.sin(t / 900 + C.sx) * 0.006;
+    if (C.wrapT > 0) { C.wrapT -= dt; C.fig.userData.arms.forEach((a, i) => { a.rotation.x = -1.2 + Math.sin(t / 90 + i * 2) * 0.35; }); if (C.wrapT <= 0) C.fig.userData.arms.forEach(a => { a.rotation.x = -0.5; }); }
+    if (C.say && (C.sayT -= dt) <= 0) { C.fig.remove(C.say); C.say.material.map.dispose(); C.say.material.dispose(); C.say = null; }
+  }
+})(0);
 document.addEventListener('click', e => {
   const g = e.target.closest?.('[data-g]')?.dataset.g; if (!g) return; e.stopPropagation();
-  if (g === 'buy' && prodSel?.zone) buyBox(prodSel.zone, prodSel.price);
-  else if (g === 'again') buyBox(gacha.zone, gacha.price);
+  if (g === 'buy' && prodSel?.zone) buyProd();
+  else if (g === 'again') openNextBox(gacha.zone) || openNextBox();
   else if (g === 'close') closeGacha();
   else if (g === 'col') { closeGacha(); toggleCollection(); }
   else if (g === 'colx') toggleCollection();
+  else if (g === 'paynow') payNow();
+  else if (g === 'payx') closePay();
+  else if (g === 'openbox') { closePay(); openNextBox(); }
+  else if (g === 'cartx') { cart.length = 0; if (guide?.till) endGuide(); updateHand(); showCart(); flash('วางของคืนชั้นแล้ว'); }
+  else if (g.startsWith('open:')) { toggleCollection(); openNextBox(g.slice(5)); }
   else if (g === 'bookbuy') buyBook();
   else if (g === 'pbuy') buyProd();
   else if (g.startsWith('show:')) { const k = g.slice(5); setShowing(showing === k ? null : k); toggleCollection(); toggleCollection(); }
@@ -962,6 +1137,7 @@ function findCtx(x, y) {
   if (menuOpen) return { k: 'close', t: '✕ ปิดเมนู' };
   if (sit) return food ? { k: 'eat', t: `😋 กิน (${food.bites})` } : { k: 'stand', t: '⬆ ลุก' };
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
+  const C = cart.length && atCounter(x, y); if (C) { const n = cart.filter(i => i.shop === C.shop).length; if (n) return { k: 'pay', C, t: `💳 จ่ายเงิน ${n} ชิ้น ฿${cartTotal(C.shop).toLocaleString()}` }; }
   if (lvl || inStair(x, y) || laneAt(x, y)) return null;
   const st = fl ? null : STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
   let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy, , sz = 0], i) => { const d = Math.hypot(sx - x, sy - y); if (sz === curFZ && d < bd) { bd = d; bi = i; } });
@@ -979,6 +1155,7 @@ function doCtx() {
   if (ctx.k === 'close') closeMenu();
   else if (ctx.k === 'eat') eat(); else if (ctx.k === 'stand') standUp(); else if (ctx.k === 'sit') doSit(ctx.i);
   else if (ctx.k === 'order') openMenu(ctx.st);
+  else if (ctx.k === 'pay') openPay(ctx.C);
   else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
   else if (ctx.k === 'down') { ladder = null; eyeH = 1.6; ladderMesh.visible = false; p.x -= ctx.L ? 0 : 0; }
   showCtx();
@@ -1145,6 +1322,7 @@ function guideTo(r) {
   if (r.k === 'b') ensureInfo(r.z);
   $('guide').style.display = 'flex'; flash('✨ ของที่ค้นหาเรืองแสงอยู่ — เดินตามลูกศรได้เลย');
 }
+function guideToPoint(label, p, f, kind) { guide = { r: { t: label }, p, f, [kind]: true }; beacon.position.copy(p); beacon.visible = true; $('guide').style.display = 'flex'; }
 function endGuide() { guide = null; beacon.visible = false; $('guide').style.display = 'none'; }
 $('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
 const _gd = new THREE.Vector3();
@@ -1232,5 +1410,5 @@ if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
-const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', sh: showing || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
+window.__dbg = { SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };

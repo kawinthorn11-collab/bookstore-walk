@@ -40,6 +40,20 @@
   #sres button:hover { background: rgba(102, 230, 255, .18); } #sres b { display: block; } #sres span { font-size: 12px; opacity: .8; } #sres i { color: #8fe9ff; } #sres small { display: block; margin-top: 8px; opacity: .7; }
   #guide { display: none; position: fixed; left: 50%; top: 62px; transform: translateX(-50%); align-items: center; gap: 10px; padding: 6px 12px; border-radius: 20px; background: rgba(10, 40, 50, .85); color: #dffaff; z-index: 6; font: 600 14px "Leelawadee UI", sans-serif; max-width: 92vw; }
   #garrow { display: inline-block; font-size: 22px; color: #6ef; transition: transform .1s; } #gx { background: none; border: 0; color: #fff; cursor: pointer; font-size: 15px; }
+  #cart { display: none; position: fixed; left: 10px; top: 70px; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 16px; background: rgba(40, 90, 50, .88); color: #fff; font: 600 13px "Leelawadee UI", sans-serif; z-index: 6; }
+  #cart small { font-weight: 400; opacity: .85; } #cart button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 14px; }
+  #pay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(10, 8, 6, .6); z-index: 9; font-family: "Leelawadee UI", sans-serif; }
+  #pay .pbox { width: min(560px, 94vw); max-height: 88vh; overflow: auto; background: #fbf7ef; color: #2a1d14; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #pay .phead { padding: 10px 16px; font-size: 14px; border-radius: 14px 14px 0 0; } #pay .phead b { font-size: 18px; margin-right: 6px; }
+  #pay .staff { margin: 12px 16px; font-size: 15px; } #pay .plist div { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-top: 1px solid #eadfcd; }
+  #pay .plist img { width: 46px; height: 46px; object-fit: contain; background: #fff; border-radius: 6px; } #pay .plist span { flex: 1; font-size: 13px; } #pay .plist em { font-style: normal; font-weight: 700; }
+  #pay .ptot { margin: 10px 16px; font-size: 15px; } #pay .pbtn { padding: 0 16px 14px; } #pay .pbtn button { font: 600 15px "Leelawadee UI", sans-serif; border: 0; border-radius: 8px; padding: 9px 16px; margin: 4px 6px 4px 0; cursor: pointer; background: #2e7d4f; color: #fff; }
+  #pay .pbtn button.ghost { background: #d9cdb8; color: #2a1d14; }
+  #pay .wrap { position: relative; height: 230px; display: flex; justify-content: center; align-items: flex-end; }
+  #pay .sbag { height: 200px; animation: bagin .5s ease-out; } #pay .fly { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+  #pay .fly img { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: 8px; animation: drop 1.1s ease-in forwards; }
+  @keyframes drop { 0% { transform: translateY(0) scale(1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(150px) scale(.3); opacity: 0; } }
+  @keyframes bagin { from { transform: translateY(20px) scale(.9); opacity: 0; } }
   #mousebtn { position: fixed; right: 16px; top: 112px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #exitbtn { position: fixed; right: 16px; top: 146px; font-size: 13px; padding: 5px 10px; background: rgba(120, 30, 24, .8); color: #fff; z-index: 5; }
   body.touch #mousebtn, body.touch #exitbtn { display: none; }
@@ -119,7 +133,7 @@
   <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ปุ่มกลมด้านขวาบน = นั่ง / ปีน / สั่งอาหาร · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
   <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>X</kbd> ย่อตัว (ดูชั้นล่างสุด) · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
-  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>P</kbd> ซื้อด้วยเงินในเกม · <kbd>I</kbd> กระเป๋า (ถือโชว์ได้) · <kbd>H</kbd> เก็บของที่ถือ · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
+  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>P</kbd> หยิบไปจ่ายที่เคาน์เตอร์ (มีพนักงานทุกร้าน ห่อใส่ถุงของร้าน) · <kbd>I</kbd> กระเป๋า (ถือโชว์ได้) · <kbd>H</kbd> เก็บของที่ถือ · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
   <p class="konly"><kbd>Tab</kbd> หรือปุ่ม 🖱 = โหมดเมาส์: เห็นเคอร์เซอร์ คลิกของได้เลย · ลากเมาส์ = หันมอง · กด <kbd>Tab</kbd> อีกครั้งกลับโหมดเดิน · ปุ่ม ⏏ ออก = กลับหน้านี้</p>
   <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
@@ -129,7 +143,7 @@
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="cart"></div><div id="pay"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>

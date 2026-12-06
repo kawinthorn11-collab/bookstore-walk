@@ -46,9 +46,10 @@ function setBook(p, n) {   // the book a friend is holding, in their hands, with
   p.book.position.set(0, 1.12, -0.34); p.book.rotation.set(-0.5, Math.PI, 0); p.body.add(p.book);
   p.arms.children.forEach(a => { a.rotation.x = -1.1; a.position.z = -0.16; });
 }
-function setShow(p, idx) {   // a shop item or blind-box figure a friend holds up to show (from their bag)
-  if (p.showN === idx) return; p.showN = idx;
-  if (p.show) { p.body.remove(p.show); p.show.material.map?.dispose(); p.show.material.dispose(); p.show = null; }
+function setShow(p, idx, g = -1) {   // a shop item or blind-box figure a friend holds up to show, or the shop bag they just paid for (g: shop number)
+  const key = g >= 0 ? 'g' + g : idx; if (p.showN === key) return; p.showN = key;
+  if (p.show) { p.body.remove(p.show); if (p.show.material) { p.show.material.map?.dispose(); p.show.material.dispose(); } p.show = null; }
+  if (g >= 0) { const id = window.__dbg.SHOP_IDS?.[g]; if (!id) return; p.show = window.__dbg.shopBagMesh(id, 1); p.show.position.set(0.3, 0.45, -0.05); p.body.add(p.show); return; }
   const it = window.__dbg.MALL?.items[idx]; if (idx < 0 || !it || !/^https:\/\//.test(it[2])) return;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   new THREE.TextureLoader().load(it[2] + '?width=256', tx => { if (p.showN !== idx) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; mat.map = tx; mat.needsUpdate = true; });
@@ -67,7 +68,7 @@ function clean(s) {
   s = s && typeof s === 'object' ? s : {};
   const nItems = window.__dbg.items.length;
   return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 20), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
-    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(s.food, 30), sh: /^[bp]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
+    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(s.food, 30), sh: /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
     marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
 }
 function upsert(id, s) {
@@ -76,13 +77,13 @@ function upsert(id, s) {
   let p = peers.get(id);
   if (!p) { p = { ...figure(id), target: new THREE.Vector3(s.x, s.fy || 0, s.z), yaw: s.yaw, pins: [], col: colOf(id), bookN: -1 }; p.obj.position.copy(p.target); scene.add(p.obj); peers.set(id, p); toast(`${s.name} เข้ามาในร้านแล้ว`); }
   const hi = window.__dbg.items[s.held]; if (hi && !hi.t) window.__dbg.ensureInfo(hi.z);
-  const shB = s.sh[0] === 'b' ? +s.sh.slice(1) : -1, shP = s.sh[0] === 'p' ? +s.sh.slice(1) : -1, shIt = window.__dbg.items[shB];
+  const shB = s.sh[0] === 'b' ? +s.sh.slice(1) : -1, shP = s.sh[0] === 'p' ? +s.sh.slice(1) : -1, shG = s.sh[0] === 'g' ? +s.sh.slice(1) : -1, shIt = window.__dbg.items[shB];
   if (shIt && !shIt.t) window.__dbg.ensureInfo(shIt.z);
-  const sub = s.food ? `🍽 ${s.food}` : shP >= 0 ? `✋ ${(window.__dbg.MALL?.items[shP]?.[0] || '').slice(0, 26)}` : shB >= 0 ? `✋ ${(shIt?.t || '').slice(0, 26)}` : s.held >= 0 ? `📖 ${(hi?.t || '').slice(0, 26)}` : '';
+  const sub = s.food ? `🍽 ${s.food}` : shG >= 0 ? `🛍 ช้อปที่ ${window.__dbg.SHOP_IDS?.[shG] ? (window.__dbg.SHOPS?.[window.__dbg.SHOP_IDS[shG]]?.en || '') : ''}` : shP >= 0 ? `✋ ${(window.__dbg.MALL?.items[shP]?.[0] || '').slice(0, 26)}` : shB >= 0 ? `✋ ${(shIt?.t || '').slice(0, 26)}` : s.held >= 0 ? `📖 ${(hi?.t || '').slice(0, 26)}` : '';
   if (s.name !== p.name || sub !== p.sub) { if (p.tag) { p.obj.remove(p.tag); p.tag.material.map.dispose(); } p.tag = tag(s.name, sub); p.obj.add(p.tag); p.name = s.name; p.sub = sub; }
   p.target.set(s.x, s.fy || 0, s.z); p.yaw = s.yaw; p.s = s;
   p.body.position.y = s.sit ? -0.42 : 0; p.tag.position.y = s.sit ? 1.6 : 2.0;   // seated: lower, so friends at a table see each other across it
-  setBook(p, shB >= 0 ? shB : s.carry ? -1 : s.held); setShow(p, shB >= 0 || s.held >= 0 ? -1 : shP); setPins(p, s.marks || []);
+  setBook(p, shB >= 0 ? shB : s.carry ? -1 : s.held); setShow(p, shB >= 0 || s.held >= 0 ? -1 : shP, shB >= 0 || s.held >= 0 ? -1 : shG); setPins(p, s.marks || []);
   count();
 }
 function remove(id) {
