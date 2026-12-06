@@ -64,6 +64,26 @@ function setShow(p, idx, g = -1) {   // a shop item or blind-box figure a friend
   p.show = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), mat); p.show.position.set(0, 1.18, -0.36); p.show.rotation.y = Math.PI; p.body.add(p.show);
   p.arms.children.forEach(a => { a.rotation.x = -1.1; a.position.z = -0.16; });
 }
+function setDish(p, s) {
+  const { scene, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh } = window.__dbg;
+  const key = s.dish ? s.dish[0] + ':' + s.dish[1] : '';
+  if (p.dishKey !== key) {
+    if (p.dish) disposeFoodMesh(p.dish);
+    p.dishKey = key;
+    p.dish = s.dish ? foodMesh(s.dish[0], s.dish[1]) : null;
+  }
+  if (!p.dish) return false;
+  foodPortion(p.dish, s.dish[2]);
+  const table = s.sit ? foodTablePosition(s.dish[3]) : null;
+  if (table && Math.abs(table.y - .775 - s.fy) < .6 && Math.hypot(table.x - s.x, table.z - s.z) < 1.1) {
+    if (p.dish.parent !== scene) scene.add(p.dish);
+    p.dish.position.copy(table);
+    return false;
+  }
+  if (p.dish.parent !== p.obj) p.obj.add(p.dish);
+  p.dish.position.set(-0.11, 1.02, -0.39);
+  return true;
+}
 function setPins(p, marks) {   // their starred products, in their colour
   const key = JSON.stringify(marks); if (key === p.pinKey) return; p.pinKey = key;
   for (const sp of p.pins) { window.__dbg.scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); }
@@ -75,8 +95,12 @@ const str = (v, n) => (typeof v === 'string' ? v : '').replace(/[\x00-\x1f‪-�
 function clean(s) {
   s = s && typeof s === 'object' ? s : {};
   const nItems = window.__dbg.items.length;
+  const d = s.dish;
+  const menuItem = Array.isArray(d) && window.__dbg.foodMenuItem(d[0], d[1]);
+  const dish = menuItem && Number.isInteger(d[2]) && d[2] >= 1 && d[2] <= 5
+    ? [d[0], d[1], d[2], Number.isInteger(d[3]) ? d[3] : -1] : null;
   return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 20), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
-    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(s.food, 30), sh: /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
+    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : s.food, 30), dish, sh: /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
     marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
 }
 function upsert(id, s) {
@@ -91,11 +115,19 @@ function upsert(id, s) {
   if (s.name !== p.name || sub !== p.sub) { if (p.tag) { p.obj.remove(p.tag); p.tag.material.map.dispose(); } p.tag = tag(s.name, sub); p.obj.add(p.tag); p.name = s.name; p.sub = sub; }
   p.target.set(s.x, s.fy || 0, s.z); p.yaw = s.yaw; p.s = s;
   p.body.position.y = s.sit ? -0.42 : 0; p.tag.position.y = s.sit ? 1.6 : 2.0;   // seated: lower, so friends at a table see each other across it
-  setBook(p, shB >= 0 ? shB : s.carry ? -1 : s.held); setShow(p, shB >= 0 || s.held >= 0 ? -1 : shP, shB >= 0 || s.held >= 0 ? -1 : shG); setPins(p, s.marks || []);
+  const holdingFood = setDish(p, s), wasHoldingFood = p.holdingFood;
+  if (wasHoldingFood && !holdingFood) p.arms.children.forEach(a => { a.rotation.x = 0; a.position.z = 0; });
+  setBook(p, holdingFood ? -1 : shB >= 0 ? shB : s.carry ? -1 : s.held);
+  const handsBusy = holdingFood || shB >= 0 || s.held >= 0;
+  setShow(p, handsBusy ? -1 : shP, handsBusy ? -1 : shG);
+  if (holdingFood) p.arms.children.forEach(a => { a.rotation.x = -.93; a.position.z = -.15; });
+  p.holdingFood = holdingFood;
+  setPins(p, s.marks || []);
   count();
 }
 function remove(id) {
   const p = peers.get(id); if (!p) return;
+  if (p.dish) window.__dbg.disposeFoodMesh(p.dish);
   setPins(p, []); setShow(p, -1, -1); window.__dbg.scene.remove(p.obj); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
   peers.delete(id); toast(`${p.name} ออกไปแล้ว`); count();
 }

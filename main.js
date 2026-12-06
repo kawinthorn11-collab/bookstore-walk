@@ -1363,20 +1363,64 @@ function openMenu(st) {
 function closeMenu() { menuOpen = null; $('menu').style.display = 'none'; }
 $('menu').addEventListener('click', e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'x') closeMenu(); else if (o != null) order(+o); });
 const plateMat = finishSurface(lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25 })), 'stone');
+function foodMenuItem(stall, index) {
+  return typeof stall === 'string' && Object.hasOwn(FOOD, stall) && Number.isInteger(index) ? FOOD[stall][index] : undefined;
+}
+function foodTablePosition(i) {
+  if (!Number.isInteger(i) || !SEATS[i]) return null;
+  const [x, y, a, z = 0] = SEATS[i];
+  return B(x + Math.cos(a) * 0.42, y + Math.sin(a) * 0.42, z + 0.775);
+}
+function foodMesh(stall, index) {
+  const dish = foodMenuItem(stall, index);
+  if (!dish) return null;
+  const g = new THREE.Group();
+  g.name = dish.d ? 'Food court drink' : 'Food court plate';
+  const top = new THREE.MeshStandardMaterial({ color: dish.d ? 0x815a3c : 0xc39862, roughness: 0.63 });
+  if (dish.d) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.034, 0.133, 20), plateMat);
+    g.add(cup);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.003, 7, 24), plateMat);
+    rim.rotation.x = -Math.PI / 2; rim.position.y = 0.066; g.add(rim);
+  } else {
+    const profile = [[0, 0], [.105, 0], [.127, .008], [.150, .027], [.147, .033], [.126, .023], [.100, .013], [0, .013]]
+      .map(([r, h]) => new THREE.Vector2(r, h - .014));
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 32), plateMat));
+  }
+  const portion = new THREE.Mesh(new THREE.CircleGeometry(dish.d ? .043 : .111, 28), top);
+  portion.rotation.x = -Math.PI / 2;
+  portion.position.y = dish.d ? .063 : .014;
+  g.add(portion);
+  g.userData.portion = portion;
+  texLoader.load(dish.img, tx => {
+    if (g.userData.disposed) return tx.dispose();
+    tx.colorSpace = THREE.SRGBColorSpace;
+    top.color.set(0xffffff); top.map = tx; top.needsUpdate = true;
+  }, undefined, () => {});
+  return g;
+}
+function foodPortion(g, bites) {
+  g.userData.portion.scale.setScalar(.35 + .65 * bites / 5);
+}
+function disposeFoodMesh(g) {
+  g.removeFromParent();
+  g.userData.disposed = true;
+  g.traverse(o => {
+    o.geometry?.dispose();
+    if (o.material && o.material !== plateMat) { o.material.map?.dispose(); o.material.dispose(); }
+  });
+}
 function order(i) {
-  const d = (FOOD[menuOpen?.name] || [])[i]; if (!d) return;
+  const stall = menuOpen?.name, d = foodMenuItem(stall, i); if (!d) return;
   if (availableWallet() < d.p) { flash('เงินในเกมที่ใช้ได้ไม่พอ'); return; }
   wallet -= d.p; localStorage.setItem('wallet', wallet); showWallet(false); closeMenu();
   if (food) dropFood();
-  const g = new THREE.Group(), top = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-  if (d.d) { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.13, 20), plateMat)); const t = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20), top); t.rotation.x = -Math.PI / 2; t.position.y = 0.066; g.add(t); }
-  else { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.025, 28), plateMat); g.add(pl); const t = new THREE.Mesh(new THREE.CircleGeometry(0.11, 28), top); t.rotation.x = -Math.PI / 2; t.position.y = 0.014; g.add(t); }
-  texLoader.load(d.img, tx => { tx.colorSpace = THREE.SRGBColorSpace; top.map = tx; top.needsUpdate = true; });
-  scene.add(g); food = { name: d.n, bites: 5, g, top: g.children[1] };
+  const g = foodMesh(stall, i);
+  scene.add(g); food = { stall, index: i, name: d.n, bites: 5, g };
   flash(`ได้ ${d.n} แล้ว · หาที่นั่งแล้วกด ${touchOn ? '😋' : 'C'} เพื่อกิน`);
 }
-function dropFood() { scene.remove(food.g); food.g.traverse(o => { o.geometry?.dispose(); if (o.material !== plateMat) { o.material?.map?.dispose(); o.material?.dispose(); } }); food = null; }
-function eat() { food.bites--; food.top.scale.setScalar(0.35 + 0.65 * food.bites / 5); if (food.bites <= 0) { flash(`อร่อย! ${food.name} หมดแล้ว 😋`); dropFood(); } }
+function dropFood() { disposeFoodMesh(food.g); food = null; }
+function eat() { if (--food.bites <= 0) { flash(`อร่อย! ${food.name} หมดแล้ว 😋`); dropFood(); } else foodPortion(food.g, food.bites); }
 let flashT; function flash(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => { el.style.opacity = 0; }, 3200); }
 
 // ---------- marks: star a product; stars show over the shelf, on the map and in a list (friends see them too) ----------
@@ -1532,8 +1576,8 @@ function loadAnnex(a) {
     if (!r.ok) throw new Error('Catalogue HTTP ' + r.status);
     return r.json();
   }).then(rows => {
-    a.books = rows.map(([title, publisher, price, image, url, category, key]) => ({
-      title, publisher, price, image, url, category, key, query: norm(title + ' ' + publisher + ' ' + category)
+    a.books = rows.map(([title, publisher, price, image, url, category, key, stock]) => ({
+      title, publisher, price, image, url, category, key, stock, query: norm(title + ' ' + publisher + ' ' + category)
     }));
     const n = a.books.length, perCase = Math.ceil(n / (bookPlan.rows.length * bookPlan.cases.length));
     let start = 0;
@@ -1595,6 +1639,11 @@ function renderAnnex() {
     }
     source.href = safeURL(book.url); source.target = '_blank'; source.rel = 'noopener noreferrer';
     source.textContent = 'เว็บร้าน'; source.style.display = 'block'; title.append(source);
+    if (book.stock === 'OUT_OF_STOCK') {
+      const note = document.createElement('small');
+      note.textContent = 'เว็บร้านระบุว่าสินค้าหมด · ซื้อจำลองในเกมได้';
+      title.append(note);
+    }
     buy.type = 'button'; buy.textContent = 'ซื้อ ฿' + book.price.toLocaleString();
     buy.onclick = () => {
       if (availableWallet() < book.price) return flash('เงินในเกมที่ใช้ได้ไม่พอ');
@@ -2050,7 +2099,7 @@ renderer.setAnimationLoop(() => {
   }
   curEye += (eyeH - curEye) * Math.min(1, dt * 8); p.y = floorZ + curEye + jumpOff;
   if (food) {   // plate in hand while walking; on the table in front when seated
-    if (sit) { const [x, y, a] = SEATS[sit.i]; food.g.position.set(x + Math.cos(a) * 0.42, floorZ + 0.775, -(y + Math.sin(a) * 0.42)); food.g.quaternion.identity(); }
+    if (sit) { food.g.position.copy(foodTablePosition(sit.i)); food.g.quaternion.identity(); }
     else { food.g.position.copy(p).add(new THREE.Vector3(-0.17, -0.3, -0.45).applyQuaternion(camera.quaternion)); food.g.rotation.set(0, 0, 0); }
   }
   const hideHand = !!(held && !held.carry);
@@ -2074,7 +2123,9 @@ if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
-const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
+const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',
+  dish: food ? [food.stall, food.index, food.bites, sit?.i ?? -1] : null,
+  sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
 const baySigns = WING.bays.map(({ x, y, face }) => {
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 72;
@@ -2205,4 +2256,4 @@ const market = createMarket({
   }
 });
 window.__market = market;
-window.__dbg = { SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+window.__dbg = { SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
