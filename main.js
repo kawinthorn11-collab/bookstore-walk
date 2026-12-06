@@ -37,7 +37,7 @@ const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json(
   const p = items.findIndex(it => it.z === z); rows.forEach(([t, v, pr, i, im, h, u], k) => Object.assign(items[p + k], { t, v, p: pr, i, im, h, u }));
 }).catch(() => { delete infoP[z]; });
 // phones/tablets: touch controls, half-size shelf atlases (atlas/m/) and shorter view distance
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent));
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
 const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 0, coverR: 0, aniso: 4 },
   medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 16, coverR: 2.6, aniso: 8 },
@@ -697,36 +697,54 @@ const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, look = { id: null }, eul = n
 const jump = () => { if (crouch) return duck(); if (jumpT < 0 && !held) jumpT = 0; };
 function startTouch() {
   music.start(); touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
-  if (document.fullscreenEnabled && !document.fullscreenElement)
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
-function stopTouch() { touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
+function stopTouch() { resetTouch(); touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
 function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } if (prodSel) { closeProd(); return; } const hit = aimed(ndc); if (hit) pickUp(hit); else { const P = prodAimed(ndc); if (P) showProd(P); } }
 const joyAt = (x, y) => { $('joy').style.left = x - JR + 'px'; $('joy').style.top = y - JR + 'px'; };
+function resetJoy() {
+  joy.id = null; joy.x = joy.y = 0;
+  $('knob').style.transform = ''; $('joy').classList.remove('on');
+  joyAt(75, innerHeight - 87);
+}
+function resetTouch() { resetJoy(); look.id = null; }
+const touchPanels = ['search', 'pay', 'menu', 'marks', 'bbcol', 'gacha', 'reader'].map($);
+const touchPanelOpen = () => $('market').open || touchPanels.some(el => ['block', 'grid'].includes(el.style.display));
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (!touchOn || e.pointerType === 'mouse') return;
-  if (e.clientX < innerWidth * 0.42 && joy.id === null) { Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); joyAt(e.clientX, e.clientY); $('joy').classList.add('on'); }
-  else if (look.id === null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+  if (!touchOn || e.button !== 0 || touchPanelOpen()) return;
+  if (e.clientX < innerWidth * 0.42 && joy.id === null) {
+    Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, t: performance.now(), dragged: false });
+    joyAt(e.clientX, e.clientY); $('joy').classList.add('on');
+  } else if (look.id === null) {
+    Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, t: performance.now(), dragged: false });
+  } else return;
+  renderer.domElement.setPointerCapture(e.pointerId);
 });
 addEventListener('pointermove', e => {
   if (e.pointerId === joy.id) {
-    let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const l = Math.hypot(dx, dy); if (l > JR) { dx *= JR / l; dy *= JR / l; }
+    let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const l = Math.hypot(dx, dy);
+    if (l < 12 && !joy.dragged) return;
+    joy.dragged = true;
+    if (l > JR) { dx *= JR / l; dy *= JR / l; }
     joy.x = dx / JR; joy.y = dy / JR; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === look.id) {
+    if (!look.dragged && Math.hypot(e.clientX - look.ox, e.clientY - look.oy) < 12) return;
+    look.dragged = true;
     const dx = e.clientX - look.x, dy = e.clientY - look.y; look.x = e.clientX; look.y = e.clientY;
     if (held && !held.carry) { if (held.dir > 0) { held.ry += dx * 0.012; held.rx += dy * 0.012; } return; }
     eul.setFromQuaternion(camera.quaternion); eul.y -= dx * 0.006; eul.x = Math.max(-1.45, Math.min(1.45, eul.x - dy * 0.006)); camera.quaternion.setFromEuler(eul);
   }
 });
 const endPointer = tap => e => {
-  if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); joyAt(90, innerHeight - 110); }
-  else if (e.pointerId === look.id) {
-    look.id = null;   // a quick tap without dragging picks up what is under the finger (or puts the held item back)
-    if (tap && Math.hypot(e.clientX - look.sx, e.clientY - look.sy) < 12 && performance.now() - look.t < 350) tapPick({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 });
-  }
+  const gesture = e.pointerId === joy.id ? joy : e.pointerId === look.id ? look : null;
+  if (!gesture) return;
+  if (gesture === joy) resetJoy(); else look.id = null;
+  if (tap && !gesture.dragged && Math.hypot(e.clientX - gesture.ox, e.clientY - gesture.oy) < 12 && performance.now() - gesture.t < 350)
+    tapPick({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 });
 };
 addEventListener('pointerup', endPointer(true)); addEventListener('pointercancel', endPointer(false));
-joyAt(90, innerHeight - 110); addEventListener('resize', () => { if (joy.id === null) joyAt(90, innerHeight - 110); });
+renderer.domElement.addEventListener('lostpointercapture', endPointer(false));
+resetJoy(); addEventListener('resize', resetTouch); addEventListener('blur', resetTouch);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetTouch(); });
 $('tBag').onclick = () => toggleCollection(); $('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tDuck').onclick = duck; $('tMenu').onclick = stopTouch;
 $('tMap').onclick = () => { $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block'; };
 $('info').addEventListener('click', e => {
@@ -754,7 +772,7 @@ async function openReader() {
     viewer.load('ISBN:' + it.i, () => { $('rtitle').textContent = it.t + ' — สำนักพิมพ์ไม่ได้เปิดตัวอย่างเล่มนี้ให้อ่านออนไลน์'; $('gb').innerHTML = ''; }, () => { $('rtitle').textContent = it.t + ' — ตัวอย่างเนื้อหา (Google Books)'; });
   } catch { $('rtitle').textContent = 'โหลดตัวอ่านตัวอย่างไม่ได้'; }
 }
-function closeReader() { readerOpen = false; touchOn = false; setMouse(false); $('touch').style.display = 'none'; $('reader').style.display = 'none'; $('gb').innerHTML = ''; putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+function closeReader() { readerOpen = false; setMouse(false); $('reader').style.display = 'none'; $('gb').innerHTML = ''; if (TOUCH) stopTouch(); else { putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); } }
 $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code === 'Escape' && readerOpen) closeReader(); });
 
 // ---------- map + zone label ----------
@@ -1426,7 +1444,12 @@ renderer.setAnimationLoop(() => {
   if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn || mouseMode) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
   if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
   const jumpOff = jumpT >= 0 ? 0.42 * Math.sin(Math.PI * jumpT) : 0;
-  if ((controls.isLocked || touchOn || mouseMode) && (!held || held.carry)) {
+  const touchPaused = touchOn && touchPanelOpen();
+  if (touchPaused) {
+    if (joy.id !== null || look.id !== null) resetTouch();
+    vel.set(0, 0, 0);
+  }
+  if ((controls.isLocked || touchOn || mouseMode) && !touchPaused && (!held || held.carry)) {
     const sp = crouch ? 0.9 : (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92 ? 3.4 : 1.7);
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     if (sit) { if (Math.hypot(f, r) > 0.6 && !menuOpen) standUp(); }
@@ -1564,6 +1587,7 @@ const market = createMarket({
   },
   open() {
     if (controls.isLocked) toggleMouse();
+    if (touchOn) resetTouch();
     for (const k of Object.keys(keys)) keys[k] = false;
   }
 });
