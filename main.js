@@ -1,12 +1,13 @@
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
 // Data: layout.json (fixtures, collisions, downlight grids; Blender coords X right, Y into the store, Z up),
-// items.json (real items, shelf atlas cells, image paths on the Kinokuniya Thailand CDN), atlas/*.jpg, room.glb.
+// shelves.json (every title once, in shelf order), info/<zone>.json (titles, prices, links; loaded per zone), atlas/*.ktx2, room.glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { Music } from './music.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
@@ -15,10 +16,29 @@ const status = s => { $('load').textContent = s; };
 
 // ---------- data ----------
 status('กำลังโหลดข้อมูลร้าน…');
-const [LAY, DATA] = await Promise.all([fetch('./layout.json').then(r => r.json()), fetch('./items.json').then(r => r.json())]);
-const { cdn: CDN, S, SW, SH, CW, CH, items } = DATA;
+// shelves.json: every item on display in shelf order, zone by zone (atlas cell, cover cell, aspect, colours); its title, price,
+// photos and shop link are in info/<zone>.json, loaded when you come near that zone. ?count: measure how many items each zone's shelves hold.
+const COUNT = new URLSearchParams(location.search).has('count');
+const [LAY, DATA] = await Promise.all([fetch('./layout.json').then(r => r.json()), COUNT ? null : fetch('./shelves.json').then(r => r.json())]);
+const { cdn: CDN, S, SW, SH, CW, CH } = DATA || { S: 4096, SW: 16, SH: 96, CW: 48, CH: 72 };
+const items = [];
+const hex = (h, i) => [parseInt(h.substr(i * 6, 2), 16), parseInt(h.substr(i * 6 + 2, 2), 16), parseInt(h.substr(i * 6 + 4, 2), 16)];
+if (DATA) { let n = 0; for (const [z, cnt] of DATA.zones) for (let k = 0; k < cnt; k++, n++) items.push({ n, z, a: DATA.a[n] / 1000, sp: hex(DATA.sp, n), bd: hex(DATA.bd, n), c: DATA.c[n], k: +DATA.k[n] }); }
+else for (const f of LAY.fixtures) if (!items.some(it => it.z === f.zone)) for (let k = 0; k < 40000; k++)   // count mode: plenty of stand-in items per zone
+  items.push({ n: items.length, z: f.zone, sp: [120, 100, 80], bd: [120, 100, 80], c: 0, ...(/toys|jump_shop|stationery|gifts/.test(f.zone) ? { k: 1, a: 0.5 + Math.random() } : { k: 0, a: 0.62 + Math.random() * 0.12 }) });
+for (const [i, z] of Object.entries(DATA?.fix || {})) Object.assign(LAY.fixtures[i], { zone: z, moved: true });   // shelves handed to a neighbouring zone that has more titles
+const infoP = {};   // zone -> promise of its titles, prices, photos and links, merged into the items
+const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json()).then(rows => {
+  const p = items.findIndex(it => it.z === z); rows.forEach(([t, v, pr, i, im, h, u], k) => Object.assign(items[p + k], { t, v, p: pr, i, im, h, u }));
+}).catch(() => { delete infoP[z]; });
 // phones/tablets: touch controls, half-size shelf atlases (atlas/m/) and shorter view distance
-const TOUCH = matchMedia('(pointer: coarse)').matches, TEXK = TOUCH ? 0.5 : 1;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+// graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
+const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 0, coverR: 0, aniso: 4 },
+  medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 16, coverR: 2.6, aniso: 8 },
+  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 60, coverR: 4.5, aniso: 16 } };
+let gfxName = GFX[localStorage.getItem('gfx')] ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
+const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
 const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ', manga_th: 'การ์ตูนไทย', manga_jp: 'การ์ตูนญี่ปุ่น', light_novel: 'ไลท์โนเวล', jump_shop: 'สินค้าคาแรกเตอร์',
   toys: 'ของเล่น · ของสะสม', thai_fiction: 'วรรณกรรม', thai_nonfiction: 'หนังสือไทยทั่วไป', english_fiction: 'นิยายต่างประเทศ', mystery_fantasy: 'สืบสวน · แฟนตาซี',
@@ -38,11 +58,10 @@ const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel', 'jp_bun
 const GOODS = new Set(['toys', 'jump_shop', 'stationery', 'gifts', 'ab_gifts']);
 // which hall a point (Blender x, y) is in; book chunks never straddle halls so a whole hall can be skipped from outside
 const hallAt = (x, y) => LAY.halls.findIndex(h => x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1);
-items.forEach((it, i) => { it.n = i; });
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.18;
@@ -117,29 +136,54 @@ ${LIGHT_GLSL}`)
 }
 
 // ---------- shelf atlases ----------
-status('กำลังโหลดภาพสันหนังสือและปก…');
+// Spine and cover sheets (4096² KTX2, half size on phones) are grouped by zone and loaded only while shelves that use them are in view;
+// until a sheet arrives, its books show their own spine/cover colour.
 const texLoader = new THREE.TextureLoader();
-const loadTex = url => new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.flipY = true; res(t); }, undefined, () => res(null)));
-const NSP = Math.ceil(items.length / (Math.floor(S / SW) * Math.floor(S / SH)));   // spine sheets in the atlas (at most 5)
-const [cv0, cv1, ...SP] = await Promise.all(['cover0', 'cover1', ...Array.from({ length: NSP }, (_, k) => 'spine' + k)].map(n => loadTex(`./atlas/${TOUCH ? 'm/' : ''}${n}.jpg`)));
+const ktx = new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/').detectSupport(renderer);
 const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
 const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
 const cellC = c => { if (c < 0) return [-1, 0, 0]; const l = Math.floor(c / CPL), k = c % CPL, cols = Math.floor(S / CW); return [l, (k % cols) * CW / S, 1 - (Math.floor(k / cols) * CH + CH) / S]; };
-
-function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z back, -X spine, other faces page edges (books) or packaging (goods)
-  Object.assign(sh.uniforms, { tS0: { value: SP[0] }, tS1: { value: SP[1] ?? SP[0] }, tS2: { value: SP[2] ?? SP[0] }, tS3: { value: SP[3] ?? SP[0] }, tS4: { value: SP[4] ?? SP[0] }, tC0: { value: cv0 }, tC1: { value: cv1 } });
+const BLANK = new THREE.DataTexture(new Uint8Array([128, 110, 90, 255]), 1, 1); BLANK.needsUpdate = true;
+const sheets = new Map();   // 'spine3' / 'cover1' -> { tex, busy, seen }
+const sheetMats = new Map();   // 'spine sheet,cover sheet' -> material
+let sheetLoads = 0;
+function wantSheet(name, now) {
+  let sh = sheets.get(name); if (!sh) sheets.set(name, sh = { tex: null, busy: false, seen: now }); sh.seen = now;
+  if (sh.tex || sh.busy || sheetLoads >= 2) return;
+  sh.busy = true; sheetLoads++;
+  ktx.loadAsync(`./atlas/${Q.half ? 'm/' : ''}${name}.ktx2`).then(t => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); t.minFilter = THREE.LinearMipmapLinearFilter;
+    sh.tex = t; for (const m of sheetMats.values()) m.userData.bind();
+  }).catch(() => {}).finally(() => { sh.busy = false; sheetLoads--; });
+}
+function dropSheets(now) {   // free sheets nobody has looked at for a minute
+  for (const [name, sh] of sheets) if (sh.tex && now - sh.seen > 60) { sh.tex.dispose(); sh.tex = null; for (const m of sheetMats.values()) m.userData.bind(); }
+}
+function sheetMat(ls, lc) {
+  const key = ls + ',' + lc; if (sheetMats.has(key)) return sheetMats.get(key);
+  const u = { tS: { value: BLANK }, tC: { value: BLANK }, uRS: { value: 0 }, uRC: { value: 0 } };
+  function bookPatch(sh) { Object.assign(sh.uniforms, u); bookShader(sh); }
+  const m = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch, true);
+  m.userData.sheets = ['spine' + ls, lc >= 0 ? 'cover' + lc : null];
+  m.userData.bind = () => {
+    const ts = sheets.get('spine' + ls)?.tex, tc = lc >= 0 ? sheets.get('cover' + lc)?.tex : null;
+    u.tS.value = ts || BLANK; u.uRS.value = ts ? 1 : 0; u.tC.value = tc || BLANK; u.uRC.value = tc ? 1 : 0;
+  };
+  sheetMats.set(key, m); return m;
+}
+function bookShader(sh) {   // pick the face in the shader: +Z front cover, -Z back, -X spine, other faces page edges (books) or packaging (goods)
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute vec3 aS; attribute vec3 aC; attribute vec3 aCol; attribute vec3 aBody; attribute float aKind;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
     vLoc = position; vLN = normal; vS = aS; vC = aC; vCol = aCol; vBody = aBody; vKind = aKind;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform sampler2D tS0, tS1, tS2, tS3, tS4, tC0, tC1;
+    uniform sampler2D tS, tC; uniform float uRS, uRC;
     varying vec3 vLoc; varying vec3 vLN; varying vec3 vS; varying vec3 vC; varying vec3 vCol; varying vec3 vBody; varying float vKind;
     vec3 cover(vec2 f) { vec2 cs = vec2(${(CW / S).toFixed(7)}, ${(CH / S).toFixed(7)}), p = vec2(0.6 / ${(S * TEXK).toFixed(1)});
-      vec2 uv = vC.yz + p + f * (cs - 2.0 * p); return vC.x < 0.5 ? texture2D(tC0, uv).rgb : texture2D(tC1, uv).rgb; }
+      vec2 uv = vC.yz + p + f * (cs - 2.0 * p); return mix(vBody, texture2D(tC, uv).rgb, uRC); }
     vec3 spine(vec2 f) { vec2 cs = vec2(${(SW / S).toFixed(7)}, ${(SH / S).toFixed(7)}), p = vec2(0.6 / ${(S * TEXK).toFixed(1)});
-      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return vS.x < 0.5 ? texture2D(tS0, uv).rgb : vS.x < 1.5 ? texture2D(tS1, uv).rgb : vS.x < 2.5 ? texture2D(tS2, uv).rgb : vS.x < 3.5 ? texture2D(tS3, uv).rgb : texture2D(tS4, uv).rgb; }`)
+      vec2 uv = vS.yz + p + f * (cs - 2.0 * p); return mix(vCol, texture2D(tS, uv).rgb, uRS); }`)
     .replace('#include <map_fragment>', `
     // anti-shimmer: once an atlas cell covers fewer pixels than texels, titles and neighbouring cells alias while walking,
     // so fade to the item's own average colour (derivatives taken outside the face branches)
@@ -156,48 +200,38 @@ function bookPatch(sh) {   // pick the face in the shader: +Z front cover, -Z ba
     c = mix(c, vec3(0.40, 0.34, 0.28), 0.6 * smoothstep(0.80, 0.97, ob));
     diffuseColor.rgb *= c;`);
 }
-const bookMat = lit(new THREE.MeshStandardMaterial({ roughness: 0.6 }), bookPatch, true);
 
 // ---------- placement ----------
 let seed = 11; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-// Every title has one place in the store, like a real shop: a zone is a queue in shelf order (series together, volumes 1, 2, 3…),
-// and when a zone has more shelf than titles each title gets 2-3 copies side by side instead of turning up again elsewhere.
-const clamp01 = (v, a, b) => Math.max(a, Math.min(b, v));
-const normT = t => t.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, ' ').trim();
-function seriesOf(t) {   // -> [series key, volume]
-  t = t.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0));   // Japanese titles use full-width digits
-  let j = /^(.*?)\s*[<＜](\d+(?:\.\d+)?)[>＞]/.exec(t) || /^(.*?\D)\s+(\d{1,3})\s+[ー−\-]/.exec(t); if (j) return [normT(j[1]), +j[2]];
-  let m = /^(\d+(?:\.\d+)?)\s+(.+)$/.exec(t); if (m) return [normT(m[2].replace(/\(.*?\)/g, '')), +m[1]];
-  m = /^(.*?)[\s,:\-–]*(?:vol\.?|volume|book|เล่ม|#|第)\s*(\d+(?:\.\d+)?)/i.exec(t); if (m && m[1]) return [normT(m[1]), +m[2]];
-  m = /^(.*?\D)\s*(\d{1,3}(?:\.\d)?)\s*(?:巻|卷)?\s*(?:[(（\[].*)?$/.exec(t); if (m && m[1].trim().length > 1) return [normT(m[1]), +m[2]];
-  return [normT(t), 0];
-}
-const byZone = {}, seenT = new Set();
-for (const it of items) {
-  const k = normT(it.t) + '|' + (it.v || ''); if (seenT.has(k)) continue; seenT.add(k);   // the same title listed twice (two editions, both stores) shows once
-  [it.sk, it.vol] = seriesOf(it.t); (byZone[it.z] ||= []).push(it);
-}
-for (const z in byZone) {   // series in a shuffled order, each series in volume order
-  const order = new Map(); for (const it of byZone[z]) if (!order.has(it.sk)) order.set(it.sk, R());
-  byZone[z].sort((a, b) => order.get(a.sk) - order.get(b.sk) || a.vol - b.vol || (a.t < b.t ? -1 : 1));
-}
-const cursor = {}, demand = {}, REP = {}, FILL = {}, fixDemand = new Map(); let curFix = null;
-let counting = true;
-const nextItem = z => {   // first pass only counts how many items each zone's shelves take
-  demand[z] = (demand[z] || 0) + 1; fixDemand.set(curFix, (fixDemand.get(curFix) || 0) + 1); const p = byZone[z];
-  if (counting) return p[demand[z] % p.length];
-  const k = Math.floor((demand[z] - 1) / REP[z]); return GOODS.has(z) ? p[k % p.length] : p[k] || null;
+// Every title has one place in its store, like a real shop: a zone is a queue in shelf order (series together, volumes 1, 2, 3…),
+// prepared by catalog/build_shelves.mjs with as many titles as the zone's shelves hold, so shelves are full and nothing repeats.
+// Face-out spots take the zone's next title that has a cover picture (mostly the first volume of a series).
+const byZone = {}, faceQ = {}, cur = {}, fcur = {}, used = new Set(), demand = {}, faceDemand = {}, fixDemand = new Map(); let curFix = null;
+for (const it of items) (byZone[it.z] ||= []).push(it);
+for (const z in byZone) faceQ[z] = byZone[z].filter(it => it.c >= 0);
+const take = (z, it) => { if (it) { used.add(it.n); demand[z] = (demand[z] || 0) + 1; fixDemand.set(curFix, (fixDemand.get(curFix) || 0) + 1); } return it; };
+const back = {};   // titles that didn't fit at the end of a shelf go on the next one
+const giveBack = it => { if (!it) return; used.delete(it.n); demand[it.z]--; (back[it.z] ||= []).push(it); };
+const nextItem = z => {
+  const p = byZone[z]; if (!p) return null;
+  if (back[z]?.length) return take(z, back[z].pop());
+  let i = cur[z] || 0; while (i < p.length && used.has(p[i].n)) i++; cur[z] = i + 1;
+  return take(z, p[i] || (GOODS.has(z) ? p[(demand[z] || 0) % p.length] : null));   // a toy shop short of products restocks the same ones
 };
-const nextFace = nextItem;
+const nextFace = z => {
+  faceDemand[z] = (faceDemand[z] || 0) + 1; const q = faceQ[z] || [];
+  let i = fcur[z] || 0; while (i < q.length && used.has(q[i].n)) i++; fcur[z] = i + 1;
+  return q[i] ? take(z, q[i]) : nextItem(z);
+};
 const UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * x + Math.cos(rz) * y, 0);
 const CHUNK = 7, chunks = new Map(), placed = new Set();
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3();
-function put(it, c, X, Y, Z, w, h, t, full = false) {   // Blender-space centre and basis (X x Y = Z), size w x h x t; full: all six faces (table stacks, boxed goods)
+function put(it, c, X, Y, Z, w, h, t, full = false, fo = false) {   // fo: its +Z face (the cover) is in view   // Blender-space centre and basis (X x Y = Z), size w x h x t; full: all six faces (table stacks, boxed goods)
   _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(_s.set(w, h, t)).setPosition(B(c.x, c.y, c.z));
   const key = hallAt(c.x, c.y) + ',' + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK) + (full ? ',f' : '');
   if (!chunks.has(key)) chunks.set(key, []);
-  chunks.get(key).push({ m: _m.clone(), it, dims: [w, h, t] }); placed.add(it.n);
+  chunks.get(key).push({ m: _m.clone(), it, dims: [w, h, t], fo }); placed.add(it.n);
 }
 const isBox = it => it.k === 1;
 function bookSize(it, maxH, maxW = 0.29) {
@@ -216,13 +250,12 @@ function standing(it, base, n, maxH, depthAvail, lean, room = 9) {   // face-out
   const a = isBox(it) ? 0 : lean;
   const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
   const copies = isBox(it) ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1;   // a face-out book hides any copies behind it
-  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d, isBox(it));
+  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d, isBox(it), k === 0);
   return w;
 }
 function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
   const n = rot(rz, 0, s), at = (lx, ly, lz) => { const p = rot(rz, lx, ly); return V(ox + p.x, oy + p.y, lz); };
   let x = x0 + R() * 0.02;
-  if (!counting) x1 = x0 + (x1 - x0) * (FILL[zone] ?? 1);   // zones short of titles leave shelf space free rather than repeat a title many times
   const spineEnd = x0 + (x1 - x0) * (0.6 + R() * 0.2);   // spines fill most of the run, the rest shows a cover or two: room to breathe, not packed solid
   while (x < x1 - 0.03) {
     const goods = GOODS.has(zone);
@@ -232,7 +265,7 @@ function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
       if (!it) break;
       if (isBox(it) || (faceOut && it.c >= 0)) {
         const w = standing(it, (wd) => at(x + wd / 2, s * (D - 0.02), z), n, maxH, D - 0.04, 0.2, x1 - x);
-        if (!w) break;
+        if (!w) { giveBack(it); break; }
         x += w + 0.025 + R() * 0.03; continue;
       }
       // books in goods zones fall through to spine-out
@@ -243,12 +276,20 @@ function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
     function placeSpine(it) {
       if (!it) { x = x1; return; }
       const [w, h, t] = bookSize(it, maxH), copies = 1;
+      if (x + t >= x1) { giveBack(it); x = x1; return; }
       for (let c = 0; c < copies && x + t < x1; c++) {
         const X = n.clone().negate(), Y = UP.clone(), Z = X.clone().cross(Y);
         put(it, at(x + t / 2, s * (D - 0.012 - w / 2), z + h / 2), X, Y, Z, w, h, t); x += t + 0.004;
       }
       if (copies && x + t >= x1) x = x1;
     }
+  }
+}
+function stack(top, px, py, z0, n, a, zone) {   // a pile of n different titles of the zone, the face-out one on top
+  const pile = [...Array.from({ length: n - 1 }, () => nextItem(zone)).filter(Boolean), top];
+  for (const it of pile) {
+    const [w, h, t] = bookSize(it, 0.3), b = a + (R() - .5) * .06, Y = V(-Math.sin(b), Math.cos(b), 0), Z = UP.clone(), X = Y.clone().cross(Z);
+    put(it, V(px + (R() - .5) * .02, py + (R() - .5) * .02, z0 + t / 2), X, Y, Z, w, h, t, true, it === top); z0 += t;
   }
 }
 function fill() {
@@ -270,57 +311,39 @@ for (const f of LAY.fixtures) {
       const it = goods ? nextItem(f.zone) : nextFace(f.zone);
       if (!it) continue;
       if (isBox(it)) { standing(it, V(px, py + (j ? 0.12 : -0.12) * 0, top), V(0, -1, 0), 0.25, 0.3, 0); continue; }
-      const [w, h, t] = bookSize(it, 0.3), a = (R() - .5) * .08, Y = V(-Math.sin(a), Math.cos(a), 0), Z = UP.clone(), X = Y.clone().cross(Z);
-      const n = 2 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(px, py, top + t * (k + .5)), X, Y, Z, w, h, t, true);
+      stack(it, px, py, top, 2 + (R() * 4 | 0), (R() - .5) * .08, f.zone);
     }
     if (!goods) for (let i = 0; i < 3; i++) {   // lower shelf stacks
-      const it = nextFace(f.zone); if (!it) continue;
-      const [w, h, t] = bookSize(it, 0.3), Y = V(0, 1, 0), Z = UP.clone(), X = Y.clone().cross(Z);
-      const n = 3 + (R() * 4 | 0); for (let k = 0; k < n; k++) put(it, V(f.x - 0.45 + i * 0.45, f.y, 0.195 + t * (k + .5)), X, Y, Z, w, h, t, true);
+      const it = nextFace(f.zone); if (it) stack(it, f.x - 0.45 + i * 0.45, f.y, 0.195, 3 + (R() * 4 | 0), 0, f.zone);
     }
   }
 }
 }
-const restart = () => { seed = 11; chunks.clear(); placed.clear(); fixDemand.clear(); for (const z in demand) demand[z] = 0; };
-fill();   // pass 1: count shelf demand per zone and per fixture
-// the manga hall: share its shelves among Thai / English / Japanese manga and light novels in proportion to how many titles each has
-const MANGA = ['manga_en', 'manga_th', 'manga_jp', 'light_novel'];
-{
-  const P = z => byZone[z]?.length || 1, tot = MANGA.reduce((a, z) => a + (demand[z] || 0), 0), ptot = MANGA.reduce((a, z) => a + P(z), 0);
-  const want = Object.fromEntries(MANGA.map(z => [z, tot * P(z) / ptot])), have = Object.fromEntries(MANGA.map(z => [z, demand[z] || 0]));
-  const movable = LAY.fixtures.filter(f => MANGA.includes(f.zone) && f.t === 'gondola').sort((a, b) => (fixDemand.get(a) || 0) - (fixDemand.get(b) || 0));
-  for (const f of movable) {
-    const d = fixDemand.get(f) || 0, from = f.zone; if (have[from] - d < want[from]) continue;
-    const to = MANGA.reduce((b, z) => (want[z] - have[z] > want[b] - have[b] ? z : b)); if (to === from || want[to] - have[to] < d / 2) continue;
-    f.zone = to; have[from] -= d; have[to] += d;
-  }
-  restart(); fill();   // count again with the new split
-}
-for (const z in byZone) {   // at most ~3 copies of a title side by side; shelves stay at least 60% full
-  const P = byZone[z].length, D = demand[z] || 0;
-  FILL[z] = GOODS.has(z) ? 1 : clamp01(P * 3 / Math.max(1, D), 0.6, 1); REP[z] = Math.max(1, Math.ceil(D * FILL[z] / P));
-}
-console.log('copies per title', JSON.stringify(Object.fromEntries(Object.keys(byZone).map(z => [z, [byZone[z].length, demand[z] || 0, REP[z], +FILL[z].toFixed(2)]]))));
-counting = false; restart();
 fill();
+if (COUNT) {   // ?count: report each zone's shelf space (all items, face-out spots) and each fixture's share, for catalog/build_shelves.mjs
+  window.__count = { demand, faceDemand, fix: LAY.fixtures.map(f => [f.zone, fixDemand.get(f) || 0]) };
+  throw new Error('count done');
+}
+console.log('on display', used.size, 'of', items.length, JSON.stringify(Object.fromEntries(Object.keys(byZone).map(z => [z, [byZone[z].length, demand[z] || 0]]))));
 
 // ---------- instanced chunks ----------
 const box = new THREE.BoxGeometry(1, 1, 1), bookMeshes = [];
 const lin = (rgb, out, o) => { const c = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); out[o] = c.r; out[o + 1] = c.g; out[o + 2] = c.b; };
 let total = 0;
+const groupBy = (a, f) => { const o = {}; for (const x of a) (o[f(x)] ||= []).push(x); return Object.entries(o); };
 // shelf books never show their underside or the edge facing into the shelf: draw only spine, top and both covers
 const SHELF_IDX = [1, 2, 4, 5].flatMap(f => Array.from(box.index.array.slice(f * 6, f * 6 + 6)));
-for (const [key, list] of chunks) {
-  const g = box.clone(), n = list.length; total += n;
+for (const [ck, all] of chunks) for (const [mk, list] of groupBy(all, s => Math.floor(s.it.n / SPL) + ',' + (s.it.c >= 0 ? Math.floor(s.it.c / CPL) : -1))) {
+  const key = ck, g = box.clone(), n = list.length; total += n;   // one mesh per chunk and atlas-sheet pair: each sheet loads on its own
   if (!key.endsWith(',f')) g.setIndex(SHELF_IDX);
   const aS = new Float32Array(n * 3), aC = new Float32Array(n * 3), aCol = new Float32Array(n * 3), aBody = new Float32Array(n * 3), aKind = new Float32Array(n);
-  const mesh = new THREE.InstancedMesh(g, bookMat, n);
+  const mesh = new THREE.InstancedMesh(g, sheetMat(...mk.split(',').map(Number)), n);
   list.forEach((s, i) => {
     mesh.setMatrixAt(i, s.m); aS.set(cellS(s.it.n), i * 3); aC.set(cellC(s.it.c), i * 3); aKind[i] = s.it.k;
     lin(s.it.sp, aCol, i * 3); lin(s.it.bd, aBody, i * 3);
   });
   for (const [k, a, sz] of [['aS', aS, 3], ['aC', aC, 3], ['aCol', aCol, 3], ['aBody', aBody, 3], ['aKind', aKind, 1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, sz));
-  mesh.userData.slots = list; mesh.userData.hall = +key.split(',')[0]; mesh.computeBoundingSphere(); mesh.computeBoundingBox(); scene.add(mesh); bookMeshes.push(mesh);
+  mesh.userData.slots = list; mesh.userData.fo = list.flatMap((s, i) => s.fo ? [i] : []); mesh.userData.zones = [...new Set(list.map(s => s.it.z))]; mesh.userData.hall = +key.split(',')[0]; mesh.computeBoundingSphere(); mesh.computeBoundingBox(); scene.add(mesh); bookMeshes.push(mesh);
 }
 console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real items on display;', bookMeshes.length, 'chunks');
 
@@ -379,7 +402,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyC') doCtx();
   if (e.code === 'KeyN') music.toggle();
-  if (menuOpen && /^Digit[1-9]$/.test(e.code)) order(+e.code.slice(5) - 1);
+  if (menuOpen && /^Digit\d$/.test(e.code)) order((+e.code.slice(5) + 9) % 10);   // 1-9, then 0 for the 10th dish
   if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
   if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
@@ -444,8 +467,12 @@ function spineTex(it) {
   g.fillText(t, 0, 0, 330); g.font = `20px ${F}`; g.fillText((it.v || '').slice(0, 16), 340, 0, 80); g.restore();
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
 }
+const coverWin = c => {   // a window onto one cover in its (loaded) atlas sheet
+  const [l, u0, v0] = cellC(c), src = sheets.get('cover' + l)?.tex; if (!src) return null;
+  const tx = src.clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true; return tx; };
 let held = null, readerOpen = false;
-function pickUp(hit) {
+async function pickUp(hit) {
+  if (!hit.slot.it.t) { await ensureInfo(hit.slot.it.z); if (held || !hit.slot.it.t) return; }   // its title and photos are still on the way
   const { slot, mesh, i } = hit, it = slot.it, [w, h, t] = slot.dims;
   const body = new THREE.Color().setRGB(it.bd[0] / 255, it.bd[1] / 255, it.bd[2] / 255, THREE.SRGBColorSpace);
   const frontMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .42 });
@@ -463,8 +490,7 @@ function pickUp(hit) {
   const loadImg = (k, mat) => texLoader.load(imgURL(it, k), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (held?.obj === obj) { held.tex.push(tx); mat.map = tx; mat.color.set(0xffffff); mat.needsUpdate = true; } else tx.dispose(); });
   if (!noCors(it)) { loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat); }
   else if (it.c >= 0) {   // low-res cover from the shelf atlas (same GPU texture, just a window onto it)
-    const [l, u0, v0] = cellC(it.c), tx = (l ? cv1 : cv0).clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true;
-    held.tex.push(tx); frontMat.map = tx; }
+    const tx = coverWin(it.c); if (tx) { held.tex.push(tx); frontMat.map = tx; } else frontMat.color.copy(body); }
   else frontMat.color.copy(body);
   infoPanel();
 }
@@ -605,11 +631,58 @@ function standUp() { const p = camera.position; [p.x, p.z] = sit.from; sit = nul
 // ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
 const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
 let wallet = +(localStorage.getItem('wallet') ?? 1000);
+// play money is earned by browsing: looking at a shelf up close or holding a book pays 20 baht a minute (1 baht every 3 s)
+let browseT = 0;
+const showWallet = (earning) => { $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${earning ? ' · กำลังดูหนังสือ +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
+function earn(dt, browsing) {
+  if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; wallet += 1; localStorage.setItem('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการดูหนังสือ'); } }
+  showWallet(browsing);
+}
+showWallet(false);
+// the visitor's own local time, like the clock above a mall corridor
+const tickClock = () => { const d = new Date(); $('clock').textContent = '🕒 ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' + d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); };
+tickClock(); setInterval(tickClock, 5000);
 const STALL_TH = { fc0: 'ข้าวมันไก่', fc1: 'ก๋วยเตี๋ยวเรือ', fc2: 'ผัดไทย · หอยทอด', fc3: 'ข้าวขาหมู', fc4: 'ส้มตำ · ไก่ย่าง', fc5: 'ราเมงญี่ปุ่น', fc6: 'ข้าวแกง', fc7: 'เครื่องดื่ม · ขนมหวาน', cafe: 'คาเฟ่ BEAN & LEAF' };
+// backlit menu boards over each food-court stall: every dish with its photo and price (drawn once into a canvas)
+async function menuBoard(st) {
+  const list = FOOD[st.name] || []; if (!list.length || st.name === 'cafe') return;
+  const W = 2048, H = 486, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const F = '"Leelawadee UI","Segoe UI",sans-serif';
+  g.fillStyle = '#fbf4e6'; g.fillRect(0, 0, W, H); g.fillStyle = '#7a2a16'; g.fillRect(0, 0, W, 64);
+  g.fillStyle = '#fff6e0'; g.font = `700 40px ${F}`; g.textBaseline = 'middle'; g.fillText(STALL_TH[st.name] || st.name, 24, 34);
+  g.font = `500 24px ${F}`; g.textAlign = 'right'; g.fillText('สั่งที่เคาน์เตอร์ · กด C', W - 24, 34); g.textAlign = 'left';
+  const imgs = await Promise.all(list.slice(0, 10).map(d => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = d.img; })));
+  list.slice(0, 10).forEach((d, i) => {
+    const cw = W / 5, ch = (H - 64) / 2, x = (i % 5) * cw, y = 64 + Math.floor(i / 5) * ch, pw = 190, ph = ch - 24;
+    g.fillStyle = i % 2 ? '#f3e7d0' : '#f8eedb'; g.fillRect(x + 6, y + 6, cw - 12, ch - 12);
+    const im = imgs[i];
+    if (im) { const s = Math.max(pw / im.naturalWidth, ph / im.naturalHeight), sw = pw / s, sh = ph / s; g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x + 12, y + 12, pw, ph); }
+    g.fillStyle = '#2b1a10'; g.font = `600 30px ${F}`;
+    const words = d.n.split(' '); let line = '', ly = y + 44;   // dish name, wrapped onto up to 2 lines
+    for (const w of [...words]) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > cw - pw - 36 && line) { g.fillText(line, x + pw + 22, ly, cw - pw - 36); ly += 36; line = w; } else line = t; }
+    g.fillText(line, x + pw + 22, ly, cw - pw - 36);
+    g.fillStyle = '#b5401b'; g.font = `700 38px ${F}`; g.fillText('฿' + d.p, x + pw + 22, y + ch - 40);
+    g.fillStyle = '#7a2a16'; g.font = `600 22px ${F}`; g.fillText(String((i + 1) % 10), x + cw - 34, y + 30);
+  });
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.95), new THREE.MeshBasicMaterial({ map: tx, color: 0xe8e2d8 }));   // a lightbox: lit from behind
+  board.position.copy(B((st.x0 + st.x1) / 2, LAY.halls.find(h => h.name === 'food').y0 + 0.215, 2.55)); board.rotation.y = Math.PI; scene.add(board);
+}
+for (const st of STALLS) menuBoard(st);
+// end caps handed to another zone still carry the old header baked into room.glb: cover it with the new zone's name
+for (const f of LAY.fixtures) if (f.moved && f.t === 'endcap') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 290; const g = c.getContext('2d'), th = ZONE_TH[f.zone] || f.zone;
+  g.fillStyle = '#170d07'; g.fillRect(0, 0, 512, 290); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 ${th.length < 12 ? 76 : 54}px "Leelawadee UI","Segoe UI",sans-serif`; g.fillText(th, 256, 145, 480);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.425), new THREE.MeshBasicMaterial({ map: tx, color: 0xdddddd }));
+  const cx = Math.cos(f.rz), cy = Math.sin(f.rz);
+  m.position.copy(B(f.x - cx * 0.14, f.y - cy * 0.14, 2.02 + (f.z0 || 0))); m.rotation.y = Math.atan2(-cx, cy); scene.add(m);
+}
 function openMenu(st) {
   menuOpen = st; const list = FOOD[st.name] || [];
   $('menu').innerHTML = `<b>${STALL_TH[st.name] || st.name}</b> <span class="wal">เงินในเกม ฿${wallet} (เงินสมมุติ)</span>
-    <div class="cards">${list.map((d, i) => `<button class="card" data-o="${i}"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer"><span>${touchOn ? '' : `<kbd>${i + 1}</kbd> `}${esc(d.n)}</span><em>฿${d.p}</em></button>`).join('')}</div>
+    <div class="cards">${list.map((d, i) => `<button class="card" data-o="${i}"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer"><span>${touchOn ? '' : `<kbd>${(i + 1) % 10}</kbd> `}${esc(d.n)}</span><em>฿${d.p}</em></button>`).join('')}</div>
     <small>${touchOn ? 'แตะเมนูเพื่อสั่ง' : 'กดเลขเพื่อสั่ง · C ปิด'} · ภาพ: Wikimedia Commons (${[...new Set(list.map(d => d.lic).filter(Boolean))].join(', ')})</small><button class="close" data-o="x">✕</button>`;
   $('menu').style.display = 'block';
 }
@@ -619,7 +692,7 @@ const plateMat = lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness
 function order(i) {
   const d = (FOOD[menuOpen?.name] || [])[i]; if (!d) return;
   if (wallet < d.p) { flash('เงินในเกมไม่พอ'); return; }
-  wallet -= d.p; localStorage.setItem('wallet', wallet); closeMenu();
+  wallet -= d.p; localStorage.setItem('wallet', wallet); showWallet(false); closeMenu();
   if (food) dropFood();
   const g = new THREE.Group(), top = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
   if (d.d) { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.13, 20), plateMat)); const t = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20), top); t.rotation.x = -Math.PI / 2; t.position.y = 0.066; g.add(t); }
@@ -633,7 +706,7 @@ function eat() { food.bites--; food.top.scale.setScalar(0.35 + 0.65 * food.bites
 let flashT; function flash(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => { el.style.opacity = 0; }, 3200); }
 
 // ---------- marks: star a product; stars show over the shelf, on the map and in a list (friends see them too) ----------
-const marks = JSON.parse(localStorage.getItem('marks') || '[]');   // [{ n, p: [x, y, z] three.js position of the item }]
+const marks = JSON.parse(localStorage.getItem('marks7') || '[]');   // [{ n, p: [x, y, z] three.js position of the item }]
 const isMarked = n => marks.some(m => m.n === n);
 function pinTex(col) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -646,17 +719,18 @@ const myPins = new Map();
 function syncPins() {
   for (const [n, sp] of myPins) if (!isMarked(n)) { scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); myPins.delete(n); }
   for (const m of marks) if (!myPins.has(m.n)) { const sp = makePin('#ffcf40'); sp.position.set(m.p[0], m.p[1] + 0.2, m.p[2]); scene.add(sp); myPins.set(m.n, sp); }
-  localStorage.setItem('marks', JSON.stringify(marks));
+  localStorage.setItem('marks7', JSON.stringify(marks));
 }
 function toggleMark() {
   if (!held) return; const n = held.it.n, i = marks.findIndex(m => m.n === n);
   if (i >= 0) marks.splice(i, 1); else marks.push({ n, p: held.from.p.toArray().map(v => +v.toFixed(2)) });
   syncPins(); infoPanel(); flash(i >= 0 ? 'เลิกมาร์คแล้ว' : '⭐ มาร์คไว้แล้ว — ดูรายการได้ที่ 🔖 / K');
 }
-function toggleMarks() {
+async function toggleMarks() {
   const el = $('marks'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
-  el.innerHTML = `<b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b>` + (marks.length ? marks.map(m => { const it = items[m.n];
-    return `<div class="mk"><span>${esc(it.t.slice(0, 60))}</span><a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
+  await Promise.all(marks.map(m => ensureInfo(items[m.n]?.z)));
+  el.innerHTML = `<b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b>` + (marks.length ? marks.map(m => { const it = items[m.n] || {};
+    return `<div class="mk"><span>${esc((it.t || '').slice(0, 60))}</span><a href="${esc(buyURL(it))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
     + `<small>ดาวสีทองบนแผนที่ (M) คือของที่มาร์ค · ดาวสีอื่นคือของที่เพื่อนมาร์ค</small>`;
   el.style.display = 'block';
 }
@@ -697,17 +771,64 @@ function doCtx() {
   showCtx();
 }
 
-// ---------- background music: 12 calm music-box pieces, 5 in each bookstore and 2 for the mall, food court and restrooms ----------
+// ---------- sharp covers: real full-size cover photos laid over the nearest face-out books (medium and high graphics) ----------
+// The shelf atlas holds each cover at 48x72 px, which looks soft up close; these planes sit a hair in front of the cover face.
+const ovGeo = new THREE.PlaneGeometry(1, 1), ovPool = [], ovTex = new Map();   // item n -> { tex, t: last used }
+const _op = new THREE.Vector3(), _of = new THREE.Vector3(), _om = new THREE.Matrix4().makeTranslation(0, 0, 0.503);
+function ovTexture(it) {
+  let e = ovTex.get(it.n); if (e) { e.t = clock.elapsedTime; return e.tex; }
+  ovTex.set(it.n, e = { tex: null, t: clock.elapsedTime });
+  texLoader.load(imgURL(it, 0, gfxName === 'high' ? 600 : 360), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Q.aniso; if (ovTex.get(it.n) === e) e.tex = tx; else tx.dispose(); }, undefined, () => {});
+  return null;
+}
+function updateCovers() {
+  const want = [];
+  if (Q.covers) {
+    camera.getWorldDirection(_of); const cp = camera.position, R2 = Q.coverR ** 2;
+    for (const m of bookMeshes) {
+      if (!m.visible || !m.userData.fo.length || m.boundingSphere.center.distanceTo(cp) > m.boundingSphere.radius + Q.coverR) continue;
+      for (const i of m.userData.fo) {
+        const s = m.userData.slots[i]; if (!s.it.im || noCors(s.it) || (held && held.mesh === m && held.i === i)) continue;
+        _op.setFromMatrixPosition(s.m); const d2 = _op.distanceToSquared(cp); if (d2 > R2 || _op.sub(cp).dot(_of) < 0) continue;
+        want.push([d2, m, i, s]);
+      }
+    }
+    want.sort((a, b) => a[0] - b[0]); want.length = Math.min(want.length, Q.covers);
+  }
+  want.forEach(([, , , s], k) => {
+    let o = ovPool[k]; if (!o) { o = ovPool[k] = new THREE.Mesh(ovGeo, lit(new THREE.MeshStandardMaterial({ roughness: 0.45 }))); o.matrixAutoUpdate = false; scene.add(o); }
+    const tx = ovTexture(s.it); o.visible = !!tx; if (!tx) return;
+    if (o.material.map !== tx) { o.material.map = tx; o.material.needsUpdate = true; }
+    o.matrix.multiplyMatrices(s.m, _om); o.matrixWorldNeedsUpdate = true;
+  });
+  for (let k = want.length; k < ovPool.length; k++) ovPool[k].visible = false;
+  for (const [n, e] of ovTex) if (clock.elapsedTime - e.t > 30) { e.tex?.dispose(); ovTex.delete(n); }   // covers you walked away from
+}
+// graphics setting: the ⚙ button or G cycles low -> medium -> high
+function setGfx(name) {
+  const nq = GFX[name]; localStorage.setItem('gfx', name);
+  if (nq.half !== Q.half) { location.reload(); return; }   // a different atlas size: start again with it
+  gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; renderer.setPixelRatio(pr);
+  for (const sh of sheets.values()) if (sh.tex) { sh.tex.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); sh.tex.needsUpdate = true; }
+  gfxLabel(); flash(`กราฟิก: ${Q.th}`);
+}
+const gfxLabel = () => { $('gfx').textContent = `⚙ กราฟิก: ${Q.th}`; };
+const nextGfx = () => setGfx({ low: 'medium', medium: 'high', high: 'low' }[gfxName]);
+$('gfx').addEventListener('click', e => { e.stopPropagation(); nextGfx(); });
+addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !readerOpen) nextGfx(); });
+gfxLabel();
+
+// ---------- background music: 42 music-box pieces; each store, mall floor, the food court, sports and fashion shops have their own playlist ----------
 const music = new Music();
-const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn === 'asia' ? 'asia' : 'mall';
+const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn === 'asia' ? 'asia' : hn === 'food' ? 'food' : hn === 'restroom' ? 'quiet' : /sport/i.test(hn || '') ? 'sport' : /fashion|wear/i.test(hn || '') ? 'fashion' : lvl > 1 ? 'mall3' : lvl ? 'mall2' : 'mall';
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
-let hoverT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
-const PR_MAX = Math.min(devicePixelRatio, 1.25); let pr = PR_MAX;
+let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
+let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX;
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
-  if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - 0.1); renderer.setPixelRatio(pr); slowT = 0; }
+  if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
   // never step back up: switching resolution up and down mid-walk flashes the whole picture
 }
 renderer.setAnimationLoop(() => {
@@ -717,9 +838,14 @@ renderer.setAnimationLoop(() => {
   const p = camera.position;
   const ch = hallAt(p.x, -p.z);
   for (const m of bookMeshes) {   // same hall: up to 22 m (further shelves cost frame spikes for a few pixels); another hall (seen through a door or shop window): 12 m; 3 m bands stop blinking at the edge
-    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = m.userData.hall === ch ? (TOUCH ? 14 : 22) : (TOUCH ? 8 : 12);
+    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = Q.far[m.userData.hall === ch ? 0 : 1];
     if (m.visible && d > far) m.visible = false; else if (!m.visible && d < far - 3) m.visible = true;
+    if (d < far + 4) { for (const sh of m.material.userData.sheets) if (sh) wantSheet(sh, clock.elapsedTime); for (const z of m.userData.zones) ensureInfo(z); }   // fetch a little before it comes into view
   }
+  if ((dropT += dt) > 5) { dropT = 0; dropSheets(clock.elapsedTime); }
+  if ((coverT += dt) > 0.2) { coverT = 0; updateCovers(); }
+  // browsing pays: a book in your hands, or a shelf right in front of you (seen in the last second), while the store is in use
+  if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
   if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
   const jumpOff = jumpT >= 0 ? 0.42 * Math.sin(Math.PI * jumpT) : 0;
   if ((controls.isLocked || touchOn) && (!held || held.carry)) {
@@ -740,7 +866,7 @@ renderer.setAnimationLoop(() => {
     }
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
-      hoverT = 0; const a = held ? null : aimed(); $('hover').textContent = a ? a.slot.it.t.slice(0, 70) : '';
+      hoverT = 0; const a = held ? null : aimed(); $('hover').textContent = a ? (a.slot.it.t ?? '').slice(0, 70) : ''; aimingT = a ? clock.elapsedTime : aimingT;
       const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
       $('zone').textContent = (z ? (lvl ? 'ชั้นลอย · ' : 'โซน ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
       music.zone(musicZone(hn)); showCtx();
@@ -768,6 +894,6 @@ renderer.setAnimationLoop(() => {
 });
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
-const coverTex = n => { const it = items[n]; if (!it || it.c < 0) return null; const [l, u0, v0] = cellC(it.c), tx = (l ? cv1 : cv0).clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true; return tx; };
+const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { scene, camera, items, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, sit, ladder, food, ctx, menuOpen }; } };
+window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, sit, ladder, food, ctx, menuOpen }; } };

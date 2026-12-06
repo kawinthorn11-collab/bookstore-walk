@@ -30,8 +30,12 @@
   #map { position: fixed; right: 16px; bottom: 16px; border-radius: 6px; background: rgba(15, 11, 8, .8); display: none; }
   .btn { font: inherit; font-size: 16px; padding: 9px 18px; margin: 10px 6px 0; border: 0; border-radius: 6px; background: #c9a46a; color: #1c140d; cursor: pointer; }
   .btn.ghost { background: #3a2c20; color: #f3ead9; }
+  #gfx { position: fixed; right: 16px; top: 78px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #fullbtn { position: fixed; right: 16px; top: 44px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #mp { position: fixed; left: 10px; top: 26px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; }
+  #wal { position: fixed; left: 10px; top: 46px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; transition: color .3s; }
+  #wal.on { color: #ffd76a; }
+  #clock { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); color: #f3ead9; font: 600 15px/1.2 'Leelawadee UI','Segoe UI',sans-serif; text-shadow: 0 1px 3px #000; background: rgba(20,14,10,.45); padding: 3px 12px; border-radius: 12px; pointer-events: none; z-index: 5; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
   /* touch: thumbstick appears where the left thumb lands; big round buttons on the right */
@@ -54,13 +58,13 @@
   body.touch #map { pointer-events: none; top: 100px; bottom: auto; left: 10px; right: auto; width: min(420px, 46vw); height: auto; }
   body.touch #start h1 { font-size: 24px; }
   #ctx { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); color: #fff; font-size: 15px; text-shadow: 0 1px 3px #000; pointer-events: none; }
-  #menu, #marks { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, 92vw); max-height: 86vh; overflow: auto; padding: 14px 16px; border-radius: 10px;
+  #menu, #marks { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); max-height: 88vh; overflow: auto; padding: 14px 16px; border-radius: 10px;
     background: rgba(20, 14, 10, .93); color: #f3ead9; display: none; z-index: 6; }
-  #menu .wal { float: right; font-size: 13px; opacity: .85; }
-  #menu .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 10px 0; }
+  #menu .wal { float: right; font-size: 13px; opacity: .85; margin-right: 30px; }
+  #menu .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
   #menu .card { font: inherit; color: inherit; background: #2c2118; border: 0; border-radius: 8px; padding: 6px; text-align: left; cursor: pointer; }
   #menu .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; display: block; }
-  #menu .card span { display: block; margin-top: 4px; font-size: 14px; } #menu .card em { font-style: normal; color: #e8c37a; font-weight: 600; }
+  #menu .card span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.25; } #menu .card em { font-style: normal; color: #e8c37a; font-weight: 600; }
   #menu small, #marks small { display: block; opacity: .7; font-size: 12px; }
   #menu .close { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: #f3ead9; font-size: 20px; }
   #marks .mk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #3a2c20; } #marks .mk span { flex: 1; }
@@ -82,7 +86,7 @@
   <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ปุ่มกลมด้านขวาบน = นั่ง / ปีน / สั่งอาหาร · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
   <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
-  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>N</kbd> เปิด/ปิดเพลง</p>
+  <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
   <p class="konly"><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
@@ -90,7 +94,7 @@
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<button class="btn" id="fullbtn">⛶ เต็มจอ</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>

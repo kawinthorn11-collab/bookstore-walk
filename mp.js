@@ -53,7 +53,8 @@ function upsert(id, s) {
   const { scene } = window.__dbg;
   let p = peers.get(id);
   if (!p) { p = { ...figure(id), target: new THREE.Vector3(s.x, s.fy || 0, s.z), yaw: s.yaw, pins: [], col: colOf(id), bookN: -1 }; p.obj.position.copy(p.target); scene.add(p.obj); peers.set(id, p); toast(`${s.name} เข้ามาในร้านแล้ว`); }
-  const sub = s.food ? `🍽 ${s.food}` : s.held >= 0 ? `📖 ${(window.__dbg.items[s.held]?.t || '').slice(0, 26)}` : '';
+  const hi = window.__dbg.items[s.held]; if (hi && !hi.t) window.__dbg.ensureInfo(hi.z);
+  const sub = s.food ? `🍽 ${s.food}` : s.held >= 0 ? `📖 ${(hi?.t || '').slice(0, 26)}` : '';
   if (s.name !== p.name || sub !== p.sub) { if (p.tag) { p.obj.remove(p.tag); p.tag.material.map.dispose(); } p.tag = tag(s.name, sub); p.obj.add(p.tag); p.name = s.name; p.sub = sub; }
   p.target.set(s.x, s.fy || 0, s.z); p.yaw = s.yaw; p.s = s;
   p.body.position.y = s.sit ? -0.42 : 0; p.tag.position.y = s.sit ? 1.6 : 2.0;   // seated: lower, so friends at a table see each other across it
