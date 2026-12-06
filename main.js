@@ -8,6 +8,10 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
@@ -36,7 +40,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
 const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 0, coverR: 0, aniso: 4 },
   medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 16, coverR: 2.6, aniso: 8 },
-  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 60, coverR: 4.5, aniso: 16 } };
+  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 60, coverR: 4.5, aniso: 16, ao: true } };
 let gfxName = GFX[localStorage.getItem('gfx')] ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
@@ -57,7 +61,8 @@ const ZONE_H = { manga_en: [0.18, 0.2], manga_th: [0.17, 0.19], manga_jp: [0.17,
 const THIN = new Set(['manga_en', 'manga_th', 'manga_jp', 'light_novel', 'jp_bunko']);
 const GOODS = new Set(['toys', 'jump_shop', 'stationery', 'gifts', 'ab_gifts']);
 // which hall a point (Blender x, y) is in; book chunks never straddle halls so a whole hall can be skipped from outside
-const hallAt = (x, y) => LAY.halls.findIndex(h => x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1);
+let curFZ = 0;   // level of the mall floor you are on: 0 (books, food), -5.6 (sports, fashion), -11.2 (fashion, event court)
+const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz && x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1);
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
@@ -81,7 +86,7 @@ const LIGHT_GLSL = `
     for (int g = 0; g < ${G.length}; g++) {
       vec4 G4 = uGrid[g]; vec3 N = uGridN[g];
       vec2 f = (bp - G4.xz) / G4.yw;
-      if (f.x < -1.0 || f.y < -1.0 || f.x > N.x || f.y > N.y) continue;
+      if (f.x < -1.0 || f.y < -1.0 || f.x > N.x || f.y > N.y || wp.y > N.z + 0.1 || wp.y < N.z - 5.5) continue;   // grids of other floors stack above and below
       vec2 c = floor(f + 0.5);
       for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
         vec2 ij = clamp(c + vec2(i, j), vec2(0.0), N.xy - 1.0);
@@ -347,6 +352,63 @@ for (const [ck, all] of chunks) for (const [mk, list] of groupBy(all, s => Math.
 }
 console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real items on display;', bookMeshes.length, 'chunks');
 
+// ---------- mall products (floors 1 and 2): real shoes, jerseys, balls and clothes on shelves, pegboards, frames and light boxes ----------
+// mall.json lists every product once; layout.json holds the display spots. Each zone fills its spots in order (no repeats);
+// light boxes in the corridors show a random product. Atlas sheets: 20x20 cells; shoes and gear sit on white, which the shader cuts away.
+const MALL = await fetch('./mall.json').then(r => r.json()).catch(() => null), prodMeshes = [];
+if (MALL && LAY.prods) {
+  const NC = MALL.n, perSheet = NC * NC, bySheet = new Map(), next = {}, ADZ = ['bb_shoes', 'run_shoes', 'denim', 'bb_gear', 'casual', 'football', 'lifestyle', 'western', 'racket'];
+  let adK = 0;
+  for (const [zone, kind, x, y, z, a, w, h] of LAY.prods) {
+    let idx;
+    if (zone.startsWith('ad')) { const [s0, n] = MALL.zones[zone.slice(3) || ADZ[adK++ % ADZ.length]]; idx = s0 + Math.floor(Math.random() * n); }   // 'ad' or 'ad:<zone>': a random product
+    else { const [s0, n] = MALL.zones[zone] || [0, 0]; next[zone] ??= 0; if (next[zone] >= n) continue; idx = s0 + next[zone]++; }
+    const sh = Math.floor(idx / perSheet); if (!bySheet.has(sh)) bySheet.set(sh, []);
+    bySheet.get(sh).push({ idx, kind, ad: zone.startsWith('ad'), x, y, z, a, w, h });
+  }
+  const geo = new THREE.PlaneGeometry(1, 1), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
+  function prodPatch(sh) {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCell; varying vec2 vKey;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+#ifdef USE_MAP
+ vMapUv = aCell.xy + uv * ${(1 / NC).toFixed(6)};
+#endif
+ vKey = aCell.zw;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vKey;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        if (vKey.x > 0.5) { float lo = min(min(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b); if (lo > 0.82) discard; }
+        #endif`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.85 * vKey.y;');
+  }
+  for (const [sh, list] of bySheet) {
+    const mat = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), prodPatch);
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length), cell = new Float32Array(list.length * 4);
+    list.forEach((o, i) => {
+      _q.setFromEuler(_e.set(0, Math.atan2(Math.cos(o.a), -Math.sin(o.a)), 0)); _m.compose(B(o.x, o.y, o.z), _q, _s.set(o.w, o.h, 1)); mesh.setMatrixAt(i, _m);
+      const k = o.idx % perSheet; cell.set([(k % NC) / NC, 1 - (Math.floor(k / NC) + 1) / NC, o.kind === 0 ? 1 : 0, o.ad ? 1 : 0], i * 4);
+    });
+    geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 4)); mesh.geometry = geo.clone(); geo.deleteAttribute('aCell');
+    mesh.userData.list = list; mesh.visible = false; mesh.computeBoundingSphere(); scene.add(mesh); prodMeshes.push(mesh);
+    mesh.userData.load = () => { mesh.userData.load = null;   // sheets load the first time you head down (or look down the atrium)
+      texLoader.load(`./mall/${Q.half ? 'm/' : ''}p${sh}.jpg`, tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Q.aniso; mat.map = tx; mat.needsUpdate = true; mesh.visible = true; }); };
+  }
+}
+const prodOf = h => { const o = h.object.userData.list[h.instanceId], it = MALL.items[o.idx]; return { o, it }; };
+function prodAimed(ndc = { x: 0, y: 0 }) {
+  if (!prodMeshes.length) return null; ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects(prodMeshes.filter(m => m.visible), false)[0]; return h ? prodOf(h) : null;
+}
+let prodSel = null;   // the product whose card is open: { it, at }
+function showProd(P) {
+  const [t, pr, img, url] = P.it; prodSel = { it: P.it, at: camera.position.clone() };
+  $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:42vh;object-fit:contain;background:#fff;border-radius:8px">
+    <b>${esc(t)}</b>${pr ? ` · ฿${Number(pr).toLocaleString()}` : ''}
+    <a href="${esc(url)}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้าน${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
+  $('info').style.display = 'block';
+}
+function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 'none'; } }
+
 // ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
 status('กำลังโหลดตัวร้าน…');
 const gltf = await new GLTFLoader().loadAsync('./room.glb');
@@ -393,8 +455,12 @@ console.log('room draw calls', roomMeshes.length);
 
 // ---------- walking + collisions ----------
 const controls = new PointerLockControls(camera, document.body);
-const solids = LAY.solids.concat(LAY.outside), BD = LAY.bounds, RAD = 0.25;
-const blocked = (x, y) => x < BD[0] || x > BD[2] || y < BD[1] || y > BD[3] || solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
+const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds, RAD = 0.25;
+FLOORS[0].solids = LAY.solids.concat(LAY.outside); FLOORS[0].bounds = BD;
+let fl = 0;   // index into FLOORS
+const blockedOn = (k, x, y) => { const D = FLOORS[k].bounds; return x < D[0] || x > D[2] || y < D[1] || y > D[3] || FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD); };
+const blocked = (x, y) => blockedOn(fl, x, y);
+const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
@@ -406,6 +472,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
   if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
+  if (prodSel && e.code === 'KeyB') window.open(prodSel.it[3], '_blank', 'noopener');
+  if (prodSel && e.code === 'KeyE') closeProd();
   if (!held) return;
   if (e.code === 'KeyE') putBack();
   if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') showImage(held.img + (e.code === 'ArrowRight' ? 1 : -1));
@@ -515,7 +583,8 @@ function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
   if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; }
-  const hit = aimed(); if (hit) pickUp(hit);
+  if (prodSel) { closeProd(); return; }
+  const hit = aimed(); if (hit) pickUp(hit); else { const P = prodAimed(); if (P) showProd(P); }
 });
 document.addEventListener('mousemove', e => { if (held && held.dir > 0 && !held.carry && controls.isLocked) { held.ry += e.movementX * 0.007; held.rx += e.movementY * 0.007; } });
 const camQ = new THREE.Quaternion();
@@ -531,7 +600,7 @@ function startTouch() {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
 function stopTouch() { touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
-function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } const hit = aimed(ndc); if (hit) pickUp(hit); }
+function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } if (prodSel) { closeProd(); return; } const hit = aimed(ndc); if (hit) pickUp(hit); else { const P = prodAimed(ndc); if (P) showProd(P); } }
 const joyAt = (x, y) => { $('joy').style.left = x - JR + 'px'; $('joy').style.top = y - JR + 'px'; };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!touchOn || e.pointerType === 'mouse') return;
@@ -591,14 +660,16 @@ $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code
 const mctx = $('map').getContext('2d'), MX = v => 10 + (v - BD[0]) / (BD[2] - BD[0]) * 400, MY = v => 290 - (v - BD[1]) / (BD[3] - BD[1]) * 280;
 function drawMap(px, py, yaw) {
   mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
-  for (const h of LAY.halls) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
-  mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of LAY.solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
+  for (const h of LAY.halls) if ((h.fz || 0) === curFZ) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
+  if (fl) mctx.fillRect(MX(-36), MY(0), MX(60) - MX(-36), MY(-6) - MY(0));
+  mctx.fillStyle = '#ffcf70'; mctx.font = '600 13px "Leelawadee UI",sans-serif'; mctx.textAlign = 'left'; mctx.fillText('ชั้น ' + FLOORS[fl].name, 14, 18);
+  mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fl].solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
   const star = (x, y, col) => { mctx.fillStyle = col; mctx.font = '13px sans-serif'; mctx.textAlign = 'center'; mctx.fillText('★', MX(x), MY(y) + 5); };
   for (const m of marks) star(m.p[0], -m.p[2], '#ffcf40');
   for (const f of window.__mpPeers?.() || []) {   // friends: coloured dot + name, their marks as stars in their colour
     for (const m of f.marks) star(m[1], -m[3], f.col);
     mctx.fillStyle = f.col; mctx.beginPath(); mctx.arc(MX(f.x), MY(f.y), 4.5, 0, 7); mctx.fill();
-    mctx.fillStyle = '#fff'; mctx.font = '600 11px "Leelawadee UI",sans-serif'; mctx.textAlign = 'center'; mctx.fillText(f.name + (f.up ? ' (ชั้นลอย)' : ''), MX(f.x), MY(f.y) - 8);
+    mctx.fillStyle = '#fff'; mctx.font = '600 11px "Leelawadee UI",sans-serif'; mctx.textAlign = 'center'; mctx.fillText(f.name + (f.fy < -8 ? ' (ชั้น 1)' : f.fy < -3 ? ' (ชั้น 2)' : f.up ? ' (ชั้นลอย)' : ''), MX(f.x), MY(f.y) - 8);
   }
   mctx.fillStyle = '#ffcf70'; mctx.beginPath(); mctx.arc(MX(px), MY(py), 4, 0, 7); mctx.fill();
   mctx.strokeStyle = '#ffcf70'; mctx.beginPath(); mctx.moveTo(MX(px), MY(py)); mctx.lineTo(MX(px) + Math.sin(yaw) * -12, MY(py) - Math.cos(yaw) * 12); mctx.stroke();
@@ -611,7 +682,16 @@ let lvl = 0, floorZ = 0, eyeH = 1.6, curEye = 1.6, sit = null, ladder = null, fo
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const inStair = (x, y) => !!ST && x > ST.x0 && x < ST.x1 && y > ST.y0 && y < ST.y1 + 0.3;
 const stairZ = y => clamp((y - ST.y0 - 0.1) / (ST.y1 - ST.y0), 0, 1) * ST.z1;
+// escalators: each lane is a ramp (flat at both ends, 30 degrees between) that carries you towards its far end; enter only at an end
+const ESC = LAY.esc || [];
+const laneAt = (x, y) => ESC.find(L => x >= L.x0 && x <= L.x1 && y >= L.y0 && y <= L.y1);
+const laneZ = (L, x) => { const s = (x - L.xt) * L.sg; return s <= L.fl ? L.zt : s >= L.fl + L.run ? L.zb : L.zt - (s - L.fl) / 1.732; };
 function canGo(x, y, fx, fy) {   // ground floor: the usual collision boxes; on the mezzanine: its deck; stairs only from the bottom or the top
+  const L = laneAt(x, y), from = laneAt(fx, fy);
+  if (L) return y > L.y0 + 0.2 && y < L.y1 - 0.2 && (from === L || Math.abs(laneZ(L, x) - floorZ) < 0.35);
+  if (from) { const k = floorAt(floorZ); return k >= 0 && ((y > from.y0 + 0.2 && y < from.y1 - 0.2 && x > from.x0 - 0.4 && x < from.x1 + 0.4) || !blockedOn(k, x, y)); }   // stepping off at the top or the bottom
+  if (ESC.some(L => y > L.y0 + 0.2 && y < L.y1 - 0.2 && x > L.x0 - 0.4 && x < L.x1 + 0.4 && Math.abs(laneZ(L, clamp(x, L.x0, L.x1)) - floorZ) < 0.35)) return true;   // the step onto an escalator, right at the void's edge
+  if (fl) return !blocked(x, y);
   if (inStair(x, y)) return x > ST.x0 + RAD && x < ST.x1 - RAD && (inStair(fx, fy) || (lvl ? y > ST.y1 - 0.2 : y < ST.y0 + 0.4));
   if (lvl) return x > MZ.x0 + RAD && x < MZ.x1 - RAD && y > MZ.y0 + 0.25 && y < MZ.y1;
   return !blocked(x, y);
@@ -633,9 +713,9 @@ const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
 let wallet = +(localStorage.getItem('wallet') ?? 1000);
 // play money is earned by browsing: looking at a shelf up close or holding a book pays 20 baht a minute (1 baht every 3 s)
 let browseT = 0;
-const showWallet = (earning) => { $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${earning ? ' · กำลังดูหนังสือ +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
+const showWallet = (earning) => { $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${earning ? ' · กำลังเลือกดู +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
 function earn(dt, browsing) {
-  if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; wallet += 1; localStorage.setItem('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการดูหนังสือ'); } }
+  if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; wallet += 1; localStorage.setItem('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการเลือกดูสินค้า'); } }
   showWallet(browsing);
 }
 showWallet(false);
@@ -749,11 +829,11 @@ function findCtx(x, y) {
   if (menuOpen) return { k: 'close', t: '✕ ปิดเมนู' };
   if (sit) return food ? { k: 'eat', t: `😋 กิน (${food.bites})` } : { k: 'stand', t: '⬆ ลุก' };
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
-  if (lvl || inStair(x, y)) return null;
-  const st = STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
-  let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy], i) => { const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; bi = i; } });
+  if (lvl || inStair(x, y) || laneAt(x, y)) return null;
+  const st = fl ? null : STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
+  let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy, , sz = 0], i) => { const d = Math.hypot(sx - x, sy - y); if (sz === curFZ && d < bd) { bd = d; bi = i; } });
   if (bi >= 0) return { k: 'sit', i: bi, t: '🪑 นั่ง' };
-  const L = LADDERS.find(L => Math.abs(x - L.x) < 0.7 && y > L.y0 && y < L.y1); if (L) return { k: 'climb', L, t: '🪜 ปีน' };
+  const L = !fl && LADDERS.find(L => Math.abs(x - L.x) < 0.7 && y > L.y0 && y < L.y1); if (L) return { k: 'climb', L, t: '🪜 ปีน' };
   return null;
 }
 function showCtx() {
@@ -805,6 +885,25 @@ function updateCovers() {
   for (const [n, e] of ovTex) if (clock.elapsedTime - e.t > 30) { e.tex?.dispose(); ovTex.delete(n); }   // covers you walked away from
 }
 // graphics setting: the ⚙ button or G cycles low -> medium -> high
+// high graphics: ambient occlusion (GTAO), soft contact shadows in corners, under shelves and between books.
+// Glass and the cut-out product cards are left out of its depth pass (layer 1), or they would cast shadows of their own outline.
+camera.layers.enable(1);
+let composer = null, aoCam = null;
+function renderAO() {
+  if (!composer) {
+    const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, rt); aoCam = camera.clone(); aoCam.layers.set(0);
+    composer.addPass(new RenderPass(scene, camera));
+    const ao = new GTAOPass(scene, aoCam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.5, thickness: 1, scale: 1.25, samples: 12 }); ao.blendIntensity = 0.85;
+    composer.addPass(ao); composer.addPass(new OutputPass());
+    for (const m of roomMeshes) if (m.material.transparent) m.layers.set(1);
+    for (const m of prodMeshes) m.layers.set(1);
+    addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
+  }
+  if (composer._pr !== renderer.getPixelRatio()) { composer._pr = renderer.getPixelRatio(); composer.setPixelRatio(composer._pr); composer.setSize(innerWidth, innerHeight); }
+  aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld();
+  composer.render();
+}
 function setGfx(name) {
   const nq = GFX[name]; localStorage.setItem('gfx', name);
   if (nq.half !== Q.half) { location.reload(); return; }   // a different atlas size: start again with it
@@ -820,7 +919,7 @@ gfxLabel();
 
 // ---------- background music: 42 music-box pieces; each store, mall floor, the food court, sports and fashion shops have their own playlist ----------
 const music = new Music();
-const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn === 'asia' ? 'asia' : hn === 'food' ? 'food' : hn === 'restroom' ? 'quiet' : /sport/i.test(hn || '') ? 'sport' : /fashion|wear/i.test(hn || '') ? 'fashion' : lvl > 1 ? 'mall3' : lvl ? 'mall2' : 'mall';
+const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn === 'asia' ? 'asia' : hn === 'food' ? 'food' : hn === 'restroom' ? 'quiet' : /sport/i.test(hn || '') ? 'sport' : /fashion|wear/i.test(hn || '') ? 'fashion' : fl > 1 ? 'mall3' : fl ? 'mall2' : 'mall';
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
@@ -862,20 +961,28 @@ renderer.setAnimationLoop(() => {
       const dx = vel.x * dt, dz = vel.z * dt;
       if (canGo(p.x + dx, -p.z, p.x, -p.z)) p.x += dx; else vel.x = 0;
       if (canGo(p.x, -(p.z + dz), p.x, -p.z)) p.z += dz; else vel.z = 0;
-      if (inStair(p.x, -p.z)) { floorZ = stairZ(-p.z); lvl = floorZ > ST.z1 / 2 ? 1 : 0; } else floorZ = lvl ? MZ.z : 0;
+      const Ln = laneAt(p.x, -p.z);
+      if (Ln) {   // ride: 0.55 m/s towards the top (up lane) or the bottom (down lane), on top of your own walking
+        const cx = Ln.sg * (Ln.up ? -1 : 1) * 0.55 * dt; if (canGo(p.x + cx, -p.z, p.x, -p.z)) p.x += cx;
+        floorZ = laneAt(p.x, -p.z) ? laneZ(Ln, p.x) : floorZ;
+      } else if (!fl && inStair(p.x, -p.z)) { floorZ = stairZ(-p.z); lvl = floorZ > ST.z1 / 2 ? 1 : 0; }
+      else { const k = floorAt(floorZ); if (k >= 0 && k !== fl) { fl = k; curFZ = FLOORS[k].z; flash('ชั้น ' + FLOORS[k].name); } floorZ = !fl && lvl ? MZ.z : FLOORS[fl].z; }
     }
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
-      hoverT = 0; const a = held ? null : aimed(); $('hover').textContent = a ? (a.slot.it.t ?? '').slice(0, 70) : ''; aimingT = a ? clock.elapsedTime : aimingT;
-      const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
-      $('zone').textContent = (z ? (lvl ? 'ชั้นลอย · ' : 'โซน ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
+      hoverT = 0; const a = held ? null : aimed(), P = held || a || fl === 0 && !laneAt(p.x, -p.z) ? null : prodAimed();
+      $('hover').textContent = a ? (a.slot.it.t ?? '').slice(0, 70) : P ? `${P.it[0].slice(0, 60)} · ฿${Number(P.it[1]).toLocaleString()}` : ''; aimingT = a || P ? clock.elapsedTime : aimingT;
+      if (fl || laneAt(p.x, -p.z) || (p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
+      if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
+      const hn = LAY.halls[ch]?.name, z = hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : LAY.halls[ch]?.th ? 'ร้าน ' + LAY.halls[ch].th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
+      $('zone').textContent = (z ? 'ชั้น ' + FLOORS[fl].name + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
       music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
     }
   }
   curEye += (eyeH - curEye) * Math.min(1, dt * 8); p.y = floorZ + curEye + jumpOff;
   if (food) {   // plate in hand while walking; on the table in front when seated
-    if (sit) { const [x, y, a] = SEATS[sit.i]; food.g.position.set(x + Math.cos(a) * 0.42, 0.775, -(y + Math.sin(a) * 0.42)); food.g.quaternion.identity(); }
+    if (sit) { const [x, y, a] = SEATS[sit.i]; food.g.position.set(x + Math.cos(a) * 0.42, floorZ + 0.775, -(y + Math.sin(a) * 0.42)); food.g.quaternion.identity(); }
     else { food.g.position.copy(p).add(new THREE.Vector3(-0.17, -0.3, -0.45).applyQuaternion(camera.quaternion)); food.g.rotation.set(0, 0, 0); }
   }
   if (held) {
@@ -890,10 +997,10 @@ renderer.setAnimationLoop(() => {
       held.tex.forEach(t => t.dispose()); held.obj.material.forEach(m => { m.map?.dispose(); if (m !== pageMat) m.dispose(); }); held = null;
     }
   }
-  renderer.render(scene, camera);
+  if (Q.ao) renderAO(); else renderer.render(scene, camera);
 });
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, sit, ladder, food, ctx, menuOpen }; } };
+window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes };

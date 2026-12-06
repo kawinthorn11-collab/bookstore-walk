@@ -70,7 +70,7 @@ const count = () => { $('mp').textContent = room ? `👥 ออนไลน์ $
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; }, 3500); }
 // for the map: friends' positions (Blender x/y), colour, name, floor, marks
-window.__mpPeers = () => [...peers.values()].map(p => ({ x: p.obj.position.x, y: -p.obj.position.z, col: p.col, name: p.name, up: (p.s?.fy || 0) > 1, marks: p.s?.marks || [] }));
+window.__mpPeers = () => [...peers.values()].map(p => ({ x: p.obj.position.x, y: -p.obj.position.z, col: p.col, name: p.name, up: (p.s?.fy || 0) > 1, fy: p.s?.fy || 0, marks: p.s?.marks || [] }));
 
 let joinRoom = null;
 async function join(n) {
