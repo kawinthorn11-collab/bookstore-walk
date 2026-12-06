@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+
+const finishes = {
+  stone:   { size: 1.40, tone: .43, relief: .00135, rough: .24 },
+  terrazzo:{ size: 1.75, tone: .65, relief: .00064, rough: .24 },
+  wood:    { size:  .82, tone: .31, relief: .00058, rough: .20 },
+  plaster: { size:  .70, tone: .24, relief: .00072, rough: .22 },
+  enamel:  { size:  .65, tone: .13, relief: .00018, rough: .17 },
+  metal:   { size:  .42, tone: .24, relief: .00013, rough: .31 },
+  cloth:   { size:  .24, tone: .36, relief: .00064, rough: .17 },
+  leather: { size:  .47, tone: .31, relief: .00077, rough: .20 },
+  paper:   { size:  .28, tone: .18, relief: .00036, rough: .17 },
+  plant:   { size:  .32, tone: .29, relief: .00026, rough: .24 }
+};
+const textures = new Map();
+const size = 128, tau = Math.PI * 2;
+function makeTexture(kind) {
+  if (textures.has(kind)) return textures.get(kind);
+  const pixels = new Uint8Array(size * size * 4);
+  let seed = 14217;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const chips = Array.from({ length: 490 }, () => [random(), random(), .007 + random() ** 2 * .024, random()]);
+  const byte = v => Math.round(255 * Math.max(0, Math.min(1, v)));
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const u = i / size, v = j / size, n = random() - .5;
+    let tone = .50, height = .50, gloss = .50;
+    if (kind === 'stone' || kind === 'terrazzo') {
+      const flow = Math.sin(tau * (3 * u + v + .25 * Math.sin(v * tau * 3)));
+      tone += flow * .06 + .10 * n;
+      for (const [x, y, r, grain] of chips) {
+        const dx = Math.min(Math.abs(u - x), 1 - Math.abs(u - x));
+        const dy = Math.min(Math.abs(v - y), 1 - Math.abs(v - y));
+        if (Math.abs(dx) + Math.abs(dy) * 1.25 < r) {
+          tone += (grain - .54) * (kind === 'terrazzo' ? .88 : .62);
+          height += (grain - .50) * .22;
+          gloss -= (grain - .45) * .40;
+          break;
+        }
+      }
+    } else if (kind === 'wood') {
+      const curve = .055 * Math.sin(tau * v) + .018 * Math.sin(tau * (2 * v + u));
+      const vein = Math.sin(tau * (17 * (u + curve))) ** 3;
+      const fiber = Math.sin(tau * (52 * (u + .30 * curve)));
+      tone += .20 * vein + .07 * fiber + .05 * n;
+      height += .15 * vein + .09 * fiber;
+      gloss += .12 * vein;
+    } else if (kind === 'cloth') {
+      const warp = Math.sin(tau * u * 25), weft = Math.sin(tau * v * 25);
+      tone += .12 * warp * weft + .10 * n;
+      height += .21 * Math.max(warp, weft) + .18 * n;
+      gloss += .13 * warp;
+    } else if (kind === 'metal') {
+      const brush = Math.sin(tau * v * 41) + .42 * Math.sin(tau * (v * 29 + u));
+      tone += .12 * brush + .06 * n;
+      height += .11 * brush;
+      gloss += .23 * brush;
+    } else {
+      const p = Math.sin(tau * (u * 14 + .23 * Math.sin(tau * v * 9))) * Math.sin(tau * v * 17);
+      const blotch = Math.sin(tau * (u * 3 + v)) * Math.sin(tau * (v * 4 - u));
+      tone += .17 * n + .11 * p + .11 * blotch;
+      height += .25 * n + .13 * p;
+      gloss += .15 * p + .19 * n;
+    }
+    const at = (j * size + i) * 4;
+    pixels.set([byte(tone), byte(height), byte(gloss), 255], at);
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.name = 'Finish detail · ' + kind;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  textures.set(kind, map);
+  return map;
+}
+
+export function materialFinish(name) {
+  const n = name.toLowerCase();
+  if (/glass|acrylic|capsule_dome|mirror/.test(n)) return 'glass';
+  if (/glow|light|diffuser|bulb|fairy|sign_(text|ink)|menu_glow/.test(n)) return 'fixture';
+  if (/oak|wood|cedar|veneer|walnut|laminate|slat_dark|stage/.test(n)) return 'wood';
+  if (/metal|steel|bronze|brushed|gold|rail|rim|silver/.test(n)) return 'metal';
+  if (/terrazzo|floor_tiles|mall_pattern/.test(n)) return 'terrazzo';
+  if (/floor|tile|marble|stone|porcelain|counter_top|table_top|cup_white/.test(n)) return 'stone';
+  if (/leather|ball/.test(n)) return 'leather';
+  if (/textile|cloth|felt|cushion|ribbon|shade|string/.test(n)) return 'cloth';
+  if (/label|sign_(board|white)/.test(n)) return 'paper';
+  if (/leaves|foliage|pine|tree_green/.test(n)) return 'plant';
+  if (/plaster|wall_paint|ceiling|soil|planting|snow/.test(n)) return 'plaster';
+  return 'enamel';
+}
+
+const applied = new WeakSet();
+export function finishSurface(mat, kind = materialFinish(mat.name)) {
+  if (!mat.isMeshStandardMaterial || applied.has(mat)) return mat;
+  applied.add(mat);
+  mat.userData.surfaceFinish = kind;
+  if (kind === 'glass') {
+    if (!/mirror/i.test(mat.name)) {
+      mat.metalness = 0;
+      mat.roughness = Math.max(.09, mat.roughness);
+      mat.envMapIntensity = .9;
+      if (mat.transparent) mat.depthWrite = false;
+    }
+    return mat;
+  }
+  if (kind === 'fixture') return mat;
+  const f = finishes[kind];
+  if (kind === 'metal') {
+    mat.metalness = Math.max(mat.metalness, /black|powder/i.test(mat.name) ? .25 : .68);
+    mat.roughness = Math.max(.25, mat.roughness);
+  }
+  if (kind === 'terrazzo' || /marble_01|porcelain counters/i.test(mat.name)) {
+    mat.roughness = Math.min(mat.roughness, .30);
+    mat.envMapIntensity = 1.18;
+  }
+  const textured = !!mat.map;
+  const uniform = { value: new THREE.Vector4(f.size, f.tone * (textured ? .64 : 1), f.relief * (mat.normalMap ? .24 : 1), f.rough) };
+  const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => previousKey + '|surface-v1';
+  mat.onBeforeCompile = (shader, renderer) => {
+    previous.call(mat, shader, renderer);
+    shader.uniforms.uSurfaceMap = { value: makeTexture(kind) };
+    shader.uniforms.uSurfaceFinish = uniform;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurfaceWorld;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 surfacePosition = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          surfacePosition = instanceMatrix * surfacePosition;
+        #endif
+        vSurfaceWorld = (modelMatrix * surfacePosition).xyz;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vSurfaceWorld;
+      uniform sampler2D uSurfaceMap;
+      uniform vec4 uSurfaceFinish;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 surfaceAxis = abs(cross(dFdx(vSurfaceWorld), dFdy(vSurfaceWorld)));
+        vec2 surfaceUV = surfaceAxis.y >= max(surfaceAxis.x, surfaceAxis.z) ? vSurfaceWorld.xz :
+            (surfaceAxis.x > surfaceAxis.z ? vSurfaceWorld.zy : vSurfaceWorld.xy);
+        vec3 finish = texture2D(uSurfaceMap, surfaceUV / uSurfaceFinish.x).rgb - vec3(0.5);
+        float surfaceNear = 1.0 - smoothstep(7.0, 24.0, length(vViewPosition));
+        diffuseColor.rgb *= 1.0 + finish.r * uSurfaceFinish.y;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + finish.b * uSurfaceFinish.w, 0.08, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec3 surfaceDX = dFdx(-vViewPosition), surfaceDY = dFdy(-vViewPosition);
+        vec3 surfaceU = cross(surfaceDY, normal), surfaceV = cross(normal, surfaceDX);
+        float surfaceDet = dot(surfaceDX, surfaceU);
+        float surfaceHeight = finish.g * uSurfaceFinish.z * surfaceNear;
+        vec3 surfaceGrad = sign(surfaceDet) * (dFdx(surfaceHeight) * surfaceU + dFdy(surfaceHeight) * surfaceV);
+        normal = normalize(max(abs(surfaceDet), 1.e-8) * normal - surfaceGrad);`);
+  };
+  return mat;
+}

@@ -16,6 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
+import { finishSurface } from './surfaces.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -108,7 +109,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, pow
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.03;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.28;
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 70 : 86);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
@@ -516,6 +517,7 @@ uniform vec3 uBoard;`)
  totalEmissiveRadiance *= 1.0 - sFade;`);
     });
   } else lit(m);
+  finishSurface(m);
   const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
   if (!geo) { console.warn('merge failed', m.name); continue; }
   const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; mesh.receiveShadow = !m.transparent; scene.add(mesh); roomMeshes.push(mesh);
@@ -550,6 +552,7 @@ function attachWing(model) {
       o.material.depthWrite = false;
       o.layers.set(1);
     }
+    finishSurface(o.material);
     o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });
@@ -773,7 +776,7 @@ const noCors = it => it.im[0]?.startsWith('https://media.asiabooks.com');
 const buyURL = it => it.u || 'https://kinokuniya.co.th/products/' + it.h;
 const shopName = it => it.u ? 'Asia Books' : 'Kinokuniya';
 function openBuy() { if (held) window.open(safeURL(buyURL(held.it)), '_blank', 'noopener'); }
-const pageMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 });
+const pageMat = finishSurface(new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 }), 'paper');
 function spineTex(it) {
   const c = document.createElement('canvas'); c.width = 80; c.height = 448; const g = c.getContext('2d');
   g.fillStyle = `rgb(${it.sp})`; g.fillRect(0, 0, 80, 448);
@@ -792,9 +795,9 @@ async function pickUp(hit) {
   if (!hit.slot.it.t) { await ensureInfo(hit.slot.it.z); if (held || !hit.slot.it.t) return; }   // its title and photos are still on the way
   const { slot, mesh, i } = hit, it = slot.it, [w, h, t] = slot.dims;
   const body = new THREE.Color().setRGB(it.bd[0] / 255, it.bd[1] / 255, it.bd[2] / 255, THREE.SRGBColorSpace);
-  const frontMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .42 });
-  const backMat = new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.85), roughness: .5 });
-  const side = it.k ? new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.9), roughness: .5 }) : null;
+  const frontMat = finishSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .42 }), 'paper');
+  const backMat = finishSurface(new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.85), roughness: .5 }), 'paper');
+  const side = it.k ? finishSurface(new THREE.MeshStandardMaterial({ color: body.clone().multiplyScalar(.9), roughness: .5 }), 'paper') : null;
   const mats = [side || pageMat, side || new THREE.MeshStandardMaterial({ map: spineTex(it), roughness: .55 }), side || pageMat, side || pageMat, frontMat, backMat];
   const obj = new THREE.Mesh(box, mats); obj.scale.set(w, h, t);
   const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m);
@@ -989,7 +992,7 @@ function canGo(x, y, fx, fy) {   // ground floor: the usual collision boxes; on 
 const face = (a, pitch = 0) => { eul.set(pitch, a - Math.PI / 2, 0); camera.quaternion.setFromEuler(eul); camQ.copy(camera.quaternion); };   // Blender heading -> camera
 
 // ---------- rolling ladder at the double-height walls ----------
-const woodMat = lit(new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.5 }));
+const woodMat = finishSurface(lit(new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.5 })), 'wood');
 const ladderMesh = new THREE.Group(); ladderMesh.visible = false; scene.add(ladderMesh);
 for (const s of [-0.24, 0.24]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 4.4, 0.05), woodMat); r.position.set(0, 2.2, s); ladderMesh.add(r); }
 for (let k = 0; k < 14; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.48), woodMat); r.position.set(0, 0.3 + k * 0.3, 0); ladderMesh.add(r); }
@@ -1116,12 +1119,13 @@ const bagTex = {};
 function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the printed sides, handles
   const S_ = SHOPS[id];
   if (!bagTex[id]) { bagTex[id] = S_.img ? texLoader.load(S_.img) : new THREE.CanvasTexture(drawBag(id, false)); bagTex[id].colorSpace = THREE.SRGBColorSpace; }
-  const side = new THREE.MeshStandardMaterial({ color: S_.side || (S_.bag === 'paper' ? S_.paper : '#efefec'), roughness: S_.bag === 'paper' ? 0.9 : 0.35 });
-  const face = new THREE.MeshStandardMaterial({ map: bagTex[id], roughness: S_.bag === 'paper' ? 0.9 : 0.3 });
+  const surface = S_.bag === 'paper' ? 'paper' : 'enamel';
+  const side = finishSurface(new THREE.MeshStandardMaterial({ color: S_.side || (S_.bag === 'paper' ? S_.paper : '#efefec'), roughness: S_.bag === 'paper' ? 0.9 : 0.35 }), surface);
+  const face = finishSurface(new THREE.MeshStandardMaterial({ map: bagTex[id], roughness: S_.bag === 'paper' ? 0.9 : 0.3 }), surface);
   const bw = S_.img ? 0.36 : 0.3, bh = S_.img ? Math.min(0.36, bw / S_.aspect) : 0.34;
   const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.12), [side, side, side, side, face, face]);
   body.position.y = bh / 2; g.add(body);
-  const hm = new THREE.MeshStandardMaterial({ color: S_.handle || (S_.bag === 'paper' ? '#8a6a44' : S_.col) });
+  const hm = finishSurface(new THREE.MeshStandardMaterial({ color: S_.handle || (S_.bag === 'paper' ? '#8a6a44' : S_.col) }), S_.bag === 'paper' ? 'cloth' : 'enamel');
   for (const z of [-0.05, 0.05]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 6, 16, Math.PI), hm); h.position.set(0, bh, z); g.add(h); }
   g.scale.setScalar(scale); return g;
 }
@@ -1129,6 +1133,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
 function staffFigure(col, k) {
   const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: ['#e8c9a8', '#d9b08c', '#c99a74', '#f0d2b4'][k % 4], roughness: 0.7 });
   const shirt = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }), apron = new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 0.8 }), hair = new THREE.MeshStandardMaterial({ color: ['#1b1410', '#3a2618', '#0d0d0d'][k % 3], roughness: 0.8 });
+  finishSurface(shirt, 'cloth'); finishSurface(apron, 'cloth');
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.75, 6, 14), shirt); torso.position.y = 0.78;
   const ap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.02), apron); ap.position.set(0, 0.72, -0.2);
   const badge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.01), new THREE.MeshStandardMaterial({ color: '#f5f0e0' })); badge.position.set(0.09, 1.08, -0.205);
@@ -1151,6 +1156,7 @@ COUNTERS.forEach((C, k) => {
   if (C.build) {   // shops that had no till: a counter in the shop's colour, with a card machine and a stack of the shop's bags
     const w = ax ? C.len : 0.6, d = ax ? 0.6 : C.len, body = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, d), new THREE.MeshStandardMaterial({ color: S_.col, roughness: 0.6 }));
     const topM = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.04, d + 0.08), new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.3 }));
+    finishSurface(body.material, 'enamel'); finishSurface(topM.material, 'stone');
     body.position.copy(B(C.x, C.y, C.fz + 0.5)); topM.position.copy(B(C.x, C.y, C.fz + 1.02)); scene.add(body, topM);
     if (fi >= 0) FLOORS[fi].solids.push([C.x - w / 2 - 0.05, C.y - d / 2 - 0.05, C.x + w / 2 + 0.05, C.y + d / 2 + 0.05]);
   }
@@ -1356,7 +1362,7 @@ function openMenu(st) {
 }
 function closeMenu() { menuOpen = null; $('menu').style.display = 'none'; }
 $('menu').addEventListener('click', e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'x') closeMenu(); else if (o != null) order(+o); });
-const plateMat = lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25 }));
+const plateMat = finishSurface(lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25 })), 'stone');
 function order(i) {
   const d = (FOOD[menuOpen?.name] || [])[i]; if (!d) return;
   if (availableWallet() < d.p) { flash('เงินในเกมที่ใช้ได้ไม่พอ'); return; }
@@ -1519,7 +1525,7 @@ function holdingShopBag(shop) {
 }
 
 const spinePalette = ['#b94e39', '#d8bd7e', '#555f7d', '#b77245', '#657f6c', '#efe6ce', '#41455d', '#773e3d'].map(c => new THREE.Color(c));
-const annexSpine = lit(new THREE.MeshStandardMaterial({ roughness: 0.77 }), undefined, true, annexLights);
+const annexSpine = finishSurface(lit(new THREE.MeshStandardMaterial({ roughness: 0.77 }), undefined, true, annexLights), 'paper');
 const annexBookGeometry = new THREE.BoxGeometry(1, 1, 1);
 function loadAnnex(a) {
   return a.load ??= fetch(a.file).then(r => {
@@ -2080,7 +2086,7 @@ const baySigns = WING.bays.map(({ x, y, face }) => {
   sign.layers.set(1);
   return { mesh: sign, canvas, texture, seller: null };
 });
-const packageDepth = new THREE.MeshStandardMaterial({ color: '#c2a98a', roughness: 0.66 });
+const packageDepth = finishSurface(new THREE.MeshStandardMaterial({ color: '#c2a98a', roughness: 0.66 }), 'paper');
 const displayCards = WING.bays.flatMap(({ x, y, face }) => [-1.65, 0, 1.65].map(dx => {
   const front = new THREE.MeshBasicMaterial();
   const card = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.54, 0.075), [packageDepth, packageDepth, packageDepth, packageDepth, front, packageDepth]);
