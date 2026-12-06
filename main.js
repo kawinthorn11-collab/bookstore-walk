@@ -807,7 +807,7 @@ const bag = JSON.parse(localStorage.getItem('bag') || 'null') || Object.fromEntr
 const saveBag = () => localStorage.setItem('bag', JSON.stringify(bag));
 function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, String(t).slice(0, 120), img, pr]; saveBag(); }
 // ---------- shops, cashiers and staff: carry what you want to the shop's counter, pay, the staff bag it in the shop's bag ----------
-// bag: paper or plastic, in the shop's colours; img: a photo of a real bag can replace the drawn one (shop -> image url)
+// bag: paper or plastic, in the shop's colours; img: the front of the brand's real paper bag (photo, cropped), printed on the 3D bag
 const SHOPS = {
   books: { th: 'ร้านหนังสือ', en: 'BOOKS', col: '#7a1f1f', ink: '#fff', bag: 'paper', paper: '#c79a64' },
   toy: { th: 'ของเล่น · ของสะสม', en: 'TOY PLANET', col: '#1d4f9a', ink: '#fff', bag: 'plastic' },
@@ -815,11 +815,11 @@ const SHOPS = {
   char: { th: 'สินค้าคาแรกเตอร์', en: 'CHARACTER LAND', col: '#b3261e', ink: '#fff', bag: 'plastic' },
   gift: { th: 'ของขวัญ · ของตกแต่ง', en: 'GIFT GALLERY', col: '#c8961a', ink: '#3a2400', bag: 'paper', paper: '#fbf6ea' },
   home: { th: 'ของขวัญ · ของใช้ในบ้าน', en: 'HOME & GIFTS', col: '#2f6b45', ink: '#fff', bag: 'paper', paper: '#c79a64' },
-  sport: { th: 'กีฬา · บาสเกตบอล · วิ่ง', en: 'SPORTS', col: '#c0221b', ink: '#fff', bag: 'plastic' },
-  denim: { th: 'ยีนส์ · เสื้อผ้าลำลอง', en: 'DENIM', col: '#1d3a6b', ink: '#fff', bag: 'paper', paper: '#c79a64' },
-  western: { th: 'ยีนส์ · เวสเทิร์น', en: 'WESTERN WEAR', col: '#5a3a22', ink: '#f3e3c8', bag: 'paper', paper: '#d8b98c' },
-  casual: { th: 'เสื้อผ้าแฟชั่น', en: 'CASUAL', col: '#1f6b4a', ink: '#fff', bag: 'paper', paper: '#f4f1ea' },
-  lifestyle: { th: 'แฟชั่น · ไลฟ์สไตล์', en: 'LIFESTYLE', col: '#222', ink: '#fff', bag: 'paper', paper: '#f4f1ea' },
+  sport: { th: 'กีฬา · บาสเกตบอล · วิ่ง', en: 'SPORTS', col: '#c0221b', ink: '#fff', bag: 'plastic' , img: './bags/sport.jpg', aspect: 1.72, side: '#a38060', handle: '#8a6a44' },
+  denim: { th: 'ยีนส์ · เสื้อผ้าลำลอง', en: 'DENIM', col: '#1d3a6b', ink: '#fff', bag: 'paper', paper: '#c79a64' , img: './bags/denim.jpg', aspect: 1.135, side: '#a3928b', handle: '#e8e2d6' },
+  western: { th: 'ยีนส์ · เวสเทิร์น', en: 'WESTERN WEAR', col: '#5a3a22', ink: '#f3e3c8', bag: 'paper', paper: '#d8b98c' , img: './bags/western.jpg', aspect: 1.354, side: '#9e8261', handle: '#8f7352' },
+  casual: { th: 'เสื้อผ้าแฟชั่น', en: 'CASUAL', col: '#1f6b4a', ink: '#fff', bag: 'paper', paper: '#f4f1ea' , img: './bags/casual.jpg', aspect: 1.675, side: '#e6e6e4', handle: '#111111' },
+  lifestyle: { th: 'แฟชั่น · ไลฟ์สไตล์', en: 'LIFESTYLE', col: '#222', ink: '#fff', bag: 'paper', paper: '#f4f1ea' , img: './bags/lifestyle.jpg', aspect: 1.615, side: '#e8e4de', handle: '#f2f2f2' },
   blindbox: { th: 'กล่องสุ่ม · ฟิกเกอร์', en: 'BLIND BOX', col: '#6b2fa0', ink: '#fff', bag: 'plastic' },
 };
 const SHOP_IDS = Object.keys(SHOPS);
@@ -855,13 +855,15 @@ function drawBag(id, handles = true) {
 }
 const bagTex = {};
 function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the printed sides, handles
-  if (!bagTex[id]) { bagTex[id] = new THREE.CanvasTexture(drawBag(id, false)); bagTex[id].colorSpace = THREE.SRGBColorSpace; }
-  const S_ = SHOPS[id], side = new THREE.MeshStandardMaterial({ color: S_.bag === 'paper' ? S_.paper : '#efefec', roughness: S_.bag === 'paper' ? 0.9 : 0.35 });
+  const S_ = SHOPS[id];
+  if (!bagTex[id]) { bagTex[id] = S_.img ? texLoader.load(S_.img) : new THREE.CanvasTexture(drawBag(id, false)); bagTex[id].colorSpace = THREE.SRGBColorSpace; }
+  const side = new THREE.MeshStandardMaterial({ color: S_.side || (S_.bag === 'paper' ? S_.paper : '#efefec'), roughness: S_.bag === 'paper' ? 0.9 : 0.35 });
   const face = new THREE.MeshStandardMaterial({ map: bagTex[id], roughness: S_.bag === 'paper' ? 0.9 : 0.3 });
-  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.12), [side, side, side, side, face, face]);
-  body.position.y = 0.17; g.add(body);
-  const hm = new THREE.MeshStandardMaterial({ color: S_.bag === 'paper' ? '#8a6a44' : S_.col });
-  for (const z of [-0.05, 0.05]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.006, 6, 16, Math.PI), hm); h.position.set(0, 0.34, z); g.add(h); }
+  const bw = S_.img ? 0.36 : 0.3, bh = S_.img ? Math.min(0.36, bw / S_.aspect) : 0.34;
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.12), [side, side, side, side, face, face]);
+  body.position.y = bh / 2; g.add(body);
+  const hm = new THREE.MeshStandardMaterial({ color: S_.handle || (S_.bag === 'paper' ? '#8a6a44' : S_.col) });
+  for (const z of [-0.05, 0.05]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 6, 16, Math.PI), hm); h.position.set(0, bh, z); g.add(h); }
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
@@ -945,11 +947,11 @@ function payNow() {
   for (const i of due) { addToBag(i.key, i.t, i.img, i.pr); cart.splice(cart.indexOf(i), 1); }
   const boxes = due.filter(i => i.zone).length;
   carrying = C.shop; if (guide?.till) endGuide(); updateHand(); showCart(); showCtx();
-  const bagImg = drawBag(C.shop).toDataURL();
+  const bagImg = S_.img || drawBag(C.shop).toDataURL();
   say(C, `ห่อใส่ถุงให้นะ${pol(C)}`, 2.5); C.wrapT = 1.6;
   $('pay').innerHTML = `<div class="pbox"><div class="phead" style="background:${esc(S_.col)};color:${esc(S_.ink)}"><b>${esc(S_.en)}</b> ${esc(S_.th)}</div>
     <p class="staff">🧑‍💼 พนักงานกำลังห่อของใส่${S_.bag === 'paper' ? 'ถุงกระดาษ' : 'ถุงพลาสติก'}ของร้าน…</p>
-    <div class="wrap"><div class="fly">${due.slice(0, 8).map((i, k) => `<img src="${esc(safeURL(i.img))}" alt="" referrerpolicy="no-referrer" style="animation-delay:${k * 0.18}s">`).join('')}</div><img class="sbag" src="${bagImg}" alt="ถุงของร้าน"></div>
+    <div class="wrap"><div class="fly">${due.slice(0, 8).map((i, k) => `<img src="${esc(safeURL(i.img))}" alt="" referrerpolicy="no-referrer" style="animation-delay:${k * 0.18}s">`).join('')}</div><img class="sbag" src="${esc(bagImg)}" alt="ถุงของร้าน"></div>
     <p class="ptot done" hidden>✓ จ่ายแล้ว ฿${total.toLocaleString()} · เหลือ ฿${wallet.toLocaleString()} · ของ${due.length} ชิ้นอยู่ในกระเป๋า 🎒 · ถือถุงของร้านออกไปได้เลย${pol(C)}</p>
     <div class="pbtn done" hidden>${boxes ? `<button data-g="openbox">🎁 เปิดกล่องสุ่มเลย (${boxes} กล่อง)</button>` : ''}<button data-g="payx">✓ ขอบคุณ${touchOn ? '' : ' (E)'}</button></div></div>`;
   setTimeout(() => { if (payC !== C) return; $('pay').querySelectorAll('.done').forEach(e => { e.hidden = false; }); $('pay').querySelector('.staff').textContent = `🧑‍💼 พนักงาน: “ขอบคุณที่อุดหนุนนะ${pol(C)} 🙏”`; say(C, `ขอบคุณที่อุดหนุน${pol(C)} 🙏`, 4); }, 1900);
@@ -977,7 +979,7 @@ function updateHand() {
   if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; hand.userData.atlas = null; hand.visible = false;
   if (handBag) { camera.remove(handBag); handBag = null; }
   if (!key) return;
-  if (key[0] === 'g') { handBag = shopBagMesh(carrying, 0.55); handBag.position.set(0.2, -0.36, -0.5); handBag.rotation.set(0.1, -0.5, 0); handBag.traverse(o => { if (o.material) { o.renderOrder = 50; [].concat(o.material).forEach(m => { m.depthTest = false; }); } }); camera.add(handBag); return; }
+  if (key[0] === 'g') { handBag = shopBagMesh(carrying, 0.55); handBag.position.set(0.2, -0.31, -0.5); handBag.rotation.set(0.1, -0.5, 0); handBag.traverse(o => { if (o.material) { o.renderOrder = 50; [].concat(o.material).forEach(m => { m.depthTest = false; }); } }); camera.add(handBag); return; }
   const src = cart.find(i => i.key === key) || (bag[key] && { t: bag[key][1], img: bag[key][2] }); if (!src) return;
   const n = +key.slice(1); hand.visible = true;
   if (key[0] === 'b') { const tx = coverTex(n); hand.userData.atlas = tx; handMat.map = tx || labelTex(src.t); hand.scale.set(1, 1, 1); }
