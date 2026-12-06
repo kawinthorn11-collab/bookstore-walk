@@ -486,7 +486,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
-  if (payC) { if (e.code === 'KeyC' || e.code === 'Enter') { if ($('pay').querySelector('[data-g=paynow]')) payNow(); else closePay(); } else if (['KeyE', 'Escape'].includes(e.code)) closePay(); return; }
+  if (payC) { if (e.code === 'KeyC' || e.code === 'Enter') { if ($('pay').querySelector('[data-g=paynow]')) payNow(); else if (!$('pay').querySelector('.done[hidden]')) closePay(); } else if (['KeyE', 'Escape'].includes(e.code)) closePay(); return; }
   if (e.code === 'KeyC') doCtx();
   if (e.code === 'KeyX') duck();
   if (e.code === 'Tab') { e.preventDefault(); toggleMouse(); }
@@ -633,6 +633,9 @@ function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
   if (gacha.open) { closeGacha(); return; }
+  const hideHand = !!(held && !held.carry);
+  hand.visible = !!hand.userData.on && !hideHand;
+  if (handBag) handBag.visible = !hideHand;
   if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; }
   if (prodSel) { closeProd(); return; }
   const hit = aimed(); if (hit) pickUp(hit); else { const P = prodAimed(); if (P) showProd(P); }
@@ -704,7 +707,7 @@ async function openReader() {
     viewer.load('ISBN:' + it.i, () => { $('rtitle').textContent = it.t + ' — สำนักพิมพ์ไม่ได้เปิดตัวอย่างเล่มนี้ให้อ่านออนไลน์'; $('gb').innerHTML = ''; }, () => { $('rtitle').textContent = it.t + ' — ตัวอย่างเนื้อหา (Google Books)'; });
   } catch { $('rtitle').textContent = 'โหลดตัวอ่านตัวอย่างไม่ได้'; }
 }
-function closeReader() { readerOpen = false; touchOn = false; $('touch').style.display = 'none'; $('reader').style.display = 'none'; $('gb').innerHTML = ''; putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+function closeReader() { readerOpen = false; touchOn = false; setMouse(false); $('touch').style.display = 'none'; $('reader').style.display = 'none'; $('gb').innerHTML = ''; putBack(); $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
 $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code === 'Escape' && readerOpen) closeReader(); });
 
 // ---------- map + zone label ----------
@@ -779,7 +782,8 @@ addEventListener('storage', e => { if (e.key === 'wallet' && e.newValue != null)
 const BB_TH = { bb_chiikawa: 'ชิอิคาวะ', bb_bleach: 'บลีช', bb_eva: 'อีวานเกเลียน', bb_pokemon: 'โปเกมอน', bb_sanrio: 'ซานริโอ', bb_jump: 'อนิเมะโชเน็น', bb_more: 'อนิเมะอื่น ๆ' };
 function zoneOfIdx(i) { for (const [z, [a, n]] of Object.entries(MALL?.zones || {})) if (i >= a && i < a + n) return z; return null; }
 function boxPrice(p) { return Math.max(390, Math.round(+p * 1.25 / 10) * 10 - 1); }   // a little above the shop's price, as asked
-const bbCol = () => JSON.parse(localStorage.getItem('bbcol') || '{}');
+const loadJSON = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const bbCol = () => loadJSON('bbcol', {});
 function pull(zone) {   // 3% secret (the dearest few of the series), 17% rare, else any of the rest
   const [a, n] = MALL.zones[zone], ids = [...Array(n).keys()].map(k => a + k).sort((x, y) => MALL.items[y][1] - MALL.items[x][1]);
   const ns = Math.max(1, Math.round(n * 0.05)), nr = Math.max(1, Math.round(n * 0.2)), r = Math.random();
@@ -803,7 +807,7 @@ function buyBox(zone, price) {
 function closeGacha() { gacha.open = false; clearTimeout(gacha.t); $('gacha').style.display = 'none'; }
 // ---------- bag: everything bought with play money (books, shop goods, blind-box figures); one thing can be held up to show ----------
 // bag: { 'b<item n>' | 'p<mall idx>': [count, title, image url, price] }
-const bag = JSON.parse(localStorage.getItem('bag') || 'null') || Object.fromEntries(Object.entries(bbCol()).map(([i, c]) => ['p' + i, [c, MALL.items[i][0], MALL.items[i][2], MALL.items[i][1]]]));
+const bag = loadJSON('bag', null) || Object.fromEntries(Object.entries(bbCol()).filter(([i]) => MALL?.items?.[i]).map(([i, c]) => ['p' + i, [c, MALL.items[i][0], MALL.items[i][2], MALL.items[i][1]]]));
 const saveBag = () => localStorage.setItem('bag', JSON.stringify(bag));
 function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, String(t).slice(0, 120), img, pr]; saveBag(); }
 // ---------- shops, cashiers and staff: carry what you want to the shop's counter, pay, the staff bag it in the shop's bag ----------
@@ -935,6 +939,7 @@ const buyProd = () => { if (!prodSel) return; const [t, pr, img] = prodSel.it;
 let payC = null;
 function openPay(C) {
   const due = cart.filter(i => i.shop === C.shop), S_ = SHOPS[C.shop]; if (!due.length) return;
+  if (controls.isLocked) toggleMouse();
   payC = C;
   say(C, `ทั้งหมด ${due.length} ชิ้น ฿${cartTotal(C.shop).toLocaleString()} ${pol(C)}`, 5);
   $('pay').innerHTML = `<div class="pbox"><div class="phead" style="background:${esc(S_.col)};color:${esc(S_.ink)}"><b>${esc(S_.en)}</b> ${esc(S_.th)} · เคาน์เตอร์ชำระเงิน</div>
@@ -981,12 +986,12 @@ let handKey = null;
 const handWant = () => cart.length ? cart[cart.length - 1].key : carrying ? 'g' + SHOP_IDS.indexOf(carrying) : showing;
 function updateHand() {
   const key = handWant(); if (key === handKey) return; handKey = key;
-  if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; hand.userData.atlas = null; hand.visible = false;
-  if (handBag) { camera.remove(handBag); handBag = null; }
+  if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; hand.userData.atlas = null; hand.visible = false; hand.userData.on = false;
+  if (handBag) { camera.remove(handBag); handBag.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => m.dispose()); }); handBag = null; }
   if (!key) return;
   if (key[0] === 'g') { handBag = shopBagMesh(carrying, 0.55); handBag.position.set(0.2, -0.31, -0.5); handBag.rotation.set(0.1, -0.5, 0); handBag.traverse(o => { if (o.material) { o.renderOrder = 50; [].concat(o.material).forEach(m => { m.depthTest = false; }); } }); camera.add(handBag); return; }
   const src = cart.find(i => i.key === key) || (bag[key] && { t: bag[key][1], img: bag[key][2] }); if (!src) return;
-  const n = +key.slice(1); hand.visible = true;
+  const n = +key.slice(1); hand.userData.on = true; hand.visible = !(held && !held.carry);
   if (key[0] === 'b') { const tx = coverTex(n); hand.userData.atlas = tx; handMat.map = tx || labelTex(src.t); hand.scale.set(1, 1, 1); }
   else { hand.scale.set(1.3, 0.93, 1); handMat.map = labelTex(src.t); texLoader.load(src.img, tx => { if (handKey !== key) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; handMat.map = tx; handMat.needsUpdate = true; }); }
   handMat.needsUpdate = true;
@@ -995,6 +1000,7 @@ function setShowing(key) { showing = key && bag[key] ? key : null; showing ? loc
 updateHand();
 function toggleCollection() {   // the bag (I / 🎒)
   const el = $('bbcol'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
+  if (controls.isLocked) toggleMouse();
   const keys = Object.keys(bag), total = keys.reduce((a, k) => a + bag[k][0], 0);
   el.innerHTML = `<b>🎒 กระเป๋าของฉัน</b> · ${keys.length} แบบ ${total} ชิ้น · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} · เงินเหลือ ฿${wallet.toLocaleString()} <button data-g="colx">✕</button>
     <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; return `<div title="${esc(t)}"><img src="${esc(safeURL(img))}" alt="" loading="lazy" referrerpolicy="no-referrer">${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : k[0] === 'x' ? '🎁 ' : ''}${esc(t.slice(0, 40))}</span>${k[0] === 'x'
@@ -1005,14 +1011,15 @@ function toggleCollection() {   // the bag (I / 🎒)
 }
 // staff: face the shop, turn to a visitor who comes close, say hello once in a while; hidden on other floors
 const _sv = new THREE.Vector3();
+let staffLast = 0;
 (function staffLoop(t) {
   requestAnimationFrame(staffLoop);
-  const p = camera.position, dt = 1 / 60;
+  const p = camera.position, dt = Math.min((t - staffLast) / 1000 || 0.016, 0.05); staffLast = t;
   for (const C of COUNTERS) {
     const same = Math.abs(C.fz - curFZ) < 0.5, d = Math.hypot(C.sx - p.x, C.sy + p.z); C.fig.visible = same && d < 40; if (!C.fig.visible) continue;
     let want = C.fig.userData.face0;
     if (d < 5) { want = Math.atan2(-(p.x - C.sx), -(p.z + C.sy)); if (d < 3.2 && t - C.greet > 45000) { C.greet = t; say(C, `สวัสดี${pol(C)} ยินดีต้อนรับ${cart.some(i => i.shop === C.shop) ? ' · จ่ายเงินที่นี่ได้เลย' : ''}`); } }
-    let dy = want - C.fig.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.fig.rotation.y += dy * 0.08;
+    let dy = want - C.fig.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.fig.rotation.y += dy * (1 - Math.exp(-dt * 5));
     C.fig.userData.head.position.y = 1.5 + Math.sin(t / 900 + C.sx) * 0.006;
     if (C.wrapT > 0) { C.wrapT -= dt; C.fig.userData.arms.forEach((a, i) => { a.rotation.x = -1.2 + Math.sin(t / 90 + i * 2) * 0.35; }); if (C.wrapT <= 0) C.fig.userData.arms.forEach(a => { a.rotation.x = -0.5; }); }
     if (C.say && (C.sayT -= dt) <= 0) { C.fig.remove(C.say); C.say.material.map.dispose(); C.say.material.dispose(); C.say = null; }
@@ -1075,6 +1082,7 @@ for (const f of LAY.fixtures) if (f.moved && f.t === 'endcap') {
   m.position.copy(B(f.x - cx * 0.14, f.y - cy * 0.14, 2.02 + (f.z0 || 0))); m.rotation.y = Math.atan2(-cx, cy); scene.add(m);
 }
 function openMenu(st) {
+  if (controls.isLocked) toggleMouse();
   menuOpen = st; const list = FOOD[st.name] || [];
   $('menu').innerHTML = `<b>${STALL_TH[st.name] || st.name}</b> <span class="wal">เงินในเกม ฿${wallet} (เงินสมมุติ)</span>
     <div class="cards">${list.map((d, i) => `<button class="card" data-o="${i}"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer"><span>${touchOn ? '' : `<kbd>${(i + 1) % 10}</kbd> `}${esc(d.n)}</span><em>฿${d.p}</em></button>`).join('')}</div>
@@ -1101,7 +1109,7 @@ function eat() { food.bites--; food.top.scale.setScalar(0.35 + 0.65 * food.bites
 let flashT; function flash(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => { el.style.opacity = 0; }, 3200); }
 
 // ---------- marks: star a product; stars show over the shelf, on the map and in a list (friends see them too) ----------
-const marks = JSON.parse(localStorage.getItem('marks7') || '[]');   // [{ n, p: [x, y, z] three.js position of the item }]
+const marks = loadJSON('marks7', []);   // [{ n, p: [x, y, z] three.js position of the item }]
 const isMarked = n => marks.some(m => m.n === n);
 function pinTex(col) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -1164,7 +1172,7 @@ function doCtx() {
   else if (ctx.k === 'order') openMenu(ctx.st);
   else if (ctx.k === 'pay') openPay(ctx.C);
   else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
-  else if (ctx.k === 'down') { ladder = null; eyeH = 1.6; ladderMesh.visible = false; p.x -= ctx.L ? 0 : 0; }
+  else if (ctx.k === 'down') { ladder = null; eyeH = crouch ? 0.85 : 1.6; ladderMesh.visible = false; }
   showCtx();
 }
 
@@ -1399,6 +1407,9 @@ renderer.setAnimationLoop(() => {
     if (sit) { const [x, y, a] = SEATS[sit.i]; food.g.position.set(x + Math.cos(a) * 0.42, floorZ + 0.775, -(y + Math.sin(a) * 0.42)); food.g.quaternion.identity(); }
     else { food.g.position.copy(p).add(new THREE.Vector3(-0.17, -0.3, -0.45).applyQuaternion(camera.quaternion)); food.g.rotation.set(0, 0, 0); }
   }
+  const hideHand = !!(held && !held.carry);
+  hand.visible = !!hand.userData.on && !hideHand;
+  if (handBag) handBag.visible = !hideHand;
   if (held) {
     $('hover').textContent = '';
     held.t = Math.min(1, Math.max(0, held.t + held.dir * dt * 2.6));

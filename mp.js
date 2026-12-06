@@ -48,7 +48,13 @@ function setBook(p, n) {   // the book a friend is holding, in their hands, with
 }
 function setShow(p, idx, g = -1) {   // a shop item or blind-box figure a friend holds up to show, or the shop bag they just paid for (g: shop number)
   const key = g >= 0 ? 'g' + g : idx; if (p.showN === key) return; p.showN = key;
-  if (p.show) { p.body.remove(p.show); if (p.show.material) { p.show.material.map?.dispose(); p.show.material.dispose(); } p.show = null; }
+  if (p.show) {
+    p.body.remove(p.show);
+    if (p.show.material) { p.show.geometry?.dispose(); p.show.material.map?.dispose(); p.show.material.dispose(); }
+    else p.show.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => m.dispose()); });   // shopBagMesh shares bagTex, so keep map alive
+    p.show = null;
+  }
+  if (p.bookN < 0) p.arms.children.forEach(a => { a.rotation.x = 0; a.position.z = 0; });
   if (g >= 0) { const id = window.__dbg.SHOP_IDS?.[g]; if (!id) return; p.show = window.__dbg.shopBagMesh(id, 1); p.show.position.set(0.3, 0.45, -0.05); p.body.add(p.show); return; }
   const it = window.__dbg.MALL?.items[idx]; if (idx < 0 || !it || !/^https:\/\//.test(it[2])) return;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -88,7 +94,7 @@ function upsert(id, s) {
 }
 function remove(id) {
   const p = peers.get(id); if (!p) return;
-  setPins(p, []); window.__dbg.scene.remove(p.obj); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
+  setPins(p, []); setShow(p, -1, -1); window.__dbg.scene.remove(p.obj); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
   peers.delete(id); toast(`${p.name} ออกไปแล้ว`); count();
 }
 function leaveAll() { const old = room; room = null; for (const id of [...peers.keys()]) remove(id); old?.leave(); count(); }
