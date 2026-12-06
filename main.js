@@ -768,6 +768,8 @@ function earn(dt, browsing) {
   showWallet(browsing);
 }
 showWallet(false);
+// money added from the admin page in another tab of this browser: take the new amount instead of overwriting it
+addEventListener('storage', e => { if (e.key === 'wallet' && e.newValue != null) { wallet = +e.newValue || 0; showWallet(false); } });
 // ---------- blind boxes: buy one with play money, shake it, open it: a random figure of that series ----------
 const BB_TH = { bb_chiikawa: 'ชิอิคาวะ', bb_bleach: 'บลีช', bb_eva: 'อีวานเกเลียน', bb_pokemon: 'โปเกมอน', bb_sanrio: 'ซานริโอ', bb_jump: 'อนิเมะโชเน็น', bb_more: 'อนิเมะอื่น ๆ' };
 function zoneOfIdx(i) { for (const [z, [a, n]] of Object.entries(MALL?.zones || {})) if (i >= a && i < a + n) return z; return null; }

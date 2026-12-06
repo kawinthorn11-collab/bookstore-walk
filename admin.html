@@ -108,7 +108,12 @@ $('roomsel').onchange = () => join(+$('roomsel').value);
 const send = (d, to) => adm.send(d, { target: to }).then(() => true, e => { log('ส่งไม่สำเร็จ: ' + e.message); return false; });
 async function give(id, amt) {
   amt = Math.round(num(amt)); if (!amt) return;
-  if (await send({ t: 'give', amt }, id)) log(`ให้เงิน ฿${amt.toLocaleString()} แก่ ${peers.get(id)?.s.name}`);
+  const p = peers.get(id); if (!p) return; const before = num(p.s.wal, NaN);
+  if (p.s.wal == null) log(`⚠ ${p.s.name} ใช้หน้าร้านเวอร์ชันเก่า — ให้เขากดรีเฟรชก่อน เงินถึงจะเข้า`);
+  if (!(await send({ t: 'give', amt }, id))) return;
+  log(`ส่งเงิน ฿${amt.toLocaleString()} ให้ ${p.s.name}…`);
+  setTimeout(() => { const now = num(peers.get(id)?.s.wal, NaN);   // their wallet comes back in their position updates
+    log(now !== before && Number.isFinite(now) ? `✔ เงินเข้าแล้ว: ${p.s.name} มี ฿${now.toLocaleString()}` : `✖ ${p.s.name} ยังไม่ได้รับ — ให้เขารีเฟรชหน้าร้าน (Ctrl+F5) แล้วลองอีกครั้ง`); }, 3000);
 }
 async function kick(id) {
   const min = prompt('เชิญออกกี่นาที? (1–1440)', '10'); if (min == null) return;
@@ -133,7 +138,7 @@ $('say').onclick = async () => { const m = prompt('ข้อความปร�
 $('selfmoney').onclick = () => {   // same site, same browser: the store's wallet lives in this localStorage
   const a = Math.round(num(prompt('เสกเงินให้ร้านในเบราว์เซอร์นี้กี่บาท?', '1000000'))); if (!a) return;
   const w = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, (+localStorage.getItem('wallet') || 0) + a)); localStorage.setItem('wallet', w);
-  log(`เสกเงินให้เครื่องนี้ ฿${a.toLocaleString()} → มี ฿${w.toLocaleString()} (รีเฟรชหน้าร้านเพื่อเห็นยอดใหม่)`);
+  log(`เสกเงินให้เครื่องนี้ ฿${a.toLocaleString()} → มี ฿${w.toLocaleString()} (หน้าร้านที่เปิดอยู่ในเบราว์เซอร์นี้อัปเดตเองทันที)`);
 };
 
 function render() {
@@ -151,7 +156,7 @@ function render() {
     c[0].innerHTML = `<span class="dot" style="background:${colOf(tr.dataset.id)}"></span>${esc(String(s.name || '').slice(0, 20))}`;
     c[1].textContent = `ชั้น ${FLOORS[floorOf(num(s.fy))]?.name ?? '?'} · (${num(s.x).toFixed(0)}, ${(-num(s.z)).toFixed(0)})`;
     c[2].textContent = s.food ? '🍽 ' + String(s.food).slice(0, 30) : s.sit ? '🪑 นั่งอยู่' : num(s.held, -1) >= 0 ? '📖 ถือหนังสือ' : 'เดินดู';
-    c[3].textContent = '฿' + Math.round(num(s.wal)).toLocaleString();
+    c[3].textContent = s.wal == null ? '⚠ เวอร์ชันเก่า (ต้องรีเฟรช)' : '฿' + Math.round(num(s.wal)).toLocaleString();
   }
   $('stat').textContent = `ห้อง ${$('roomsel').value} · ออนไลน์ ${list.length} คน`;
 }
