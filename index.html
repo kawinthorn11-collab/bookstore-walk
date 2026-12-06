@@ -104,6 +104,7 @@
   .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; } .cgrid div { position: relative; font-size: 12px; }
   #bbcol .cgrid .hold { float: none; display: block; width: 100%; margin: 4px 0 0; padding: 4px; font-size: 12px; background: #4a3526; } #bbcol .cgrid .hold.on { background: #2e7d4f; }
   .cgrid img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 8px; } .cgrid i { position: absolute; right: 4px; top: 4px; background: #c9324a; color: #fff; border-radius: 10px; padding: 0 6px; font-style: normal; }
+  .cgrid .bag-item-placeholder { aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; background: #fbf2dd; font-size: 34px; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
   /* touch: thumbstick appears where the left thumb lands; big round buttons on the right */
@@ -208,6 +209,20 @@
   <form method="dialog"><button aria-label="ปิด">✕</button></form>
   <h2 id="lift-title">ลิฟต์แก้ว · โถงวงกลม</h2>
   <div id="lift-floors"></div>
+</dialog>
+<dialog id="court-shop" class="site-panel" aria-labelledby="court-shop-title">
+  <form method="dialog"><button aria-label="ปิด">✕</button></form>
+  <h2 id="court-shop-title"></h2>
+  <p id="court-shop-balance" role="status"></p>
+  <div id="court-shop-items"></div>
+</dialog>
+<dialog id="annex-books" class="site-panel" aria-labelledby="annex-title">
+  <form method="dialog"><button aria-label="ปิด">✕</button></form>
+  <h2 id="annex-title"></h2>
+  <input id="annex-query" placeholder="ค้นชื่อหนังสือหรือผู้จัดพิมพ์" aria-label="ค้นหนังสือ" style="width:90%;font:inherit;font-size:16px;padding:8px">
+  <p id="annex-summary" role="status"></p>
+  <div id="annex-results"></div>
+  <button type="button" id="annex-next" hidden>ดูรายการถัดไป</button>
 </dialog>
 <dialog id="market" aria-labelledby="market-title">
   <button class="market-close" type="button" aria-label="ปิด">✕</button>

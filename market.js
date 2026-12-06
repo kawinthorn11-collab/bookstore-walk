@@ -1,3 +1,5 @@
+import { PENDING, commitMarketJournal, receiptChange, recoverMarketJournal, tradeReceipt } from './market-ledger.js';
+
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem('market.' + key)) ?? fallback; }
   catch { return fallback; }
@@ -5,7 +7,7 @@ const read = (key, fallback) => {
 const write = (key, value) => localStorage.setItem('market.' + key, JSON.stringify(value));
 const validPrice = n => Number.isInteger(n) && n > 0 && n <= 1_000_000;
 const MAX_LISTINGS = 12;
-const validKey = key => typeof key === 'string' && /^[bp]\d{1,7}$/.test(key);
+const validKey = key => typeof key === 'string' && /^(?:[bpc]\d{1,7}|a[a-f0-9]{12})$/.test(key);
 const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 const photoHosts = new Set(['cdn.shopify.com', 'media.asiabooks.com', 'www.supersports.co.th', 'www.levi.co.th',
   'www.wrangler.co.th', 'www.greyhound.co.th', 'www.jaspal.com', 'japan-figure.com', 'zillymonkey.com',
@@ -18,10 +20,10 @@ const cleanImage = url => {
   } catch { return ''; }
 };
 const money = n => '฿' + n.toLocaleString();
+const withTradeLock = run => navigator.locks ? navigator.locks.request('bookstore-market-ledger', run) : Promise.resolve().then(run);
 
-export function createMarket({ bag, debit, refund, sell, receive, paint, open, locate, name }) {
+export function createMarket({ bag, available, settle, balanceChanged, paint, open, locate, name }) {
   const listings = read('listings', []).filter(x => validId(x.id) && validPrice(x.price) && validKey(x.key));
-  const receipts = read('receipts', {});
   let shopOpen = read('open', listings.length > 0);
   let pending = read('pending', null), submitting = false;
   const peers = new Map(), offers = new Map(), quotes = new Map();
@@ -41,7 +43,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
 
   function update() {
     button.textContent = offers.size ? '🛍 ร้านผู้เล่น · ข้อเสนอ ' + offers.size : '🛍 ร้านผู้เล่น';
-    const shops = [...(shopOpen ? [ownRows()] : []), ...peers.values()].filter(rows => rows.length);
+    const shops = [ownRows(), ...peers.values()].filter(rows => rows.length);
     const bays = [];
     for (let offset = 0; offset < MAX_LISTINGS && bays.length < MAX_LISTINGS; offset += 3) {
       for (const rows of shops) if (rows[offset] && bays.length < MAX_LISTINGS) {
@@ -60,7 +62,8 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
       if (validKey(key) && item[0] > 0 && !listings.some(x => x.key === key)) select.add(new Option(item[1], key));
     }
     select.value = previous;
-    if (pending) row('รายการที่รอยืนยัน · ' + money(pending.price), null, [['ตรวจสอบอีกครั้ง', () => purchase()]]);
+    if (pending) row((pending.ver === 2 ? 'รายการรอยืนยัน · กันเงินไว้ ' : 'รายการเดิมรอตรวจสอบ · ') + money(pending.price), null,
+      [['ตรวจสอบอีกครั้ง', () => purchase()], ...(pending.ver === 2 ? [['ยกเลิกถ้าผู้ขายยังไม่ได้ส่งของ', () => purchase(null, null, null, true)]] : [])]);
     for (const x of ownRows()) row(x.title + ' · ของคุณ · ' + money(x.price), x.img, [
       ['แก้ราคา', () => { select.add(new Option(x.title, x.key)); select.value = x.key; input.value = x.price; input.focus(); }],
       ['เก็บเข้ากระเป๋า', () => { removeListing(x.id); publish(); }]
@@ -108,6 +111,9 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
 
   function publish() {
     write('listings', listings);
+    refreshListings();
+  }
+  function refreshListings() {
     state?.set(shopOpen ? ownRows() : []);
     update();
   }
@@ -146,33 +152,48 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
     }
   }
 
-  async function purchase(user, x, quote) {
-    if (!rpc || submitting) return;
+  async function purchase(user, x, quote, cancel = false) {
+    if (submitting) return;
+    if (!rpc) return notice('เชื่อมต่อห้องออนไลน์ก่อนตรวจสอบรายการ');
+    const price = x && (quote?.price ?? x.price);
     if (user && pending) return notice('กรุณาตรวจสอบรายการที่ค้างอยู่ก่อน');
-    if (!pending) {
-      const price = quote?.price ?? x.price;
-      if (!confirm('ซื้อ ' + x.title + ' ราคา ' + money(price) + ' ด้วยเงินในเกม?')) return;
-      const tx = { user, id: x.id, key: x.key, price, token: quote?.token ?? null, tx: crypto.randomUUID() };
-      if (!debit(price)) return notice('เงินในเกมไม่พอ');
-      pending = tx;
-      write('pending', pending);
-    }
+    if (x && !confirm('ซื้อ ' + x.title + ' ราคา ' + money(price) + ' ด้วยเงินในเกม?')) return;
     submitting = true;
-    const tx = pending;
     try {
-      const result = await rpc.request(tx, { target: tx.user, timeoutMs: 8000 });
-      if (result?.ok === false) {
-        refund(tx.price);
-        notice('ราคาหรือสินค้าเปลี่ยนแล้ว คืนเงินเข้ากระเป๋าแล้ว');
-      } else if (result?.ok === true && result.key === tx.key && typeof result.title === 'string') {
-        receive(tx.key, result.title.slice(0, 120), cleanImage(result.img), tx.price);
-        notice('ซื้อสำเร็จ ของอยู่ในกระเป๋าแล้ว');
-      } else throw new Error('Invalid receipt');
-      pending = null;
-      write('pending', null);
+      const tx = await withTradeLock(() => {
+        recoverMarketJournal(localStorage);
+        pending = read('pending', null);
+        if (pending) {
+          if (user) { notice('กรุณาตรวจสอบรายการที่ค้างอยู่ก่อน'); return null; }
+          return pending;
+        }
+        if (!x) return null;
+        if (available() < price) { notice('เงินในเกมที่ใช้ได้ไม่พอ'); return null; }
+        pending = { ver: 2, user, id: x.id, key: x.key, price, token: quote?.token ?? null, tx: crypto.randomUUID() };
+        write('pending', pending);
+        balanceChanged();
+        return pending;
+      });
+      if (!tx) return;
+      const legacy = tx.ver !== 2;
+      const result = await rpc.request({ ...tx, cancel: cancel || legacy }, { target: tx.user, timeoutMs: 8000 });
+      await withTradeLock(() => {
+        recoverMarketJournal(localStorage);
+        if (read('pending', null)?.tx !== tx.tx) return;
+        if (result?.ok === false) {
+          if (!settle({ change: legacy ? tx.price : 0, changes: { [PENDING]: null, ['market.purchase.' + tx.tx]: { ...tx, outcome: 'cancelled' } } })) throw new Error('Could not clear purchase');
+          notice(legacy ? 'ตรวจแล้วผู้ขายไม่ได้ส่งของ คืนเงินรายการเดิมแล้ว' : 'ผู้ขายไม่ได้ส่งของ ยกเลิกยอดที่กันไว้แล้ว');
+        } else if (result?.ok === true && result.key === tx.key && (legacy || result.price === tx.price) && typeof result.title === 'string') {
+          if (!settle({ change: legacy ? 0 : -tx.price, key: tx.key, item: [result.title.slice(0, 120), cleanImage(result.img), tx.price],
+            changes: { [PENDING]: null, ['market.purchase.' + tx.tx]: { ...tx, title: result.title.slice(0, 120), outcome: 'completed' } } }))
+            throw new Error('Could not settle purchase');
+          notice('ซื้อสำเร็จ ของอยู่ในกระเป๋าแล้ว');
+        } else throw new Error('Invalid receipt');
+      });
     } catch {
-      notice('ยังยืนยันรายการไม่ได้ กดตรวจสอบอีกครั้งเมื่อผู้ขายกลับเข้าออนไลน์');
+      notice('ยังติดต่อผู้ขายไม่ได้ ตรวจสอบอีกครั้งเมื่อทั้งสองคนออนไลน์ในห้องเดียวกัน');
     } finally {
+      pending = read('pending', null);
       submitting = false;
       update();
     }
@@ -191,7 +212,7 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
       listings.push({ id: crypto.randomUUID(), key, price });
     }
     editor.reset();
-    notice(shopOpen ? 'นำสินค้าขึ้นชั้นแล้ว' : 'บันทึกสินค้าแล้ว กดเปิดร้านเพื่อให้ผู้ชมเห็น');
+    notice(shopOpen ? 'นำสินค้าขึ้นชั้นแล้ว' : 'วางบนชั้นให้คุณเห็นแล้ว กดเปิดร้านเพื่อให้คนอื่นเห็นและซื้อได้');
     publish();
   };
   shopToggle.onclick = () => {
@@ -213,14 +234,23 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
   dialog.querySelector('.market-close').onclick = () => dialog.close();
   dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.addEventListener('click', e => e.stopPropagation());
+  addEventListener('storage', e => {
+    if (e.key === PENDING) { pending = read('pending', null); update(); }
+    if (e.key === 'market.listings' || e.key === 'market.open') {
+      shopOpen = read('open', listings.length > 0);
+      listings.splice(0, listings.length, ...read('listings', []).filter(x => validId(x.id) && validPrice(x.price) && validKey(x.key)));
+      refreshListings();
+    }
+  });
   update();
 
   return {
+    inventoryChanged() { refreshListings(); },
     connect(room) {
       peers.clear();
-      state = room.makeUserState('showcase', [], { maxBytes: 24576 });
-      rpc = room.makeAction('market-buy', { kind: 'request' });
-      message = room.makeAction('market-bid');
+      state = room.makeUserState('market2', [], { maxBytes: 24576 });
+      rpc = room.makeAction('mtbuy2', { kind: 'request' });
+      message = room.makeAction('mtbid2');
       state.onChange((rows, { userId, self, removed, online }) => {
         if (self) return;
         if (removed || !online || !Array.isArray(rows)) peers.delete(userId);
@@ -241,22 +271,34 @@ export function createMarket({ bag, debit, refund, sell, receive, paint, open, l
         }
         update();
       });
-      rpc.onRequest((d, { userId }) => {
+      rpc.onRequest((d, { userId }) => withTradeLock(() => {
         if (!d || !validId(d.tx) || !validId(d.id) || !validPrice(d.price)) return { ok: false };
-        const receiptKey = userId + ':' + d.tx;
-        if (receipts[receiptKey]) return receipts[receiptKey];
-        const x = shopOpen && ownRows().find(x => x.id === d.id && x.key === d.key);
+        recoverMarketJournal(localStorage);
+        const txId = userId + ':' + d.tx;
+        const previous = tradeReceipt(localStorage, txId);
+        if (previous) return previous;
+        const refuse = () => {
+          const receipt = { ok: false };
+          commitMarketJournal(localStorage, receiptChange(txId, receipt));
+          return receipt;
+        };
+        if (d.cancel || d.ver !== 2) return refuse();
+        const persisted = read('listings', []);
+        const active = persisted.find(row => row.id === d.id && row.key === d.key);
+        const x = read('open', shopOpen) && active && ownRows().find(x => x.id === active.id && x.price === active.price);
         const quote = quotes.get(d.token);
-        if (!x || (d.price !== x.price && !(quote?.user === userId && quote.id === d.id && quote.price === d.price))) return { ok: false };
-        if (!sell(x.key, d.price)) return { ok: false };
-        const receipt = { ok: true, key: x.key, title: x.title, img: x.img };
-        receipts[receiptKey] = receipt;
-        write('receipts', receipts);
-        removeListing(x.id);
+        if (!x || (d.price !== x.price && !(quote?.user === userId && quote.id === d.id && quote.price === d.price))) return refuse();
+        const receipt = { ok: true, key: x.key, title: x.title, img: x.img, price: d.price };
+        const remaining = persisted.filter(row => row.id !== x.id);
+        if (!settle({ change: d.price, key: x.key, changes: {
+          ...receiptChange(txId, receipt), 'market.listings': remaining
+        } })) return refuse();
+        listings.splice(0, listings.length, ...remaining);
+        clearNegotiation(x.id);
         notice('ขาย ' + x.title + ' สำเร็จ ได้รับ ' + money(d.price));
-        publish();
+        refreshListings();
         return receipt;
-      });
+      }));
       publish();
     },
     disconnect() {
