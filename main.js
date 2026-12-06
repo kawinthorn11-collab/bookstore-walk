@@ -554,7 +554,7 @@ controls.addEventListener('unlock', () => {
 });
 
 // ---------- pick up / inspect ----------
-const ray = new THREE.Raycaster(); ray.far = 2.8;
+const ray = new THREE.Raycaster(); ray.far = 2.8; ray.layers.enableAll();   // high graphics moves products to layer 1 (kept out of the AO pass): still clickable
 const _box = new THREE.Box3();
 function aimed(ndc = { x: 0, y: 0 }) {
   ray.setFromCamera(ndc, camera);
