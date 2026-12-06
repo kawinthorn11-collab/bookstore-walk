@@ -30,7 +30,8 @@ const [LAY, DATA, WING] = await Promise.all([
   fetch('./west-wing.json').then(r => r.json())
 ]);
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
-const marketEntrance = B(-38, -3, 1.1);
+const marketEntrance = B(...WING.marketRoute.arrival);
+const marketWaypoints = WING.marketRoute.waypoints.map(({ untilX, belowY = Infinity, point }) => ({ untilX, belowY, point: B(...point) }));
 const { cdn: CDN, S, SW, SH, CW, CH } = DATA || { S: 4096, SW: 16, SH: 96, CW: 48, CH: 72 };
 const items = [];
 const hex = (h, i) => [parseInt(h.substr(i * 6, 2), 16), parseInt(h.substr(i * 6 + 2, 2), 16), parseInt(h.substr(i * 6 + 4, 2), 16)];
@@ -91,9 +92,9 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 // ---------- Kinokuniya-style light: warm downlight pools from the ceiling grids, evaluated per pixel ----------
 // Each grid is regular, so a surface only sums its nearest 3x3 lights: no real-time light objects, steady 60 fps.
-const G = [...LAY.lights, ...WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 }))];
-const lightUniforms = { uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) }, uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) } };
-const LIGHT_GLSL = `
+function lightZone(id, G) {
+  const uniforms = { uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) }, uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) } };
+  const glsl = `
   uniform vec4 uGrid[${G.length}]; uniform vec3 uGridN[${G.length}];
   vec3 downlights(vec3 wp, vec3 n) {
     vec3 acc = vec3(0.0); vec2 bp = vec2(wp.x, -wp.z);
@@ -113,12 +114,16 @@ const LIGHT_GLSL = `
     }
     return acc * vec3(1.0, 0.88, 0.73);
   }`;
-function lit(mat, extra, perVertex = false) {   // add the downlight term to a standard material (and run an optional extra patch)
+  return { id, uniforms, glsl };
+}
+const baseLights = lightZone('base', LAY.lights);
+const wingLights = lightZone('west', WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 })));
+function lit(mat, extra, perVertex = false, lighting = baseLights) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
   if (mat.userData.lit) return mat; mat.userData.lit = true;   // several merged groups can share one material
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
-    Object.assign(sh.uniforms, lightUniforms);
+    Object.assign(sh.uniforms, lighting.uniforms);
     const wp = `vec4 wpp = vec4(transformed, 1.0); vec3 wn = objectNormal;
         #ifdef USE_INSTANCING
           wpp = instanceMatrix * wpp; wn = mat3(instanceMatrix) * wn;
@@ -126,7 +131,7 @@ function lit(mat, extra, perVertex = false) {   // add the downlight term to a s
         wpp = modelMatrix * wpp; wn = normalize(mat3(modelMatrix) * wn);`;
     if (perVertex) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-${LIGHT_GLSL}
+${lighting.glsl}
 varying vec3 vDL;`)
         .replace('#include <project_vertex>', `#include <project_vertex>
 ${wp}
@@ -143,14 +148,14 @@ ${wp}
  vWP = wpp.xyz;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP;
-${LIGHT_GLSL}`)
+${lighting.glsl}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.directDiffuse += 3.2 * downlights(vWP, normalize(inverseTransformDirection(normal, viewMatrix))) * BRDF_Lambert(material.diffuseColor);`);
     }
     if (extra) extra(sh);
     if (prev) prev(sh, r);
   };
-  mat.customProgramCacheKey = () => 'lit' + (perVertex ? 'v' : 'p') + (extra ? extra.name : '');
+  mat.customProgramCacheKey = () => 'lit' + lighting.id + (perVertex ? 'v' : 'p') + (extra ? extra.name : '');
   return mat;
 }
 
@@ -439,29 +444,25 @@ function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 
 // ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
 status('กำลังโหลดตัวร้าน…');
 const roomLoader = new GLTFLoader();
-const [gltf, wingModel] = await Promise.all([
-  roomLoader.loadAsync('./room.glb'),
-  roomLoader.loadAsync('./showcase.glb').catch(err => { console.error('Could not load west wing', err); return null; })
-]);
-const showcase = wingModel?.scene;
-if (showcase) {
-  for (const level of WING.levels) {
-    for (const name of level.walls) gltf.scene.getObjectByName(name)?.removeFromParent();
-    LAY.halls.push({ name: 'west-wing', th: level.name, fz: level.z, x0: west, x1: east, y0: south, y1: north });
-  }
-}
+const gltf = await roomLoader.loadAsync('./room.glb');
+const portalNames = new Set(WING.levels.flatMap(level => level.walls));
+const portalWalls = [];
+let showcase = null, wingRequest = null, wingRetryAt = 0;
 gltf.scene.updateMatrixWorld(true);
 const groups = new Map();
 gltf.scene.traverse(o => {
   if (!o.isMesh) return;
-  const m = o.material, key = m.uuid + '|' + Object.keys(o.geometry.attributes).sort().join(',');
-  const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+  let node = o;
+  while (node && !portalNames.has(node.name)) node = node.parent;
+  const portal = !!node;
+  const m = o.material;
+  const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-  const kk = m.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0);
-  if (!groups.has(kk)) groups.set(kk, { m, gs: [] }); groups.get(kk).gs.push(g);
+  const kk = m.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0) + '|' + portal;
+  if (!groups.has(kk)) groups.set(kk, { m, portal, gs: [] }); groups.get(kk).gs.push(g);
 });
 const roomMeshes = [];
-for (const { m, gs } of groups.values()) {
+for (const { m, gs, portal } of groups.values()) {
   if (m.name.startsWith('american_walnut')) m.color.setRGB(0.9, 0.8, 0.69);
   if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
   if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
@@ -488,14 +489,16 @@ uniform vec3 uBoard;`)
   const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
   if (!geo) { console.warn('merge failed', m.name); continue; }
   const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; mesh.receiveShadow = !m.transparent; scene.add(mesh); roomMeshes.push(mesh);
+  if (portal) portalWalls.push(mesh);
 }
 
 const nearShowcase = (x, y) => showcase && Math.abs(floorZ) < 0.4 && x > west && x < east && y > south && y < north;
 const displayLights = [];
-if (showcase) {
+function attachWing(model) {
+  showcase = model;
   showcase.traverse(o => {
     if (!o.isMesh) return;
-    lit(o.material);
+    lit(o.material, undefined, false, wingLights);
     if (o.material.map) o.material.map.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
     o.castShadow = true;
     o.receiveShadow = true;
@@ -515,7 +518,14 @@ if (showcase) {
   sign.rotation.y = Math.PI / 2;
   sign.layers.set(1);
   showcase.add(sign);
+  for (const baySign of baySigns) showcase.add(baySign.mesh);
+  showcase.add(...displayCards);
+  paintShowcase(latestShowcaseRows);
   scene.add(showcase);
+  for (const level of WING.levels)
+    LAY.halls.push({ name: 'west-wing', th: level.name, fz: level.z, x0: west, x1: east, y0: south, y1: north });
+  for (const wall of portalWalls) wall.removeFromParent();
+  addWingCollisions();
   WING.bays.forEach(({ x, y, face }, index) => {
     if (TOUCH && index % 2 !== 0) return;
     const light = new THREE.SpotLight(0xffefda, 49, 7, 0.61, 0.45);
@@ -534,6 +544,17 @@ if (showcase) {
     displayLights.push(light);
   });
 }
+function loadWing() {
+  if (showcase) return Promise.resolve(true);
+  return wingRequest ??= roomLoader.loadAsync('./' + WING.model).then(({ scene: model }) => {
+    attachWing(model);
+    return true;
+  }, err => {
+    wingRetryAt = performance.now() + 10_000;
+    console.error('Could not load west wing', err);
+    return false;
+  }).finally(() => { wingRequest = null; });
+}
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.enabled = gfxName !== 'low';
 console.log('room draw calls', roomMeshes.length);
@@ -543,7 +564,7 @@ const controls = new PointerLockControls(camera, document.body);
 const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds, RAD = 0.25;
 FLOORS[0].solids = LAY.solids.concat(LAY.outside); FLOORS[0].bounds = BD;
 let fl = 0;   // index into FLOORS
-if (showcase) FLOORS.forEach((floor, index) => {
+function addWingCollisions() { FLOORS.forEach((floor, index) => {
   floor.solids = floor.solids.filter(([a, b, c, d]) => !(a < -36 && c > -36 && b === entrySouth && d === entryNorth));
   floor.solids.push(
     [west, south, east, south + 0.20], [west, north - 0.20, east, north],
@@ -559,7 +580,7 @@ if (showcase) FLOORS.forEach((floor, index) => {
     }
   } else for (const y of [-8.6, 2.7]) for (const x of [-50.3, -43.7])
     floor.solids.push([x - 2.33, y - 0.73, x + 2.33, y + 0.73]);
-});
+}); }
 const blockedOn = (k, x, y) => {
   const D = FLOORS[k].bounds;
   const inBase = x >= D[0] && x <= D[2] && y >= D[1] && y <= D[3];
@@ -817,9 +838,10 @@ function closeReader() { readerOpen = false; setMouse(false); $('reader').style.
 $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code === 'Escape' && readerOpen) closeReader(); });
 
 // ---------- map + zone label ----------
-const mapWest = showcase ? west : BD[0];
+let mapWest = BD[0];
 const mctx = $('map').getContext('2d'), MX = v => 10 + (v - mapWest) / (BD[2] - mapWest) * 400, MY = v => 290 - (v - BD[1]) / (BD[3] - BD[1]) * 280;
 function drawMap(px, py, yaw) {
+  mapWest = showcase ? west : BD[0];
   mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
   for (const h of LAY.halls) if ((h.fz || 0) === curFZ) mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
   if (fl) mctx.fillRect(MX(-36), MY(0), MX(60) - MX(-36), MY(-6) - MY(0));
@@ -1460,12 +1482,18 @@ function guideTo(r) {
 function guideToPoint(label, p, f, kind) { guide = { r: { t: label }, p, f, [kind]: true }; beacon.position.copy(p); beacon.visible = true; $('guide').style.display = 'flex'; }
 function endGuide() { guide = null; beacon.visible = false; $('guide').style.display = 'none'; }
 $('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
-const _gd = new THREE.Vector3(), marketRoute = new THREE.Vector3();
+const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
 (function guideLoop(t) {
   requestAnimationFrame(guideLoop); if (!guide) return;
   const p = camera.position;
-  const aroundEscalator = guide.showcase && fl === 0 && p.x > -23;
-  const target = aroundEscalator ? marketRoute.set(p.x > -9 ? -9.4 : -23.3, 1.1, 1.05) : guide.p;
+  const step = guide.showcase && fl === guide.f && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
+  const ascent = guide.showcase && fl > guide.f && ESC.find(lane => lane.up && lane.zb === FLOORS[fl].z);
+  let target = step ? step.point : guide.p;
+  if (ascent) {
+    const onLane = laneAt(p.x, -p.z) === ascent;
+    const x = onLane ? ascent.xt - ascent.sg * 0.35 : ascent.xt + ascent.sg * (ascent.fl + ascent.run + 0.35);
+    target = marketEscalatorPoint.set(x, p.y, -(ascent.y0 + ascent.y1) / 2);
+  }
   if (guide.showcase) beacon.position.copy(target);
   const d = Math.hypot(target.x - p.x, target.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5);
   bGlow.scale.set(s, s, 1);
@@ -1475,11 +1503,12 @@ const _gd = new THREE.Vector3(), marketRoute = new THREE.Vector3();
   const ang = Math.atan2(target.x - p.x, -(target.z - p.z)) - Math.atan2(_gd.x, -_gd.z);   // 0 = straight ahead
   const other = guide.f !== fl;
   $('garrow').style.transform = `rotate(${ang}rad)`;
-  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : aroundEscalator ? 'เดินข้างบันไดเลื่อน' : d < 1.6 ? 'ถึงแล้ว' : `อีก ${d.toFixed(0)} ม.`}`;
+  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${ascent ? 'ขึ้นบันไดเลื่อนตามลูกศร' : other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : step ? 'เดินข้างบันไดเลื่อน' : d < 1.6 ? 'ถึงแล้ว' : `อีก ${d.toFixed(0)} ม.`}`;
 })(0);
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
   const illuminateMarket = camera.position.x < -28 && Math.abs(floorZ) < 2;
   for (const light of displayLights) light.visible = illuminateMarket;
   if (!document.hidden) adapt(clock.elapsedTime > 3 ? dt : 0.016);
@@ -1573,8 +1602,7 @@ const baySigns = WING.bays.map(({ x, y, face }) => {
   sign.position.copy(B(x, y + face * 1.02, 3.26));
   sign.rotation.y = face > 0 ? Math.PI : 0;
   sign.layers.set(1);
-  if (showcase) showcase.add(sign);
-  return { canvas, texture, seller: null };
+  return { mesh: sign, canvas, texture, seller: null };
 });
 const displayCards = WING.bays.flatMap(({ x, y, face }) => [-1.65, 0, 1.65].map(dx => {
   const card = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.59), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
@@ -1582,10 +1610,12 @@ const displayCards = WING.bays.flatMap(({ x, y, face }) => [-1.65, 0, 1.65].map(
   card.rotation.y = face > 0 ? Math.PI : 0;
   card.layers.set(1);
   card.visible = false;
-  scene.add(card);
   return card;
 }));
+let latestShowcaseRows = [];
 function paintShowcase(rows) {
+  latestShowcaseRows = rows;
+  if (!showcase) return;
   baySigns.forEach((sign, i) => {
     const seller = rows[i * 3]?.seller ?? '';
     if (sign.seller === seller) return;
@@ -1659,7 +1689,13 @@ const market = createMarket({
       return true;
     }
     guideToPoint('ร้านผู้เล่น · ปีกบันไดเลื่อน ชั้น 3', marketEntrance, 0, 'showcase');
-    flash('เดินตามลูกศรเข้าปีกบันไดเลื่อน แล้วเปิดร้านผู้เล่น');
+    if (showcase) flash('เดินตามลูกศรเข้าปีกบันไดเลื่อน แล้วเปิดร้านผู้เล่น');
+    else {
+      flash('กำลังโหลดปีกตะวันตก เดินตามลูกศรได้เลย');
+      loadWing().then(ok => {
+        if (guide?.showcase && !ok) flash('โหลดปีกตะวันตกไม่สำเร็จ กดร้านผู้เล่นเพื่อลองอีกครั้ง');
+      });
+    }
     return false;
   },
   open() {

@@ -1,6 +1,17 @@
 {
   "rect": [-55, -11, -35.8, 5],
   "door": [-6, 0],
+  "model": "showcase.glb",
+  "loadFromX": -25,
+  "marketRoute": {
+    "arrival": [-38, -3, 1.1],
+    "waypoints": [
+      {"untilX": -5.6, "belowY": -1.3, "point": [0, -1.05, 1.1]},
+      {"untilX": -9, "point": [-9.4, -1.05, 1.1]},
+      {"untilX": -23, "point": [-23.3, -1.05, 1.1]},
+      {"untilX": -34.4, "point": [-34.7, -1.05, 1.1]}
+    ]
+  },
   "levels": [
     {"z": 0, "name": "ร้านผู้เล่น", "walls": []},
     {"z": -5.6, "name": "แกลเลอรีไลฟ์สไตล์", "walls": ["Wall047"]},
