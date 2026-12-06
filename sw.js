@@ -1,6 +1,6 @@
 // sw.js: keeps the store's own files (room, layout, shelf list, shelf textures) on disk so the app opens fast after the first visit.
 // Covers loaded from the store's CDN are cached by the browser as usual.
-const CACHE = 'bookstore-v18';
+const CACHE = 'bookstore-v19';
 // shelf atlases are not precached: phones load the half-size set (atlas/m/), desktops the full one; both get cached when first fetched
 const FILES = ['./', './index.html', './main.js', './mp.js', './music.js', './food.json', './layout.json', './shelves.json', './mall.json', './room.glb', './manifest.webmanifest',
   './icon-192.png', './icon-512.png'];

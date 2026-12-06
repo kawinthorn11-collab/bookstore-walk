@@ -1068,19 +1068,20 @@ const MALL_TH = { bb_shoes: 'รองเท้าบาส', bb_gear: 'อุ�
 const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const grams = s => { const g = new Set(), w = s.replace(/ /g, ''); for (let i = 0; i < w.length - 1; i++) g.add(w.substr(i, 2)); return g; };
 let SIDX = null;   // [{ k: 'b'|'p', n, t, v, z, s: normalised text }]
-async function searchIndex() {
-  if (SIDX) return SIDX;
-  SIDX = [];
+let sLoad = null;
+const searchIndex = () => sLoad ||= loadIndex();   // one load, however many callers
+async function loadIndex() {
+  const SIDX_ = [];
   const B_ = await fetch('./search.json').then(r => r.json()).catch(() => null);
-  let n = 0; if (B_) B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
+  let n = 0; if (B_) B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX_.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
   const seen = new Set();
-  for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad && !seen.has(o.idx)) { seen.add(o.idx); const it = MALL.items[o.idx]; SIDX.push({ k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')) }); }
-  const sel = $('scat'), zs = [...new Set(SIDX.map(r => r.z))];
+  for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad && !seen.has(o.idx)) { seen.add(o.idx); const it = MALL.items[o.idx]; SIDX_.push({ k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')) }); }
+  const sel = $('scat'), zs = [...new Set(SIDX_.map(r => r.z))];
   const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
   sel.innerHTML = opt('', 'ทุกหมวด') + opt('@b', '📚 หนังสือทั้งหมด') + opt('@p', '🛍 สินค้าห้างทั้งหมด') + opt('@bb', '🎁 กล่องสุ่มทั้งหมด')
     + `<optgroup label="หนังสือ">${zs.filter(z => ZONE_TH[z]).map(z => opt(z, ZONE_TH[z])).join('')}</optgroup>`
     + `<optgroup label="สินค้าห้าง ชั้น 1–2">${zs.filter(z => MALL_TH[z] || BB_TH[z]).map(z => opt(z, MALL_TH[z] || '🎁 ' + BB_TH[z])).join('')}</optgroup>`;
-  return SIDX;
+  SIDX = SIDX_; return SIDX;
 }
 function runSearch() {
   if (!SIDX) return;
