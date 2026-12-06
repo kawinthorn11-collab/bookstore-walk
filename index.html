@@ -31,11 +31,33 @@
   .btn { font: inherit; font-size: 16px; padding: 9px 18px; margin: 10px 6px 0; border: 0; border-radius: 6px; background: #c9a46a; color: #1c140d; cursor: pointer; }
   .btn.ghost { background: #3a2c20; color: #f3ead9; }
   #gfx { position: fixed; right: 16px; top: 78px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
+  #mousebtn { position: fixed; right: 16px; top: 112px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
+  #exitbtn { position: fixed; right: 16px; top: 146px; font-size: 13px; padding: 5px 10px; background: rgba(120, 30, 24, .8); color: #fff; z-index: 5; }
+  body.touch #mousebtn, body.touch #exitbtn { display: none; }
+  body.mouse { cursor: default; } body.mouse #cross { display: none; }
   #fullbtn { position: fixed; right: 16px; top: 44px; font-size: 13px; padding: 5px 10px; background: rgba(30, 22, 15, .75); color: #f3ead9; z-index: 5; }
   #mp { position: fixed; left: 10px; top: 26px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; }
   #wal { position: fixed; left: 10px; top: 46px; color: #f3ead9; font-size: 13px; text-shadow: 0 1px 3px #000; transition: color .3s; }
   #wal.on { color: #ffd76a; }
   #clock { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); color: #f3ead9; font: 600 15px/1.2 'Leelawadee UI','Segoe UI',sans-serif; text-shadow: 0 1px 3px #000; background: rgba(20,14,10,.45); padding: 3px 12px; border-radius: 12px; pointer-events: none; z-index: 5; }
+  .bbtag { display: block; color: #ffd27a; font-weight: 700; margin: 4px 0; }
+  .bbbuy, #gacha button, #bbcol button { font: 600 15px "Leelawadee UI", sans-serif; border: 0; border-radius: 8px; padding: 8px 14px; margin: 6px 6px 6px 0; cursor: pointer; background: #c9324a; color: #fff; }
+  #gacha { position: fixed; inset: 0; display: none; place-items: center; background: radial-gradient(circle, rgba(60, 20, 60, .82), rgba(5, 5, 12, .92)); z-index: 8; color: #fff; font-family: "Leelawadee UI", sans-serif; }
+  #gacha > * { grid-area: 1 / 1; }
+  .gbox { width: 220px; height: 220px; border-radius: 18px; background: linear-gradient(135deg, #f0a0c0, #8a5ad8); box-shadow: 0 20px 60px rgba(0, 0, 0, .5), inset 0 -8px 0 rgba(0, 0, 0, .15); display: grid; place-items: center; position: relative; transition: transform .5s, opacity .5s; }
+  .gbox b { font-size: 110px; line-height: 1; text-shadow: 0 4px 0 rgba(0, 0, 0, .2); } .gbox span { position: absolute; bottom: 14px; font-weight: 700; }
+  .glid { position: absolute; left: -8px; right: -8px; top: -10px; height: 44px; border-radius: 12px; background: #ffd27a; box-shadow: 0 6px 0 rgba(0, 0, 0, .15); transition: transform .6s cubic-bezier(.2, .9, .3, 1.2); }
+  .shake { animation: gshake .35s infinite; } @keyframes gshake { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-7deg) translateY(-6px) } 75% { transform: rotate(7deg) translateY(-6px) } }
+  #gacha.opened .gbox { animation: none; transform: scale(.6) translateY(220px); opacity: 0; } #gacha.opened .glid { transform: translateY(-300px) rotate(-40deg); }
+  .gwin { opacity: 0; transform: scale(.4); transition: opacity .5s .3s, transform .6s .3s cubic-bezier(.2, 1.2, .3, 1); text-align: center; max-width: min(520px, 92vw); padding: 18px; border-radius: 16px; background: rgba(255, 255, 255, .08); pointer-events: none; }
+  #gacha.opened .gwin { opacity: 1; transform: none; pointer-events: auto; }
+  .gwin img { display: block; margin: 8px auto; max-width: 100%; max-height: 46vh; background: #fff; border-radius: 12px; } .gwin b { display: block; font-size: 18px; } .gwin small { opacity: .85; }
+  .gtier { font-size: 26px; font-weight: 800; letter-spacing: 1px; } .gwin.rare .gtier { color: #7fd0ff; } .gwin.rare img { box-shadow: 0 0 40px #4ab0ff; }
+  .gwin.secret .gtier { color: #ffd24a; text-shadow: 0 0 18px #ffb300; } .gwin.secret img { box-shadow: 0 0 60px #ffc400, 0 0 120px #ff7a00; }
+  #bbcol { position: fixed; inset: 6vh 6vw; display: none; overflow: auto; padding: 16px 20px; border-radius: 12px; background: rgba(20, 14, 10, .94); color: #f3ead9; z-index: 7; }
+  #bbcol button { float: right; margin: 0; padding: 4px 10px; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; } .cgrid div { position: relative; font-size: 12px; }
+  .cgrid img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 8px; } .cgrid i { position: absolute; right: 4px; top: 4px; background: #c9324a; color: #fff; border-radius: 10px; padding: 0 6px; font-style: normal; }
   #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 6px; background: rgba(20, 14, 10, .86); color: #f3ead9; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pname { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 6px; border: 0; width: 180px; margin-top: 10px; }
   /* touch: thumbstick appears where the left thumb lands; big round buttons on the right */
@@ -44,6 +66,7 @@
   #touch { display: none; position: fixed; inset: 0; pointer-events: none; }
   #touch button { pointer-events: auto; position: absolute; border: 0; border-radius: 50%; background: rgba(30, 22, 15, .55); color: #f3ead9; font: 600 15px "Leelawadee UI", sans-serif; box-shadow: 0 0 0 2px rgba(243, 234, 217, .35) inset; touch-action: none; }
   #touch button:active { background: rgba(201, 164, 106, .7); }
+  #touch #tDuck { border-radius: 22px; right: calc(22px + env(safe-area-inset-right)); bottom: 118px; width: 84px; height: 44px; font-size: 15px; }
   #touch #tJump { right: calc(22px + env(safe-area-inset-right)); bottom: 24px; width: 84px; height: 84px; font-size: 30px; }
   #touch #tPick { right: calc(118px + env(safe-area-inset-right)); bottom: 38px; width: 70px; height: 70px; }
   #touch #tMap { left: calc(10px + env(safe-area-inset-left)); top: 50px; width: 44px; height: 44px; font-size: 20px; }
@@ -79,15 +102,16 @@
   #reader button { font: inherit; padding: 4px 12px; cursor: pointer; }
 </style>
 <canvas id="gl"></canvas>
-<div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
+<div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tDuck">⬇ ย่อ</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
 <div id="start" class="ov"><div>
   <h1>เดินชมร้านหนังสือ</h1>
   <p class="tonly">แตะเพื่อเริ่ม · นิ้วซ้ายลาก = เดิน (ดันสุด = วิ่ง) · นิ้วขวาลาก = มองรอบ</p>
   <p class="tonly">แตะหนังสือ/สินค้า = หยิบขึ้นมาดู · ⤴ กระโดด · ปุ่มกลมด้านขวาบน = นั่ง / ปีน / สั่งอาหาร · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
-  <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
+  <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>X</kbd> ย่อตัว (ดูชั้นล่างสุด) · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
   <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
-  <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
+  <p class="konly"><kbd>Tab</kbd> หรือปุ่ม 🖱 = โหมดเมาส์: เห็นเคอร์เซอร์ คลิกของได้เลย · ลากเมาส์ = หันมอง · กด <kbd>Tab</kbd> อีกครั้งกลับโหมดเดิน · ปุ่ม ⏏ ออก = กลับหน้านี้</p>
+  <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
   <p class="konly"><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
@@ -95,7 +119,7 @@
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
-<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><canvas id="map" width="420" height="300"></canvas>
+<button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>

@@ -361,7 +361,8 @@ if (MALL && LAY.prods) {
   let adK = 0;
   for (const [zone, kind, x, y, z, a, w, h] of LAY.prods) {
     let idx;
-    if (zone.startsWith('ad')) { const [s0, n] = MALL.zones[zone.slice(3) || ADZ[adK++ % ADZ.length]]; idx = s0 + Math.floor(Math.random() * n); }   // 'ad' or 'ad:<zone>': a random product
+    if (zone.startsWith('rnd:')) { const [s0, n] = MALL.zones[zone.slice(4)] || [0, 0]; if (!n) continue; next[zone] ??= Math.floor(n / 2); idx = s0 + next[zone]++ % n; }   // 'rnd:<zone>': restocked shelves (the same boxes again, in turn)
+    else if (zone.startsWith('ad')) { const [s0, n] = MALL.zones[zone.slice(3) || ADZ[adK++ % ADZ.length]]; idx = s0 + Math.floor(Math.random() * n); }   // 'ad' or 'ad:<zone>': a random product
     else { const [s0, n] = MALL.zones[zone] || [0, 0]; next[zone] ??= 0; if (next[zone] >= n) continue; idx = s0 + next[zone]++; }
     const sh = Math.floor(idx / perSheet); if (!bySheet.has(sh)) bySheet.set(sh, []);
     bySheet.get(sh).push({ idx, kind, ad: zone.startsWith('ad'), x, y, z, a, w, h });
@@ -400,8 +401,19 @@ function prodAimed(ndc = { x: 0, y: 0 }) {
   const h = ray.intersectObjects(prodMeshes.filter(m => m.visible), false)[0]; return h ? prodOf(h) : null;
 }
 let prodSel = null;   // the product whose card is open: { it, at }
+const gacha = { open: false, zone: null, price: 0, t: null };   // the blind box being opened (see buyBox)
 function showProd(P) {
-  const [t, pr, img, url] = P.it; prodSel = { it: P.it, at: camera.position.clone() };
+  const [t, pr, img, url] = P.it; prodSel = { it: P.it, idx: P.o.idx, at: camera.position.clone() };
+  const zn = zoneOfIdx(P.o.idx);
+  if (zn?.startsWith('bb_')) {   // blind-box store: buy a box with play money and open it
+    const bp = boxPrice(pr); prodSel.zone = zn; prodSel.price = bp;
+    $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:38vh;object-fit:contain;background:#fff;border-radius:8px">
+      <b>${esc(t)}</b><span class="bbtag">กล่องสุ่ม ${esc(BB_TH[zn] || '')} · ฿${bp.toLocaleString()}</span>
+      <button class="bbbuy" data-g="buy">🎁 ซื้อกล่องสุ่ม ฿${bp.toLocaleString()} แล้วเปิดลุ้น${touchOn ? '' : ' (กด B)'}</button>
+      <small>ในกล่องมีได้ทุกตัวในซีรีส์นี้ (${MALL.zones[zn][1]} แบบ) · ธรรมดา 80% · หายาก ★ 17% · ซีเคร็ต ★★★ 3% · เงินในเกมมี ฿${wallet.toLocaleString()}
+      · <a href="${esc(url)}" target="_blank" rel="noopener" style="display:inline;margin:0">ดูของจริงที่ร้าน</a> · ${touchOn ? '' : 'I '}คอลเลกชันของฉัน · ${touchOn ? 'แตะที่อื่นเพื่อปิด' : 'คลิกหรือ E ปิด'}</small>`;
+    $('info').style.display = 'block'; return;
+  }
   $('info').innerHTML = `<img src="${esc(img)}?width=500" style="width:100%;max-height:42vh;object-fit:contain;background:#fff;border-radius:8px">
     <b>${esc(t)}</b>${pr ? ` · ฿${Number(pr).toLocaleString()}` : ''}
     <a href="${esc(url)}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ร้าน${touchOn ? '' : ' (กด B)'}</a><small>${touchOn ? 'แตะอีกครั้งเพื่อปิด' : 'คลิกหรือ E เพื่อปิด'}</small>`;
@@ -467,12 +479,17 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
   if (e.code === 'KeyC') doCtx();
+  if (e.code === 'KeyX') duck();
+  if (e.code === 'Tab') { e.preventDefault(); toggleMouse(); }
+  if (e.code === 'Escape' && mouseMode) leaveStore();
   if (e.code === 'KeyN') music.toggle();
   if (menuOpen && /^Digit\d$/.test(e.code)) order((+e.code.slice(5) + 9) % 10);   // 1-9, then 0 for the 10th dish
   if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
   if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
-  if (prodSel && e.code === 'KeyB') window.open(prodSel.it[3], '_blank', 'noopener');
+  if (gacha.open) { if (e.code === 'KeyB') buyBox(gacha.zone, gacha.price); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
+  if (e.code === 'KeyI') toggleCollection();
+  if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyBox(prodSel.zone, prodSel.price); else window.open(prodSel.it[3], '_blank', 'noopener'); }
   if (prodSel && e.code === 'KeyE') closeProd();
   if (!held) return;
   if (e.code === 'KeyE') putBack();
@@ -500,9 +517,29 @@ $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(fa
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
 $('start').addEventListener('click', () => { music.start(); if (TOUCH) startTouch(); else if (wantFull && !document.fullscreenElement) enterFull(true); else controls.lock(); });
-controls.addEventListener('lock', () => { $('start').style.display = 'none'; });
+controls.addEventListener('lock', () => { $('start').style.display = 'none'; setMouse(false); });
+// mouse mode (Tab / 🖱): the cursor is free, click things where it points, drag to look; WASD still walks
+let mouseMode = false, mNdc = { x: 0, y: 0 }, mDrag = null;
+function setMouse(on) { mouseMode = on; document.body.classList.toggle('mouse', on); $('mousebtn').textContent = on ? '🚶 กลับโหมดเดิน (Tab)' : '🖱 ใช้เมาส์ (Tab)'; }
+function toggleMouse() {
+  if (touchOn || readerOpen) return;
+  if (mouseMode) { controls.lock(); return; }
+  setMouse(true); $('start').style.display = 'none'; if (controls.isLocked) controls.unlock(); flash('โหมดเมาส์: คลิกของได้เลย · ลากเมาส์เพื่อหันมอง · Tab กลับโหมดเดิน');
+}
+function leaveStore() { setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock(); if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+$('mousebtn').addEventListener('click', e => { e.stopPropagation(); toggleMouse(); });
+$('exitbtn').addEventListener('click', e => { e.stopPropagation(); leaveStore(); });
+renderer.domElement.addEventListener('mousedown', e => { if (mouseMode && e.button === 0) mDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
+addEventListener('mousemove', e => {
+  mNdc = { x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 };
+  if (!mouseMode || !mDrag) return;
+  const dx = e.clientX - mDrag.x, dy = e.clientY - mDrag.y; mDrag.x = e.clientX; mDrag.y = e.clientY;
+  if (held && !held.carry) { if (held.dir > 0) { held.ry += dx * 0.01; held.rx += dy * 0.01; } return; }
+  eul.setFromQuaternion(camera.quaternion); eul.y -= dx * 0.004; eul.x = Math.max(-1.45, Math.min(1.45, eul.x - dy * 0.004)); camera.quaternion.setFromEuler(eul); camQ.copy(camera.quaternion);
+});
+addEventListener('mouseup', e => { if (!mouseMode || !mDrag) return; const d = mDrag; mDrag = null; if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) tapPick(mNdc); });
 controls.addEventListener('unlock', () => {
-  if (readerOpen) return;
+  if (readerOpen || mouseMode) return;
   if (held?.carry) carry(false);
   // the browser drops pointer lock while it switches to/from full screen: that is not the visitor leaving, so re-lock on the next click
   if (performance.now() - fsSwitchT < 800 && document.fullscreenElement) { status('คลิกเพื่อเดินต่อ'); $('start').style.display = 'grid'; return; }
@@ -582,6 +619,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').style.display = 'none'; $('tPick').textContent = '✋ หยิบ'; }
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
+  if (gacha.open) { closeGacha(); return; }
   if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; }
   if (prodSel) { closeProd(); return; }
   const hit = aimed(); if (hit) pickUp(hit); else { const P = prodAimed(); if (P) showProd(P); }
@@ -593,7 +631,7 @@ controls.addEventListener('change', () => { if (held && !held.carry) camera.quat
 // ---------- touch: Roblox-style thumbstick wherever the left thumb lands, drag elsewhere to look, tap to pick up ----------
 let touchOn = false, jumpT = -1;
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, look = { id: null }, eul = new THREE.Euler(0, 0, 0, 'YXZ'), JR = 56;
-const jump = () => { if (jumpT < 0 && !held) jumpT = 0; };
+const jump = () => { if (crouch) return duck(); if (jumpT < 0 && !held) jumpT = 0; };
 function startTouch() {
   music.start(); touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
   if (document.fullscreenEnabled && !document.fullscreenElement)
@@ -626,7 +664,7 @@ const endPointer = tap => e => {
 };
 addEventListener('pointerup', endPointer(true)); addEventListener('pointercancel', endPointer(false));
 joyAt(90, innerHeight - 110); addEventListener('resize', () => { if (joy.id === null) joyAt(90, innerHeight - 110); });
-$('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tMenu').onclick = stopTouch;
+$('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tDuck').onclick = duck; $('tMenu').onclick = stopTouch;
 $('tMap').onclick = () => { $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block'; };
 $('info').addEventListener('click', e => {
   const a = e.target.dataset?.a; if (!a || !held) return;
@@ -678,6 +716,7 @@ const zoneOf = (x, y) => { let best = null, bd = 9; for (const f of LAY.fixtures
 
 // ---------- floors: stairs up to the glass mezzanine ----------
 const ST = LAY.stairs, MZ = LAY.mezz, SEATS = LAY.seats || [], STALLS = LAY.stalls || [], LADDERS = LAY.ladders || [];
+let crouch = false;   // X: crouch to see the bottom shelf
 let lvl = 0, floorZ = 0, eyeH = 1.6, curEye = 1.6, sit = null, ladder = null, food = null, ctx = null, menuOpen = null;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const inStair = (x, y) => !!ST && x > ST.x0 && x < ST.x1 && y > ST.y0 && y < ST.y1 + 0.3;
@@ -706,7 +745,8 @@ for (let k = 0; k < 14; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.
 
 // ---------- seats ----------
 function doSit(i) { const [x, y, a] = SEATS[i], p = camera.position; sit = { i, from: [p.x, p.z] }; p.x = x; p.z = -y; eyeH = 1.12; vel.set(0, 0, 0); face(a, -0.45); }
-function standUp() { const p = camera.position; [p.x, p.z] = sit.from; sit = null; eyeH = 1.6; }
+function standUp() { const p = camera.position; [p.x, p.z] = sit.from; sit = null; eyeH = crouch ? 0.85 : 1.6; }
+function duck() { if (sit || ladder) return; crouch = !crouch; eyeH = crouch ? 0.85 : 1.6; $('tDuck').textContent = crouch ? '⬆ ยืน' : '⬇ ย่อ'; }
 
 // ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
 const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
@@ -719,6 +759,47 @@ function earn(dt, browsing) {
   showWallet(browsing);
 }
 showWallet(false);
+// ---------- blind boxes: buy one with play money, shake it, open it: a random figure of that series ----------
+const BB_TH = { bb_chiikawa: 'ชิอิคาวะ', bb_bleach: 'บลีช', bb_eva: 'อีวานเกเลียน', bb_pokemon: 'โปเกมอน', bb_sanrio: 'ซานริโอ', bb_jump: 'อนิเมะโชเน็น', bb_more: 'อนิเมะอื่น ๆ' };
+function zoneOfIdx(i) { for (const [z, [a, n]] of Object.entries(MALL?.zones || {})) if (i >= a && i < a + n) return z; return null; }
+function boxPrice(p) { return Math.max(390, Math.round(+p * 1.25 / 10) * 10 - 1); }   // a little above the shop's price, as asked
+const bbCol = () => JSON.parse(localStorage.getItem('bbcol') || '{}');
+function pull(zone) {   // 3% secret (the dearest few of the series), 17% rare, else any of the rest
+  const [a, n] = MALL.zones[zone], ids = [...Array(n).keys()].map(k => a + k).sort((x, y) => MALL.items[y][1] - MALL.items[x][1]);
+  const ns = Math.max(1, Math.round(n * 0.05)), nr = Math.max(1, Math.round(n * 0.2)), r = Math.random();
+  const [tier, pool] = r < 0.03 ? ['secret', ids.slice(0, ns)] : r < 0.2 ? ['rare', ids.slice(ns, ns + nr)] : ['normal', ids.slice(ns + nr)];
+  const p = pool.length ? pool : ids; return { idx: p[Math.floor(Math.random() * p.length)], tier };
+}
+function buyBox(zone, price) {
+  if (wallet < price) { flash(`เงินในเกมไม่พอ: กล่องละ ฿${price.toLocaleString()} มี ฿${wallet.toLocaleString()} · เดินเลือกดูสินค้าเพื่อสะสมเงิน`); return; }
+  wallet -= price; localStorage.setItem('wallet', wallet); showWallet(false); closeProd();
+  const got = pull(zone), col = bbCol(); col[got.idx] = (col[got.idx] || 0) + 1; localStorage.setItem('bbcol', JSON.stringify(col));
+  localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + price);
+  Object.assign(gacha, { open: true, zone, price }); clearTimeout(gacha.t);
+  const it = MALL.items[got.idx], el = $('gacha'), TIER = { normal: ['ธรรมดา', ''], rare: ['หายาก ★', 'rare'], secret: ['ซีเคร็ต ★★★', 'secret'] }[got.tier];
+  el.innerHTML = `<div class="gbox shake"><div class="glid"></div><b>?</b><span>${esc(BB_TH[zone] || '')}</span></div>
+    <div class="gwin ${TIER[1]}"><div class="gtier">${TIER[0]}</div><img src="${esc(it[2])}?width=500" alt=""><b>${esc(it[0])}</b>
+    <small>${col[got.idx] > 1 ? `ได้ตัวนี้ซ้ำ (มี ${col[got.idx]} ตัว)` : 'ตัวใหม่! เก็บเข้าคอลเลกชันแล้ว'} · เหลือเงิน ฿${wallet.toLocaleString()}</small>
+    <div class="gbtn"><button data-g="again">🎁 เปิดอีกกล่อง ฿${price.toLocaleString()}${touchOn ? '' : ' (B)'}</button><button data-g="col">📦 คอลเลกชัน${touchOn ? '' : ' (I)'}</button><button data-g="close">✓ ปิด${touchOn ? '' : ' (E)'}</button></div></div>`;
+  el.style.display = 'grid'; el.classList.remove('opened');
+  gacha.t = setTimeout(() => el.classList.add('opened'), 1500);   // shake, then the lid flies off
+}
+function closeGacha() { gacha.open = false; clearTimeout(gacha.t); $('gacha').style.display = 'none'; }
+function toggleCollection() {
+  const el = $('bbcol'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
+  const col = bbCol(), ids = Object.keys(col).map(Number), total = ids.reduce((s, i) => s + col[i], 0);
+  el.innerHTML = `<b>📦 คอลเลกชันกล่องสุ่มของฉัน</b> · ${ids.length} แบบ ${total} ตัว · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} <button data-g="colx">✕</button>
+    <div class="cgrid">${ids.length ? ids.map(i => `<div title="${esc(MALL.items[i][0])}"><img src="${esc(MALL.items[i][2])}?width=200" alt="" loading="lazy">${col[i] > 1 ? `<i>×${col[i]}</i>` : ''}<span>${esc(MALL.items[i][0].slice(0, 40))}</span></div>`).join('') : '<p>ยังไม่มี · ไปร้านกล่องสุ่มชั้น 2 แล้วคลิกที่สินค้า</p>'}</div>`;
+  el.style.display = 'block';
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest?.('[data-g]')?.dataset.g; if (!g) return; e.stopPropagation();
+  if (g === 'buy' && prodSel?.zone) buyBox(prodSel.zone, prodSel.price);
+  else if (g === 'again') buyBox(gacha.zone, gacha.price);
+  else if (g === 'close') closeGacha();
+  else if (g === 'col') { closeGacha(); toggleCollection(); }
+  else if (g === 'colx') toggleCollection();
+}, true);
 // the visitor's own local time, like the clock above a mall corridor
 const tickClock = () => { const d = new Date(); $('clock').textContent = '🕒 ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' + d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); };
 tickClock(); setInterval(tickClock, 5000);
@@ -937,18 +1018,19 @@ renderer.setAnimationLoop(() => {
   const p = camera.position;
   const ch = hallAt(p.x, -p.z);
   for (const m of bookMeshes) {   // same hall: up to 22 m (further shelves cost frame spikes for a few pixels); another hall (seen through a door or shop window): 12 m; 3 m bands stop blinking at the edge
-    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = Q.far[m.userData.hall === ch ? 0 : 1];
+    // books are all on floor 3: from inside a lower-floor shop they are behind its ceiling, so drawing them only costs frame time (and resolution drops)
+    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = fl && ch >= 0 ? -9 : Q.far[m.userData.hall === ch ? 0 : 1];
     if (m.visible && d > far) m.visible = false; else if (!m.visible && d < far - 3) m.visible = true;
     if (d < far + 4) { for (const sh of m.material.userData.sheets) if (sh) wantSheet(sh, clock.elapsedTime); for (const z of m.userData.zones) ensureInfo(z); }   // fetch a little before it comes into view
   }
   if ((dropT += dt) > 5) { dropT = 0; dropSheets(clock.elapsedTime); }
   if ((coverT += dt) > 0.2) { coverT = 0; updateCovers(); }
   // browsing pays: a book in your hands, or a shelf right in front of you (seen in the last second), while the store is in use
-  if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
+  if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn || mouseMode) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
   if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
   const jumpOff = jumpT >= 0 ? 0.42 * Math.sin(Math.PI * jumpT) : 0;
-  if ((controls.isLocked || touchOn) && (!held || held.carry)) {
-    const sp = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92 ? 3.4 : 1.7);
+  if ((controls.isLocked || touchOn || mouseMode) && (!held || held.carry)) {
+    const sp = crouch ? 0.9 : (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92 ? 3.4 : 1.7);
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     if (sit) { if (Math.hypot(f, r) > 0.6 && !menuOpen) standUp(); }
     else if (ladder) {   // forward/back climbs, left/right rolls the ladder along the wall
@@ -970,7 +1052,7 @@ renderer.setAnimationLoop(() => {
     }
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
-      hoverT = 0; const a = held ? null : aimed(), P = held || a || fl === 0 && !laneAt(p.x, -p.z) ? null : prodAimed();
+      hoverT = 0; const at = mouseMode ? mNdc : undefined, a = held ? null : aimed(at), P = held || a || fl === 0 && !laneAt(p.x, -p.z) ? null : prodAimed(at);
       $('hover').textContent = a ? (a.slot.it.t ?? '').slice(0, 70) : P ? `${P.it[0].slice(0, 60)} · ฿${Number(P.it[1]).toLocaleString()}` : ''; aimingT = a || P ? clock.elapsedTime : aimingT;
       if (fl || laneAt(p.x, -p.z) || (p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
       if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
@@ -1003,4 +1085,4 @@ status(`พร้อมแล้ว · ${placed.size.toLocaleString()} ราย
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
-window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes };
+window.__dbg = { scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
