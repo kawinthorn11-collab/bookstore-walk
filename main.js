@@ -830,11 +830,15 @@ const shopOfZone = z => BB_TH[z] ? 'blindbox' : ZONE_SHOP[z] || 'sport';
 // counters (Blender x, y, floor z): along = the counter's long axis, s = which way the staff stand from it (they face the other way)
 const F2Z = FLOORS[1]?.z ?? -5.6, F1Z = FLOORS[2]?.z ?? -11.2;
 const COUNTERS = [
-  ...[[-4.2, 0.9], [16, 0.9], [-14.6, 1.0], [52.2, 1.4]].map(([x, y]) => ({ shop: 'books', x, y, fz: 0, len: 2.4, along: 'x', s: [0, -1], off: 0.62 })),   // against the front wall: staff between it and the counter
+  // every till stands on open floor (checked against shelves, pillars, seats and walls), never in an aisle
+  { shop: 'books', x: 27, y: 28.25, fz: 0, len: 2.4, along: 'y', s: [-1, 0], build: true },
+  { shop: 'books', x: -18.75, y: 36.75, fz: 0, len: 2.4, along: 'x', s: [0, -1], build: true },
+  { shop: 'books', x: 46, y: 3, fz: 0, len: 2.4, along: 'y', s: [1, 0], build: true },
   { shop: 'sport', x: 9.0, y: 9.4, fz: F2Z, len: 2.4, along: 'x', s: [0, 1] },
   { shop: 'blindbox', x: -6.5, y: -8.0, fz: F2Z, len: 3.0, along: 'x', s: [0, 1] },
-  ...[['denim', 13.75, F2Z], ['western', 37.75, F2Z], ['casual', -34.25, F1Z], ['lifestyle', -4.25, F1Z]].map(([shop, x, fz]) => ({ shop, x, y: 1.75, fz, len: 2.4, along: 'x', s: [0, 1], build: true })),
-  ...[['toy', -31.3], ['paper', -24.85], ['char', -18.2], ['gift', -11.85], ['home', 58]].map(([shop, x]) => ({ shop, x, y: -7, fz: 0, len: 1.0, along: 'y', s: [1, 0], build: true })),
+  ...[['denim', 15, F2Z], ['western', 39, F2Z], ['casual', -33, F1Z], ['lifestyle', -3, F1Z]].map(([shop, x, fz]) => ({ shop, x, y: 1.75, fz, len: 2.4, along: 'x', s: [0, -1], build: true })),
+  // the small shops have no free floor: a cashier with a handheld card machine stands tucked behind the right door pier, no counter
+  ...[['toy', -30.9], ['paper', -24.55], ['char', -18.0], ['gift', -11.55], ['home', 57.9]].map(([shop, x]) => ({ shop, x, y: -6.45, fz: 0, len: 1.0, along: 'x', s: [0, 1], off: 0, mini: true })),
 ];
 // the shop's bag, drawn: kraft or white paper with a printed band, or a glossy plastic carrier
 const bagCanvas = {};
@@ -895,12 +899,13 @@ COUNTERS.forEach((C, k) => {
     body.position.copy(B(C.x, C.y, C.fz + 0.5)); topM.position.copy(B(C.x, C.y, C.fz + 1.02)); scene.add(body, topM);
     if (fi >= 0) FLOORS[fi].solids.push([C.x - w / 2 - 0.05, C.y - d / 2 - 0.05, C.x + w / 2 + 0.05, C.y + d / 2 + 0.05]);
   }
+  const off = C.off ?? 0.75, sx = C.x + C.s[0] * off, sy = C.y + C.s[1] * off;
+  const fig = staffFigure(S_.col, k); fig.scale.setScalar(1.08); fig.position.copy(B(sx, sy, C.fz)); fig.userData.face0 = Math.atan2(C.s[0], -C.s[1]); fig.rotation.y = fig.userData.face0;   // facing away from the wall, toward customers
+  scene.add(fig); Object.assign(C, { fig, sx, sy, greet: 0, say: null, sayT: 0, male: k % 3 === 1 });
+  if (C.mini) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.14), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); h.position.set(0.22, 1.0, -0.28); fig.add(h); return; }   // handheld card machine
   const pos = B(C.x + (ax ? C.len * 0.25 : 0), C.y + (ax ? 0 : C.len * 0.2), C.fz + 1.04);
   const pos2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.16), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); pos2.position.copy(pos); scene.add(pos2);
   const stack = shopBagMesh(C.shop, 0.7); stack.position.copy(B(C.x - (ax ? C.len * 0.3 : 0), C.y - (ax ? 0 : C.len * 0.25), C.fz + 1.04)); stack.rotation.y = ax ? 0 : Math.PI / 2; scene.add(stack);
-  const off = C.off || 0.75, sx = C.x + C.s[0] * off, sy = C.y + C.s[1] * off;
-  const fig = staffFigure(S_.col, k); fig.scale.setScalar(1.08); fig.position.copy(B(sx, sy, C.fz)); fig.userData.face0 = Math.atan2(C.s[0], -C.s[1]); fig.rotation.y = fig.userData.face0;   // facing away from the wall, toward customers
-  scene.add(fig); Object.assign(C, { fig, sx, sy, greet: 0, say: null, sayT: 0, male: k % 3 === 1 });
 });
 const pol = C => C.male ? 'ครับ' : 'ค่ะ';
 function say(C, text, sec = 3) { if (C.say) { C.fig.remove(C.say); C.say.material.map.dispose(); C.say.material.dispose(); } C.say = bubble(text); C.say.position.y = 2.05; C.fig.add(C.say); C.sayT = sec; }
