@@ -4,7 +4,9 @@
 // sit or eat, and their starred products.
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
-const SEND_HZ = 10, CAP = 20, APP = 'kawinthorn11-collab/bookstore-walk';
+const SEND_HZ = 10, CAP = 20;
+const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
+const APP = 'kawinthorn11-collab/bookstore-walk' + (localPreview ? '/preview-' + location.port : '');
 // the shop's admin (admin.html): Trystero verifies this userId's signature, so only the holder of its key can give money, kick or ban
 const ADMINS = ['J8GAmjwlW12cDS6uzSNqLw'];
 
@@ -97,7 +99,7 @@ function remove(id) {
   setPins(p, []); setShow(p, -1, -1); window.__dbg.scene.remove(p.obj); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
   peers.delete(id); toast(`${p.name} ออกไปแล้ว`); count();
 }
-function leaveAll() { const old = room; room = null; for (const id of [...peers.keys()]) remove(id); old?.leave(); count(); }
+function leaveAll() { const old = room; room = null; window.__market?.disconnect(); for (const id of [...peers.keys()]) remove(id); old?.leave(); count(); }
 const count = () => { $('mp').textContent = room ? `👥 ออนไลน์ ${peers.size + 1} คน${roomNo > 1 ? ` (ห้อง ${roomNo})` : ''}${peers.size ? ' · ' + [...peers.values()].map(p => p.name).join(', ') : ''}` : ''; };
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; }, 3500); }
@@ -110,6 +112,7 @@ async function join(n) {
   const kicked = +localStorage.getItem('kickedUntil') || 0;
   if (kicked > Date.now()) { toast('แอดมินเชิญออกจากห้องออนไลน์ชั่วคราว — เดินเล่นคนเดียวได้ตามปกติ'); return; }
   roomNo = n; room = joinRoom({ appId: APP, use: [roles({ admins: ADMINS })] }, 'lobby-' + n);
+  window.__market?.connect(room);
   const isAdmin = id => room.getRoles?.(id)?.includes('admin');
   const adm = room.makeAction('adm', { roles: ['admin'] });
   adm.onMessage((d, { userId }) => {   // only verified admins get through (checked again here)
@@ -124,7 +127,7 @@ async function join(n) {
     removed ? remove(userId) : upsert(userId, s); });
   count();
   // a full room (20 already there) sends us on to the next one
-  setTimeout(() => { if (peers.size >= CAP && room) { const old = room; room = null; for (const id of [...peers.keys()]) remove(id); old.leave(); join(n + 1); } }, 4000);
+  setTimeout(() => { if (peers.size >= CAP && room) { leaveAll(); join(n + 1); } }, 4000);
 }
 let last = 0; const e = new THREE.Euler();
 (function loop(t) {   // send my state ~10x a second; ease everyone else toward theirs every frame

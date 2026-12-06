@@ -13,6 +13,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js';
+import { createMarket } from './market.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -74,10 +75,10 @@ const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.03;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.18;
-scene.add(new THREE.HemisphereLight(0xffe9cf, 0x3a2617, 0.55));
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.28;
+scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 70);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -104,7 +105,7 @@ const LIGHT_GLSL = `
       }
       break;   // grids don't overlap: only the hall we're in
     }
-    return acc * vec3(1.0, 0.8, 0.58);
+    return acc * vec3(1.0, 0.88, 0.73);
   }`;
 function lit(mat, extra, perVertex = false) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
@@ -444,7 +445,7 @@ gltf.scene.traverse(o => {
 });
 const roomMeshes = [];
 for (const { m, gs } of groups.values()) {
-  if (m.name.startsWith('american_walnut')) m.color.setRGB(1.0, 0.7, 0.5);
+  if (m.name.startsWith('american_walnut')) m.color.setRGB(0.9, 0.8, 0.69);
   if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
   if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
   if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x4a4440); }   // bounce light on the manga hall ceiling
@@ -469,8 +470,53 @@ uniform vec3 uBoard;`)
   } else lit(m);
   const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
   if (!geo) { console.warn('merge failed', m.name); continue; }
-  const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; scene.add(mesh); roomMeshes.push(mesh);
+  const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; mesh.receiveShadow = !m.transparent; scene.add(mesh); roomMeshes.push(mesh);
 }
+
+const showcasePosition = B(-4, -7.3, 1);
+const nearShowcase = (x, y) => Math.abs(floorZ) < 0.4 && Math.abs(x + 4) < 2.2 && y >= -7.02 && y < -4.75;
+const showcase = await new GLTFLoader().loadAsync('./showcase.glb').then(g => g.scene).catch(err => {
+  console.error('Could not load showcase', err);
+  return null;
+});
+if (showcase) {
+  showcase.traverse(o => {
+    if (!o.isMesh) return;
+    lit(o.material);
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 560; signCanvas.height = 100;
+  const g = signCanvas.getContext('2d');
+  g.fillStyle = '#173e35'; g.fillRect(0, 0, 560, 100);
+  g.strokeStyle = '#c9aa71'; g.lineWidth = 3; g.strokeRect(6, 6, 548, 88);
+  g.fillStyle = '#fff3d4'; g.font = '600 49px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('ตู้โชว์ผู้เล่น', 280, 52);
+  const signTexture = new THREE.CanvasTexture(signCanvas);
+  signTexture.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.39, 0.25), new THREE.MeshBasicMaterial({ map: signTexture }));
+  sign.position.copy(B(-4, -7.214, 1.93));
+  sign.rotation.y = Math.PI;
+  sign.layers.set(1);
+  showcase.add(sign);
+  scene.add(showcase);
+  LAY.solids.push([-5.39, -7.69, -2.61, -6.91]);
+}
+const displayLight = new THREE.SpotLight(0xffe5c4, 36, 7, 0.54, 0.44);
+displayLight.position.copy(B(-4.3, -6.7, 3.0));
+displayLight.target.position.copy(showcasePosition);
+displayLight.shadow.mapSize.set(1024, 1024);
+displayLight.shadow.camera.near = 0.3;
+displayLight.shadow.camera.far = 5;
+displayLight.shadow.normalBias = 0.018;
+displayLight.shadow.autoUpdate = false;
+displayLight.shadow.needsUpdate = true;
+scene.add(displayLight, displayLight.target);
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = gfxName !== 'low';
+displayLight.castShadow = renderer.shadowMap.enabled;
 console.log('room draw calls', roomMeshes.length);
 
 // ---------- walking + collisions ----------
@@ -483,6 +529,7 @@ const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
 addEventListener('keydown', e => {
+  if (document.getElementById('market').open) return;
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
@@ -950,12 +997,15 @@ function openPay(C) {
   $('pay').style.display = 'grid';
 }
 function closePay() { payC = null; $('pay').style.display = 'none'; }
+let checkoutBox = null;
 function payNow() {
   const C = payC; if (!C) return; const due = cart.filter(i => i.shop === C.shop), total = cartTotal(C.shop), S_ = SHOPS[C.shop];
+  if (!due.length) return;
   if (wallet < total) { say(C, `เงินไม่พอ${pol(C)} ขาดอีก ฿${(total - wallet).toLocaleString()}`, 4); $('pay').querySelector('.staff').textContent = `🧑‍💼 พนักงาน: “ขอโทษนะ${pol(C)} ยอดเงินในเกมไม่พอ ขาดอีก ฿${(total - wallet).toLocaleString()} — วางบางชิ้นคืน หรือเดินเลือกดูสินค้าสะสมเงินก่อน${pol(C)}”`; return; }
   wallet -= total; localStorage.setItem('wallet', wallet); showWallet(false); localStorage.setItem('bbspent', +(localStorage.getItem('bbspent') || 0) + total);
   for (const i of due) { addToBag(i.key, i.t, i.img, i.pr); cart.splice(cart.indexOf(i), 1); }
   const boxes = due.filter(i => i.zone).length;
+  checkoutBox = due.find(i => i.zone)?.zone ?? null;
   carrying = C.shop; if (guide?.till) endGuide(); updateHand(); showCart(); showCtx();
   const bagImg = S_.img || drawBag(C.shop).toDataURL();
   say(C, `ห่อใส่ถุงให้นะ${pol(C)}`, 2.5); C.wrapT = 1.6;
@@ -1034,7 +1084,7 @@ document.addEventListener('click', e => {
   else if (g === 'colx') toggleCollection();
   else if (g === 'paynow') payNow();
   else if (g === 'payx') closePay();
-  else if (g === 'openbox') { closePay(); openNextBox(); }
+  else if (g === 'openbox') { closePay(); if (checkoutBox) openNextBox(checkoutBox); }
   else if (g === 'cartx') { cart.length = 0; if (guide?.till) endGuide(); updateHand(); showCart(); flash('วางของคืนชั้นแล้ว'); }
   else if (g.startsWith('open:')) { toggleCollection(); openNextBox(g.slice(5)); }
   else if (g === 'bookbuy') buyBook();
@@ -1154,6 +1204,7 @@ function findCtx(x, y) {
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
   const C = cart.length && atCounter(x, y); if (C) { const n = cart.filter(i => i.shop === C.shop).length; if (n) return { k: 'pay', C, t: `💳 จ่ายเงิน ${n} ชิ้น ฿${cartTotal(C.shop).toLocaleString()}` }; }
   if (lvl || inStair(x, y) || laneAt(x, y)) return null;
+  if (nearShowcase(x, y)) return { k: 'showcase', t: '🛍 เปิดตู้โชว์ผู้เล่น' };
   const st = fl ? null : STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
   let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy, , sz = 0], i) => { const d = Math.hypot(sx - x, sy - y); if (sz === curFZ && d < bd) { bd = d; bi = i; } });
   if (bi >= 0) return { k: 'sit', i: bi, t: '🪑 นั่ง' };
@@ -1171,6 +1222,7 @@ function doCtx() {
   else if (ctx.k === 'eat') eat(); else if (ctx.k === 'stand') standUp(); else if (ctx.k === 'sit') doSit(ctx.i);
   else if (ctx.k === 'order') openMenu(ctx.st);
   else if (ctx.k === 'pay') openPay(ctx.C);
+  else if (ctx.k === 'showcase') $('market-button').click();
   else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
   else if (ctx.k === 'down') { ladder = null; eyeH = crouch ? 0.85 : 1.6; ladderMesh.visible = false; }
   showCtx();
@@ -1219,7 +1271,7 @@ function renderAO() {
     const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt); aoCam = camera.clone(); aoCam.layers.set(0);
     composer.addPass(new RenderPass(scene, camera));
-    const ao = new GTAOPass(scene, aoCam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.5, thickness: 1, scale: 1.25, samples: 12 }); ao.blendIntensity = 0.85;
+    const ao = new GTAOPass(scene, aoCam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.27, distanceExponent: 1.6, thickness: 0.55, scale: 1.05, samples: 16 }); ao.blendIntensity = 0.63;
     composer.addPass(ao); composer.addPass(new OutputPass());
     for (const m of roomMeshes) if (m.material.transparent) m.layers.set(1);
     for (const m of prodMeshes) m.layers.set(1);
@@ -1233,6 +1285,8 @@ function setGfx(name) {
   const nq = GFX[name]; localStorage.setItem('gfx', name);
   if (nq.half !== Q.half) { location.reload(); return; }   // a different atlas size: start again with it
   gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; renderer.setPixelRatio(pr);
+  renderer.shadowMap.enabled = displayLight.castShadow = name !== 'low';
+  displayLight.shadow.needsUpdate = true;
   for (const sh of sheets.values()) if (sh.tex) { sh.tex.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); sh.tex.needsUpdate = true; }
   gfxLabel(); flash(`กราฟิก: ${Q.th}`);
 }
@@ -1252,7 +1306,8 @@ let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT
 let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX;
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
-  if (slowT > 1.0 && pr > 0.6) { pr = Math.max(0.6, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
+  const minimum = Math.min(PR_MAX, gfxName === 'low' ? 0.7 : 0.95);
+  if (slowT > 1.0 && pr > minimum) { pr = Math.max(minimum, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
   // never step back up: switching resolution up and down mid-walk flashes the whole picture
 }
 // ---------- search (/ or 🔍): books on display and mall products, with a category list; pick one and a glowing beacon shows the way ----------
@@ -1261,11 +1316,13 @@ const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{
 const grams = s => { const g = new Set(), w = s.replace(/ /g, ''); for (let i = 0; i < w.length - 1; i++) g.add(w.substr(i, 2)); return g; };
 let SIDX = null;   // [{ k: 'b'|'p', n, t, v, z, s: normalised text }]
 let sLoad = null;
-const searchIndex = () => sLoad ||= loadIndex();   // one load, however many callers
+const searchIndex = () => sLoad ||= loadIndex().catch(err => { sLoad = null; throw err; });
 async function loadIndex() {
   const SIDX_ = [];
-  const B_ = await fetch('./search.json').then(r => r.json()).catch(() => null);
-  let n = 0; if (B_) B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX_.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
+  const response = await fetch('./search.json');
+  if (!response.ok) throw new Error('Search index HTTP ' + response.status);
+  const B_ = await response.json();
+  let n = 0; B_.n.forEach((dn, i) => { n += dn; if (placed.has(n)) SIDX_.push({ k: 'b', n, t: B_.t[i], v: B_.v[i], z: items[n].z, s: norm(B_.t[i] + ' ' + B_.v[i]) }); });
   const seen = new Set();
   for (const m of prodMeshes) for (const o of m.userData.list) if (!o.ad && !seen.has(o.idx)) { seen.add(o.idx); const it = MALL.items[o.idx]; SIDX_.push({ k: 'p', n: o.idx, t: it[0], v: it[4] || '', z: zoneOfIdx(o.idx), pr: it[1], s: norm(it[0] + ' ' + (it[4] || '')) }); }
   const sel = $('scat'), zs = [...new Set(SIDX_.map(r => r.z))];
@@ -1313,7 +1370,7 @@ function openSearch() {
   const el = $('search'); if (el.style.display === 'block') return closeSearch();
   if (controls.isLocked) toggleMouse();
   el.style.display = 'block'; $('sq').focus(); $('sres').innerHTML = '<p>กำลังเตรียมรายการ…</p>';
-  searchIndex().then(runSearch);
+  searchIndex().then(runSearch).catch(() => { $('sres').innerHTML = '<p>โหลดรายการไม่สำเร็จ ปิดแล้วเปิดค้นหาใหม่เพื่อลองอีกครั้ง</p>'; });
 }
 function closeSearch() { $('search').style.display = 'none'; $('sq').blur(); }
 let sT;
@@ -1429,4 +1486,86 @@ status(`พร้อมแล้ว · ${placed.size.toLocaleString()} ราย
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '', sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
+const displayCards = [-4.9, -4, -3.1].map(x => {
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.59), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  card.position.copy(B(x, -7.27, 1.14));
+  card.rotation.y = Math.PI;
+  card.layers.set(1);
+  card.visible = false;
+  scene.add(card);
+  return card;
+});
+function paintShowcase(rows) {
+  displayCards.forEach((card, i) => {
+    const row = rows[i];
+    const signature = row ? JSON.stringify([row.id, row.price, row.title, row.img]) : '';
+    if (card.userData.signature === signature) return;
+    card.userData.signature = signature;
+    card.material.map?.dispose();
+    card.material.map = null;
+    card.visible = !!row && !!showcase;
+    if (!row) return;
+    const c = document.createElement('canvas');
+    c.width = 320; c.height = 400;
+    const g = c.getContext('2d');
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const draw = img => {
+      if (card.material.map !== texture) return;
+      g.fillStyle = '#173e35'; g.fillRect(0, 0, 320, 400);
+      if (img) {
+        const scale = Math.min(280 / img.width, 285 / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        g.drawImage(img, (320 - w) / 2, (305 - h) / 2, w, h);
+      }
+      g.fillStyle = '#fff0d1'; g.textAlign = 'center'; g.font = '24px sans-serif';
+      g.fillText(row.title, 160, img ? 336 : 190, 284);
+      g.font = 'bold 28px sans-serif';
+      g.fillText('฿' + row.price.toLocaleString(), 160, 374);
+      texture.needsUpdate = true;
+    };
+    card.material.map = texture;
+    card.material.needsUpdate = true;
+    draw();
+    if (row.img) {
+      const image = new Image();
+      image.crossOrigin = 'anonymous'; image.referrerPolicy = 'no-referrer';
+      image.onload = () => draw(image); image.src = row.img;
+    }
+  });
+}
+function marketMoney(change) {
+  if (!Number.isSafeInteger(wallet + change) || wallet + change < 0) return false;
+  wallet += change;
+  localStorage.setItem('wallet', wallet);
+  showWallet(false);
+  return true;
+}
+const market = createMarket({
+  bag, debit: amount => marketMoney(-amount), refund: marketMoney,
+  receive: addToBag, paint: paintShowcase,
+  name: () => ($('pname').value.trim() || 'ผู้มาเยือน').slice(0, 20),
+  sell(key, amount) {
+    if (!(bag[key]?.[0] > 0) || !marketMoney(amount)) return false;
+    if (--bag[key][0] === 0) delete bag[key];
+    saveBag();
+    if (showing === key && !bag[key]) setShowing(null);
+    return true;
+  },
+  locate() {
+    if (nearShowcase(camera.position.x, -camera.position.z)) {
+      if (guide?.showcase) endGuide();
+      return true;
+    }
+    guideToPoint('ตู้โชว์ผู้เล่น · ชั้น 3', B(-4, -6.1, 1), 0, 'showcase');
+    flash('เดินตามลูกศรไปที่ตู้โชว์ แล้วกดปุ่มตู้โชว์ผู้เล่นอีกครั้ง');
+    return false;
+  },
+  open() {
+    if (controls.isLocked) toggleMouse();
+    for (const k of Object.keys(keys)) keys[k] = false;
+  }
+});
+window.__market = market;
 window.__dbg = { SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };

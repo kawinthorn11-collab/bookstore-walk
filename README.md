@@ -14,3 +14,5 @@ plus a mall corridor with a patterned marble floor and six more shops (toys, sta
 - Everyone who opens the site walks the same store (up to 20 per room, then the next room): figures with name tags, the book each one holds, who is sitting and eating, their starred products (peer-to-peer WebRTC via Trystero, no server).
 - Every title has one place on the shelves; series stand together in volume order; when a zone has more shelf than titles, a title gets a few copies side by side.
 - Room modelled in Blender with Poly Haven CC0 assets. The first version is at /v1/.
+- The player showcase is on level 3 near the entrance. Follow the 🛍 button, then open the cabinet to display up to three purchased items, set prices, or make offers. Listings and purchases use play money. Buyers and sellers need to be online in the same room to trade. If a purchase is awaiting confirmation, retry it from the cabinet when the seller is back online.
+- Edit the cabinet in `showcase.blend` and export it to `showcase.glb`. To regenerate both files from the procedural source, run `blender -b --python build_showcase.py`.
