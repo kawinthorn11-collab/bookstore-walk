@@ -41,6 +41,13 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 0, coverR: 0, aniso: 4 },
   medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 16, coverR: 2.6, aniso: 8 },
   high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 60, coverR: 4.5, aniso: 16, ao: true } };
+// phones: medium/high keep the half-size atlases, a lower render scale and no AO; full-size textures run an iPhone out of memory (Safari kills the tab)
+if (TOUCH) { Object.assign(GFX.medium, { pr: 1.0, half: true, covers: 8, aniso: 4 }); Object.assign(GFX.high, { pr: 1.25, half: true, covers: 20, aniso: 8, ao: false }); }
+// crash guard: 'gfxRun' is cleared whenever the page is left normally; still set at start = the last visit died (out of memory) -> back to low
+if (localStorage.getItem('gfxRun') && localStorage.getItem('gfx') && localStorage.getItem('gfx') !== 'low') { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); }
+localStorage.setItem('gfxRun', '1');
+addEventListener('pagehide', () => localStorage.removeItem('gfxRun'));
+document.addEventListener('visibilitychange', () => { if (document.hidden) localStorage.removeItem('gfxRun'); else localStorage.setItem('gfxRun', '1'); });
 let gfxName = GFX[localStorage.getItem('gfx')] ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
@@ -1081,6 +1088,7 @@ renderer.setAnimationLoop(() => {
   }
   if (Q.ao) renderAO(); else renderer.render(scene, camera);
 });
+if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
