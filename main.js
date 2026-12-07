@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -224,7 +225,7 @@ ${lighting.glsl}`)
 // Spine and cover sheets (4096² KTX2, half size on phones) are grouped by zone and loaded only while shelves that use them are in view;
 // until a sheet arrives, its books show their own spine/cover colour.
 const texLoader = new THREE.TextureLoader();
-const ktx = new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/').detectSupport(renderer);
+const ktx = new KTX2Loader().setTranscoderPath('./vendor/three/examples/jsm/libs/basis/').detectSupport(renderer);
 const SPL = Math.floor(S / SW) * Math.floor(S / SH), CPL = Math.floor(S / CW) * Math.floor(S / CH);
 const cellS = n => { const l = Math.floor(n / SPL), k = n % SPL, cols = Math.floor(S / SW); return [l, (k % cols) * SW / S, 1 - (Math.floor(k / cols) * SH + SH) / S]; };
 const cellC = c => { if (c < 0) return [-1, 0, 0]; const l = Math.floor(c / CPL), k = c % CPL, cols = Math.floor(S / CW); return [l, (k % cols) * CW / S, 1 - (Math.floor(k / cols) * CH + CH) / S]; };
@@ -507,48 +508,21 @@ function showProd(P) {
 }
 function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 'none'; } }
 
-// ---------- room: prebuilt static geometry from Blender ----------
+// ---------- room: direct GLB loading and material batches ----------
 status('กำลังโหลดตัวร้าน…');
-const roomDecoder = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
-const roomLoader = new GLTFLoader().setDRACOLoader(roomDecoder);
-const roomTextures = [];
+const roomLoader = new GLTFLoader();
 roomLoader.register(parser => {
-  // Bring the geometry up before decoding embedded images. Use the HTML image
-  // decoder so a stalled createImageBitmap call cannot block entry to the mall.
   parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
-  return { name: 'DeferredRoomTextures', loadTexture(index) {
-    const def = parser.json.textures[index];
-    const image = parser.json.images[def.source]?.name || '';
-    const color = /normal/i.test(image) ? [128, 128, 255, 255] : [255, 255, 255, 255];
-    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d'); context.fillStyle = `rgb(${color.slice(0, 3).join(',')})`; context.fillRect(0, 0, 1, 1);
-    const preview = new THREE.CanvasTexture(canvas);
-    preview.flipY = false;
-    roomTextures.push({ parser, index, preview });
-    return Promise.resolve(preview);
-  } };
+  return { name: 'RoomImageDecoder' };
 });
-function loadStartupModel(url, timeout, onProgress) {
-  let timer;
-  return Promise.race([
-    roomLoader.loadAsync(url, onProgress),
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Scene load timed out: ' + url)), timeout); })
-  ]).finally(() => clearTimeout(timer));
-}
 const [gltf, extension] = await Promise.all([
-  loadStartupModel('./room-baked.glb', 65_000, e => {
+  roomLoader.loadAsync('./room-entry.glb', e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
-  loadStartupModel('./bookstore-extension.glb', 12_000).catch(error => {
-    console.warn('Bookstore extension unavailable', error);
-    return null;
-  })
-]).catch(error => {
-  window.bookstoreStartupError?.('โหลดฉากร้านหลักไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง');
-  throw error;
-}).finally(() => roomDecoder.dispose());
-status('กำลังจัดฉากก่อนเข้าเกม…');
+  roomLoader.loadAsync('./bookstore-extension.glb')
+]);
+status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
 if (extension) {
   extension.scene.traverse(o => {
@@ -558,22 +532,59 @@ if (extension) {
   for (const a of annexes) LAY.halls.push({ name: 'annex:' + a.id, th: a.title, fz: 0, x0: a.x0, x1: a.x1, y0: a.y0, y1: a.y1 });
 }
 const bookWallNames = new Set(extension ? annexes.map(a => a.wall.replace('.', '')) : []);
-const portalWalls = [], removed = [], roomMeshes = [], materials = new Set();
+const portalNames = new Set(WING.levels.flatMap(level => level.walls).map(name => name.replace('.', '')));
+const portalWalls = [], roomMeshes = [], materials = new Set(), roomBatches = new Map();
 let showcase = null, wingRequest = null, wingRetryAt = 0;
+gltf.scene.updateMatrixWorld(true);
 gltf.scene.traverse(mesh => {
   if (!mesh.isMesh) return;
   let portal = false;
   for (let node = mesh; node; node = node.parent) {
-    if (bookWallNames.has(node.name.replace('.', ''))) { removed.push(mesh); return; }
-    if (node.name === 'BakedWestPortal') portal = true;
+    const name = node.name.replace('.', '');
+    if (bookWallNames.has(name)) return;
+    if (portalNames.has(name)) portal = true;
   }
+  const { material, geometry, matrixWorld } = mesh;
+  const key = portal + ':' + material.id + ':' + geometry.id;
+  if (!roomBatches.has(key)) roomBatches.set(key, { material, geometry, portal, transforms: [] });
+  roomBatches.get(key).transforms.push(matrixWorld);
+});
+const singleBatches = new Map();
+function addRoomMesh(mesh, portal) {
   if (portal) portalWalls.push(mesh);
   mesh.receiveShadow = !mesh.material.transparent;
   roomMeshes.push(mesh);
   materials.add(mesh.material);
-});
-for (const mesh of removed) mesh.removeFromParent();
-scene.add(gltf.scene);
+  scene.add(mesh);
+}
+for (const { material, geometry, portal, transforms } of roomBatches.values()) {
+  // Preserve existing linked meshes without copying their vertex buffers.
+  if (transforms.length > 1 && !material.transparent && transforms.every(matrix => matrix.determinant() > 0)) {
+    const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+    transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    addRoomMesh(mesh, portal);
+    continue;
+  }
+  const attributes = ['position', 'normal', 'uv'].filter(name => geometry.hasAttribute(name));
+  const key = [portal, material.id, !!geometry.index, attributes.join(',')].join(':');
+  if (!singleBatches.has(key)) singleBatches.set(key, { material, portal, geometries: [] });
+  for (const matrix of transforms) {
+    const copy = geometry.clone();
+    for (const name of Object.keys(copy.attributes)) if (!attributes.includes(name)) copy.deleteAttribute(name);
+    copy.applyMatrix4(matrix);
+    singleBatches.get(key).geometries.push(copy);
+  }
+}
+for (const { material, portal, geometries } of singleBatches.values()) {
+  if (geometries.length === 1) addRoomMesh(new THREE.Mesh(geometries[0], material), portal);
+  else {
+    const merged = mergeGeometries(geometries);
+    if (merged) addRoomMesh(new THREE.Mesh(merged, material), portal);
+    else for (const geometry of geometries) addRoomMesh(new THREE.Mesh(geometry, material), portal);
+  }
+}
+roomBatches.clear();
+singleBatches.clear();
 for (const m of materials) {
   if (m.name.startsWith('american_walnut')) m.color.setRGB(1, .90, .79);
   if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x584130); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }
@@ -802,11 +813,26 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 // full screen and pointer lock are both requested inside the same click/key gesture (a later .then() loses the gesture);
 // Esc leaves both in Chrome, so resuming from the start screen goes back to full screen if the visitor chose it
 let wantFull = false, fsSwitchT = 0;
+function enterWithMouse() {
+  setMouse(true);
+  $('start').style.display = 'none';
+}
+document.addEventListener('pointerlockerror', () => {
+  if (!TOUCH && !readerOpen && $('start').style.display !== 'none') enterWithMouse();
+});
+function lockForEntry() {
+  try {
+    if (!document.body.requestPointerLock) return enterWithMouse();
+    document.body.requestPointerLock()?.catch(enterWithMouse);
+  } catch {
+    enterWithMouse();
+  }
+}
 // requestFullscreen uses up the click's activation, so pointer lock is requested first, in the same click
 const enterFull = lockAfter => {
-  if (!document.fullscreenEnabled) { status('เบราว์เซอร์นี้/หน้าที่ฝังอยู่ไม่อนุญาตเต็มจอ — เปิดลิงก์ในแท็บ Chrome/Edge ปกติ หรือกด F11'); if (lockAfter) controls.lock(); return; }
+  if (!document.fullscreenEnabled) { if (lockAfter) lockForEntry(); return; }
   wantFull = true; fsSwitchT = performance.now();
-  if (lockAfter && !readerOpen) controls.lock();
+  if (lockAfter && !readerOpen) lockForEntry();
   document.documentElement.requestFullscreen({ navigationUI: 'hide' })
     .then(() => navigator.keyboard?.lock?.(['Escape']).catch(() => {}))
     .catch(err => status('เข้าเต็มจอไม่ได้: ' + err.message + ' — ลองกด F11'));
@@ -816,7 +842,13 @@ $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(true)
 $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
-$('start').addEventListener('click', () => { music.start(); if (TOUCH) startTouch(); else if (wantFull && !document.fullscreenElement) enterFull(true); else controls.lock(); });
+$('start').addEventListener('click', e => {
+  if (e.target.closest('input, button, a')) return;
+  if (TOUCH) startTouch();
+  else if (wantFull && !document.fullscreenElement) enterFull(true);
+  else lockForEntry();
+  music.start();
+});
 controls.addEventListener('lock', () => { $('start').style.display = 'none'; setMouse(false); });
 // mouse mode (Tab / 🖱): the cursor is free, click things where it points, drag to look; WASD still walks
 let mouseMode = false, mNdc = { x: 0, y: 0 }, mDrag = null;
@@ -2255,27 +2287,6 @@ renderer.setAnimationLoop(() => {
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
-requestAnimationFrame(() => setTimeout(async () => {
-  const maps = new Map();
-  for (const mesh of roomMeshes) for (const map of Object.values(mesh.material)) if (map?.isTexture) {
-    if (!maps.has(map.source)) maps.set(map.source, new Set());
-    maps.get(map.source).add(map);
-  }
-  for (let offset = 0; offset < roomTextures.length; offset += 3) {
-    await Promise.allSettled(roomTextures.slice(offset, offset + 3).map(async ({ parser, index, preview }) => {
-      const users = maps.get(preview.source);
-      if (!users?.size) return;
-      const texture = await parser.loadTexture(index);
-      if (!texture?.image) return;
-      for (const map of users) {
-        map.image = texture.image;
-        map.magFilter = texture.magFilter; map.minFilter = texture.minFilter;
-        map.wrapS = texture.wrapS; map.wrapT = texture.wrapT;
-        map.needsUpdate = true;
-      }
-    }));
-  }
-}, 0));
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',
