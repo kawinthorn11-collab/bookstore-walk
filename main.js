@@ -7,7 +7,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -476,9 +475,10 @@ function showProd(P) {
 }
 function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 'none'; } }
 
-// ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
+// ---------- room: prebuilt static geometry from Blender ----------
 status('กำลังโหลดตัวร้าน…');
-const roomLoader = new GLTFLoader();
+const roomDecoder = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
+const roomLoader = new GLTFLoader().setDRACOLoader(roomDecoder);
 const roomTextures = [];
 roomLoader.register(parser => {
   // Bring the geometry up before decoding embedded images. Use the HTML image
@@ -504,7 +504,7 @@ function loadStartupModel(url, timeout, onProgress) {
   ]).finally(() => clearTimeout(timer));
 }
 const [gltf, extension] = await Promise.all([
-  loadStartupModel('./room.glb', 65_000, e => {
+  loadStartupModel('./room-baked.glb', 65_000, e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
@@ -515,7 +515,7 @@ const [gltf, extension] = await Promise.all([
 ]).catch(error => {
   window.bookstoreStartupError?.('โหลดฉากร้านหลักไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง');
   throw error;
-});
+}).finally(() => roomDecoder.dispose());
 status('กำลังจัดฉากก่อนเข้าเกม…');
 await new Promise(resolve => setTimeout(resolve, 0));
 if (extension) {
@@ -525,36 +525,24 @@ if (extension) {
   scene.add(extension.scene);
   for (const a of annexes) LAY.halls.push({ name: 'annex:' + a.id, th: a.title, fz: 0, x0: a.x0, x1: a.x1, y0: a.y0, y1: a.y1 });
 }
-const portalNames = new Set(WING.levels.flatMap(level => level.walls));
 const bookWallNames = new Set(extension ? annexes.map(a => a.wall.replace('.', '')) : []);
-const portalWalls = [];
+const portalWalls = [], removed = [], roomMeshes = [], materials = new Set();
 let showcase = null, wingRequest = null, wingRetryAt = 0;
-gltf.scene.updateMatrixWorld(true);
-const groups = new Map();
-const staticMeshes = [];
-gltf.scene.traverse(o => { if (o.isMesh) staticMeshes.push(o); });
-let lastYield = performance.now();
-for (const o of staticMeshes) {
-  let replaced = false;
-  for (let parent = o; parent; parent = parent.parent) {
-    if (bookWallNames.has(parent.name.replace('.', ''))) { replaced = true; break; }
+gltf.scene.traverse(mesh => {
+  if (!mesh.isMesh) return;
+  let portal = false;
+  for (let node = mesh; node; node = node.parent) {
+    if (bookWallNames.has(node.name.replace('.', ''))) { removed.push(mesh); return; }
+    if (node.name === 'BakedWestPortal') portal = true;
   }
-  if (replaced) continue;
-  let node = o;
-  while (node && !portalNames.has(node.name)) node = node.parent;
-  const portal = !!node;
-  const m = o.material;
-  const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-  const kk = m.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0) + '|' + portal;
-  if (!groups.has(kk)) groups.set(kk, { m, portal, gs: [] }); groups.get(kk).gs.push(g);
-  if (performance.now() - lastYield > 35) {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    lastYield = performance.now();
-  }
-}
-const roomMeshes = [];
-for (const { m, gs, portal } of groups.values()) {
+  if (portal) portalWalls.push(mesh);
+  mesh.receiveShadow = !mesh.material.transparent;
+  roomMeshes.push(mesh);
+  materials.add(mesh.material);
+});
+for (const mesh of removed) mesh.removeFromParent();
+scene.add(gltf.scene);
+for (const m of materials) {
   if (m.name.startsWith('american_walnut')) m.color.setRGB(0.9, 0.8, 0.69);
   if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
   if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
@@ -566,7 +554,7 @@ for (const { m, gs, portal } of groups.values()) {
   if (/^potted_plant.*(leaves|_04$)/.test(m.name)) { m.normalMap = null; m.roughnessMap = null; m.map = null; m.roughness = 0.85; m.color.setRGB(0.10, 0.20, 0.07); }   // veined leaf textures + normals sparkled while walking
   if (m.name === 'acrylic') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
   if (m.name === 'sign_text' || m.name === 'sign_ink') {   // glyph meshes alias once letters are a few pixels tall: blend into the board colour by pixel footprint
-    const board = [...groups.values()].find(g => g.m.name === (m.name === 'sign_text' ? 'sign_board' : 'sign_white'))?.m.color.clone() ?? new THREE.Color(0.5, 0.5, 0.5);
+    const board = [...materials].find(mat => mat.name === (m.name === 'sign_text' ? 'sign_board' : 'sign_white'))?.color.clone() ?? new THREE.Color(0.5, 0.5, 0.5);
     lit(m, function signFade(sh) {
       sh.uniforms.uBoard = { value: board };
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -579,10 +567,7 @@ uniform vec3 uBoard;`)
     });
   } else lit(m);
   finishSurface(m);
-  const geo = gs.length > 1 ? mergeGeometries(gs, false) : gs[0];
-  if (!geo) { console.warn('merge failed', m.name); continue; }
-  const mesh = new THREE.Mesh(geo, m); mesh.matrixAutoUpdate = false; mesh.receiveShadow = !m.transparent; scene.add(mesh); roomMeshes.push(mesh);
-  if (portal) portalWalls.push(mesh);
+
 }
 
 const nearShowcase = (x, y) => showcase && Math.abs(floorZ) < 0.4 && x > west && x < east && y > south && y < north;
@@ -667,8 +652,12 @@ function attachWing(model) {
 function loadWing() {
   if (showcase) return Promise.resolve(true);
   if (wingRequest) return wingRequest;
-  const decoder = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/').setWorkerLimit(2);
-  return wingRequest = new GLTFLoader().setDRACOLoader(decoder).loadAsync('./' + WING.model).then(({ scene: model }) => {
+  const decoder = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
+  const loader = new GLTFLoader().setDRACOLoader(decoder).register(parser => {
+    parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
+    return { name: 'WingImageDecoder' };
+  });
+  return wingRequest = loader.loadAsync('./' + WING.model).then(({ scene: model }) => {
     attachWing(model);
     return true;
   }, err => {
