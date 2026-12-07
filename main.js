@@ -17,6 +17,7 @@ import { Music } from './music.js';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface } from './surfaces.js';
+import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -27,11 +28,12 @@ status('กำลังโหลดข้อมูลร้าน…');
 // shelves.json: every item on display in shelf order, zone by zone (atlas cell, cover cell, aspect, colours); its title, price,
 // photos and shop link are in info/<zone>.json, loaded when you come near that zone. ?count: measure how many items each zone's shelves hold.
 const COUNT = new URLSearchParams(location.search).has('count');
-const [LAY, DATA, WING, COURT_CATALOGUE] = await Promise.all([
+const [LAY, DATA, WING, COURT_CATALOGUE, bookPlan] = await Promise.all([
   fetch('./layout.json').then(r => r.json()),
   COUNT ? null : fetch('./shelves.json').then(r => r.json()),
   fetch('./west-wing.json').then(r => r.json()),
-  fetch('./court-shops.json').then(r => r.json())
+  fetch('./court-shops.json').then(r => r.json()),
+  fetch('./bookstore-extension.json').then(r => r.json())
 ]);
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
 const marketEntrance = B(...WING.marketRoute.arrival);
@@ -42,14 +44,12 @@ const liftLobby = B(...COURT.liftLobby, 0);
 const eastCourt = B(linkX0 - 0.55, courtY, 1.1);
 const courtPoint = (angle, radius, z) => B(courtX + Math.cos(angle) * radius, courtY + Math.sin(angle) * radius, z);
 const courtKind = { books: 'หนังสือและของสะสม', fashion: 'แฟชั่น', sport: 'กีฬา', home: 'ของใช้และของแต่งบ้าน', food: 'อาหารกลับบ้าน', drink: 'เครื่องดื่มและขนม' };
-const bookPlan = WING.bookPlan;
-const annexes = WING.bookAnnexes.map(a => ({
-  ...a, halls: [], file: './supplement-' + a.id + '.json',
-  visit: B(courtX, courtY + a.side * (bookPlan.near + 1.4), 1.1)
+const annexes = bookPlan.shops.map(a => ({
+  ...a, x0: Math.min(a.oldX, a.roomX), x1: Math.max(a.oldX, a.roomX), halls: [],
+  visit: B(a.oldX + Math.sign(a.roomX - a.oldX) * 1.2, (a.door[0] + a.door[1]) / 2, 1.1)
 }));
 function annexAt(x, y) {
-  return annexes.find(a => Math.abs(x - courtX) < bookPlan.halfWidth &&
-    (y - courtY) * a.side >= bookPlan.near && (y - courtY) * a.side <= bookPlan.far);
+  return annexes.find(a => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1);
 }
 const courtShops = COURT_CATALOGUE.levels.map((rows, floor) => rows.map(([id, name, kind, color, items], i) => {
   const angle = COURT_CATALOGUE.angles[i], z = WING.levels[floor].z;
@@ -70,9 +70,9 @@ const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json(
 // phones/tablets: touch controls, half-size shelf atlases (atlas/m/) and shorter view distance
 const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent));
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
-const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 0, coverR: 0, aniso: 4 },
-  medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 16, coverR: 2.6, aniso: 8 },
-  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 60, coverR: 4.5, aniso: 16, ao: true } };
+const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 8, coverR: 2.2, coverWidth: 200, aniso: 4 },
+  medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 18, coverR: 3.4, coverWidth: 400, aniso: 8 },
+  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 36, coverR: 4.7, coverWidth: 650, aniso: 16, ao: true } };
 // phones: medium/high keep the half-size atlases, a lower render scale and no AO; full-size textures run an iPhone out of memory (Safari kills the tab)
 if (TOUCH) { Object.assign(GFX.medium, { pr: 1.0, half: true, covers: 8, aniso: 4 }); Object.assign(GFX.high, { pr: 1.25, half: true, covers: 20, aniso: 8, ao: false }); }
 // crash guard: 'gfxRun' is cleared whenever the page is left normally; still set at start = the last visit died (out of memory) -> back to low
@@ -84,6 +84,7 @@ let gfxName = GFX[localStorage.getItem('gfx')] ? localStorage.getItem('gfx') : T
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
 const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ', manga_th: 'การ์ตูนไทย', manga_jp: 'การ์ตูนญี่ปุ่น', light_novel: 'ไลท์โนเวล', jump_shop: 'สินค้าคาแรกเตอร์',
+  kino_gallery: 'Kinokuniya · หนังสือเพิ่มเติม', ab_gallery: 'Asia Books · หนังสือเพิ่มเติม',
   toys: 'ของเล่น · ของสะสม', thai_fiction: 'วรรณกรรม', thai_nonfiction: 'หนังสือไทยทั่วไป', english_fiction: 'นิยายต่างประเทศ', mystery_fantasy: 'สืบสวน · แฟนตาซี',
   business: 'ธุรกิจ · การลงทุน', self_psych: 'พัฒนาตนเอง · จิตวิทยา', science_history: 'วิทยาศาสตร์ · ประวัติศาสตร์', art_design: 'ศิลปะ · การออกแบบ',
   food_travel: 'อาหาร · ท่องเที่ยว', children: 'หนังสือเด็ก', japanese: 'หนังสือญี่ปุ่น', chinese: 'หนังสือจีน', languages: 'ภาษา · เตรียมสอบ', stationery: 'เครื่องเขียน · อุปกรณ์ศิลปะ',
@@ -144,8 +145,8 @@ function lightZone(id, G) {
 const baseLights = lightZone('base', LAY.lights);
 const wingLights = lightZone('west', WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 })));
 const courtLights = lightZone('court', WING.levels.map(({ z }) => ({ x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24 })));
-const annexLights = lightZone('annex', annexes.map(a => ({
-  x0: courtX - 10, dx: 4.5, nx: 6, y0: courtY + (a.side < 0 ? -31 : 14), dy: 4, ny: 5, z: 4.12
+const annexLights = lightZone('gallery', annexes.map(a => ({
+  x0: a.x0 + 2, dx: 4, nx: 6, y0: a.y0 + 2, dy: 4, ny: 7, z: 3.54
 })));
 function lit(mat, extra, perVertex = false, lighting = baseLights) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
@@ -289,6 +290,7 @@ function put(it, c, X, Y, Z, w, h, t, full = false, fo = false) {   // fo: its +
   if (!bookHall.has(it.n)) bookHall.set(it.n, hall);
 }
 const isBox = it => it.k === 1;
+const flatStationery = new Set(bookPlan.flatStationery);
 function bookSize(it, maxH, maxW = 0.29) {
   const [h0, h1] = ZONE_H[it.z] || [0.2, 0.25];
   let h = Math.min(maxH, h0 + R() * (h1 - h0)), w = h * (it.a || 0.68);
@@ -304,7 +306,9 @@ function standing(it, base, n, maxH, depthAvail, lean, room = 9) {   // face-out
   if (typeof base === 'function') base = base(w);
   const a = isBox(it) ? 0 : lean;
   const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
-  const copies = isBox(it) ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1;   // a face-out book hides any copies behind it
+  const flat = flatStationery.has(it.n);
+  if (flat) d = .012;
+  const copies = isBox(it) && !flat ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1;
   for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d, isBox(it), k === 0);
   return w;
 }
@@ -475,14 +479,24 @@ function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 
 // ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
 status('กำลังโหลดตัวร้าน…');
 const roomLoader = new GLTFLoader();
-const gltf = await roomLoader.loadAsync('./room.glb');
+const [gltf, extension] = await Promise.all([roomLoader.loadAsync('./room.glb'),
+  roomLoader.loadAsync('./bookstore-extension.glb').catch(error => { console.warn('Bookstore extension unavailable', error); return null; })]);
+if (extension) {
+  extension.scene.traverse(o => {
+    if (o.isMesh) { lit(o.material, undefined, false, annexLights); finishSurface(o.material); o.receiveShadow = true; }
+  });
+  scene.add(extension.scene);
+  for (const a of annexes) LAY.halls.push({ name: 'annex:' + a.id, th: a.title, fz: 0, x0: a.x0, x1: a.x1, y0: a.y0, y1: a.y1 });
+}
 const portalNames = new Set(WING.levels.flatMap(level => level.walls));
+const bookWallNames = new Set(extension ? annexes.map(a => a.wall.replace('.', '')) : []);
 const portalWalls = [];
 let showcase = null, wingRequest = null, wingRetryAt = 0;
 gltf.scene.updateMatrixWorld(true);
 const groups = new Map();
 gltf.scene.traverse(o => {
   if (!o.isMesh) return;
+  for (let parent = o; parent; parent = parent.parent) if (bookWallNames.has(parent.name.replace('.', ''))) return;
   let node = o;
   while (node && !portalNames.has(node.name)) node = node.parent;
   const portal = !!node;
@@ -530,10 +544,12 @@ const liftCabin = [];
 function attachWing(model) {
   showcase = model;
   const specialMaterials = new Map();
+  const oldAnnex = [];
   showcase.traverse(o => {
     if (!o.isMesh) return;
+    if (o.name.startsWith('Annex')) { oldAnnex.push(o); return; }
     if (o.name.startsWith('CourtCabin')) liftCabin.push(o);
-    const lighting = o.name.startsWith('Annex') ? annexLights : o.name.startsWith('Court') ? courtLights : wingLights;
+    const lighting = o.name.startsWith('Court') ? courtLights : wingLights;
     if (lighting !== wingLights) {
       const key = lighting.id + o.material.uuid;
       if (!specialMaterials.has(key)) {
@@ -556,6 +572,7 @@ function attachWing(model) {
     o.castShadow = !o.material.transparent;
     o.receiveShadow = true;
   });
+  for (const part of oldAnnex) part.removeFromParent();
   const signCanvas = document.createElement('canvas');
   signCanvas.width = 560; signCanvas.height = 100;
   const g = signCanvas.getContext('2d');
@@ -574,21 +591,12 @@ function attachWing(model) {
   for (const baySign of baySigns) showcase.add(baySign.mesh);
   showcase.add(...displayCards);
   for (const shop of courtShops.flat()) showcase.add(courtStoreSign(shop));
-  for (const a of annexes) showcase.add(courtStoreSign({
-    name: a.title, color: a.color, angle: a.side > 0 ? Math.PI / 2 : -Math.PI / 2, z: 0, radius: 11.85
-  }));
   paintShowcase(latestShowcaseRows);
   scene.add(showcase);
   for (const level of WING.levels) {
     LAY.halls.push({ name: 'west-wing', th: level.name, fz: level.z, x0: west, x1: east, y0: south, y1: north });
     LAY.halls.push({ name: 'round-court', th: 'โถงวงกลม', fz: level.z });
   }
-  for (const a of annexes) LAY.halls.push({
-    name: 'annex:' + a.id, th: a.title, fz: 0,
-    x0: courtX - bookPlan.halfWidth, x1: courtX + bookPlan.halfWidth,
-    y0: courtY + Math.min(a.side * bookPlan.near, a.side * bookPlan.far),
-    y1: courtY + Math.max(a.side * bookPlan.near, a.side * bookPlan.far)
-  });
   for (const wall of portalWalls) wall.removeFromParent();
   addWingCollisions();
   WING.bays.forEach(({ x, y, face }, index) => {
@@ -630,6 +638,19 @@ console.log('room draw calls', roomMeshes.length);
 const controls = new PointerLockControls(camera, document.body);
 const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds, RAD = 0.25;
 FLOORS[0].solids = LAY.solids.concat(LAY.outside); FLOORS[0].bounds = BD;
+if (extension) for (const a of annexes) {
+  const [lo, hi] = a.door;
+  const x = a.oldX;
+  const solids = FLOORS[0].solids;
+  const wall = solids.findIndex(([x0,y0,x1,y1]) => Math.abs((x0 + x1) / 2 - x) < .001 && x1-x0 < .35 && y0 === 0 && y1 === 40);
+  if (wall >= 0) solids.splice(wall, 1, [x-.15, 0, x+.15, lo+.04], [x-.15, hi-.04, x+.15, 40]);
+  solids.push([a.x0, a.y0, a.x1, a.y0+.19], [a.x0, a.y1-.19, a.x1, a.y1],
+    [a.roomX-.12, a.y0, a.roomX+.12, a.y1]);
+  for (const y of a.rows) for (const dx of bookPlan.cases) {
+    const cx = a.center + dx;
+    solids.push([cx - bookPlan.shelfWidth/2, y-.30, cx + bookPlan.shelfWidth/2, y+.30]);
+  }
+}
 let fl = 0;   // index into FLOORS
 function addWingCollisions() { FLOORS.forEach((floor, index) => {
   floor.solids = floor.solids.filter(([a, b, c, d]) => !(a < -36 && c > -36 && b === entrySouth && d === entryNorth));
@@ -648,10 +669,6 @@ function addWingCollisions() { FLOORS.forEach((floor, index) => {
       [courtX + 1.22, y - 0.23, courtX + 1.68, y + 0.23]);
   }
   if (index === 0) {
-    for (const a of annexes) for (const d of bookPlan.rows) for (const dx of bookPlan.cases) {
-      const x = courtX + dx, y = courtY + a.side * (bookPlan.near + d);
-      floor.solids.push([x - bookPlan.shelfWidth / 2, y - 0.30, x + bookPlan.shelfWidth / 2, y + 0.30]);
-    }
     for (const { x, y, face } of WING.bays) {
       const back = y - face * 0.95;
       floor.solids.push([x - 2.76, back - 0.08, x + 2.76, back + 0.08]);
@@ -673,13 +690,9 @@ const blockedOn = (k, x, y) => {
     return radial > (shop.kind === 'food' || shop.kind === 'drink' ? 10.95 : 11.35) && Math.abs(along) < 1.90;
   });
   const inLink = showcase && x >= linkX0 && x <= linkX1 && y > linkY0 + RAD && y < linkY1 - RAD;
-  const annex = showcase && k === 0 && annexAt(x, y);
-  const interior = annex && Math.abs(x - courtX) < bookPlan.halfWidth - RAD - .11 &&
-    Math.abs(y - courtY) < bookPlan.far - RAD - .11 &&
-    (Math.abs(y - courtY) >= bookPlan.near + RAD + .11 || Math.abs(x - courtX) < bookPlan.doorHalf - RAD);
-  const bookBridge = showcase && k === 0 && Math.abs(x - courtX) < bookPlan.doorHalf - RAD &&
-    Math.abs(y - courtY) > 10.45 && Math.abs(y - courtY) < bookPlan.near + .40;
-  return shopFixture || !(inBase || inWing || inCourt || inLink || interior || bookBridge) ||
+  const interior = extension && k === 0 && (annexAt(x, y) || annexes.some(a =>
+    Math.abs(x - a.oldX) < .4 && y > a.door[0] + RAD && y < a.door[1] - RAD));
+  return shopFixture || !(inBase || inWing || inCourt || inLink || interior) ||
     FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
 };
 const blocked = (x, y) => blockedOn(fl, x, y);
@@ -774,7 +787,7 @@ const imgURL = (it, k, w = 1000) => it.im[k].startsWith('http') ? it.im[k] : CDN
 // Asia Books' image server sends no CORS header: its photos can be shown as <img> but not used as WebGL textures
 const noCors = it => it.im[0]?.startsWith('https://media.asiabooks.com');
 const buyURL = it => it.u || 'https://kinokuniya.co.th/products/' + it.h;
-const shopName = it => it.u ? 'Asia Books' : 'Kinokuniya';
+const shopName = it => it.z.startsWith('ab_') ? 'Asia Books' : 'Kinokuniya';
 function openBuy() { if (held) window.open(safeURL(buyURL(held.it)), '_blank', 'noopener'); }
 const pageMat = finishSurface(new THREE.MeshStandardMaterial({ color: 0xd8cdb6, roughness: 0.9 }), 'paper');
 function spineTex(it) {
@@ -808,20 +821,30 @@ async function pickUp(hit) {
   held = { mesh, i, m, obj, it, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0, dist, img: 0, frontMat, backMat, tex: [] };
   // full-size images straight from the store's CDN: image 0 on the front; for books the 2nd image (usually the back cover) on the back
   const loadImg = (k, mat) => texLoader.load(imgURL(it, k), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (held?.obj === obj) { held.tex.push(tx); mat.map = tx; mat.color.set(0xffffff); mat.needsUpdate = true; } else tx.dispose(); });
-  if (!noCors(it)) { loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat); }
-  else if (it.c >= 0) {   // low-res cover from the shelf atlas (same GPU texture, just a window onto it)
-    const tx = coverWin(it.c); if (tx) { held.tex.push(tx); frontMat.map = tx; } else frontMat.color.copy(body); }
+  const fallback = it.c >= 0 ? coverWin(it.c) : null;
+  if (fallback) { held.tex.push(fallback); frontMat.map = fallback; }
   else frontMat.color.copy(body);
+  if (!noCors(it)) { loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat); }
+  else {
+    const photo = it.photo || originalCoverIndex?.get(it.n);
+    if (photo) photo.page.load(clock.elapsedTime, Q.aniso).then(source => {
+      if (!source || held?.obj !== obj) return;
+      const texture = coverCell(source, photo.page.rows, photo.index);
+      held.tex.push(texture); frontMat.map = texture; frontMat.color.set(0xffffff); frontMat.needsUpdate = true;
+    });
+  }
   infoPanel();
 }
 function infoPanel() {
   const it = held.it, n = it.im.length;
-  const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : 'มีภาพเดียว', it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน', `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}`].filter(Boolean).join(' · ');
+  const extras = [n > 1 ? `ภาพ ${held.img + 1}/${n} (← →)` : null, it.i ? 'R ลองเปิดตัวอย่างเนื้อหา' : null, 'Q ถือเดินไปนั่งอ่าน',
+    it.n >= 0 ? `K ${isMarked(it.n) ? 'เลิกมาร์ค' : 'มาร์คไว้'}` : null].filter(Boolean).join(' · ');
   $('info').innerHTML = `<b>${esc(it.t)}</b>${esc(it.v || '')}${it.p ? ` · ฿${Number(it.p).toLocaleString()}` : ''}${it.i ? ` · ISBN ${esc(it.i)}` : ''}
-    ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="" referrerpolicy="no-referrer">` : ''}
+    ${noCors(it) ? `<img src="${esc(imgURL(it, held.img))}" alt="${esc(it.t)}" referrerpolicy="no-referrer">` : ''}
+    ${it.book?.stock === 'OUT_OF_STOCK' ? '<small>เว็บร้านระบุว่าสินค้าหมด · ซื้อจำลองในเกมได้</small>' : ''}
     <button class="bbbuy" data-g="bookbuy">🧺 หยิบไปจ่ายที่เคาน์เตอร์ ฿${Math.round(+it.p || 299).toLocaleString()}${touchOn ? '' : ' (P)'}</button>
     <a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒 ดู / สั่งซื้อที่ ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
-    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button><button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button><button data-a="back">↩ วางคืน</button></div>
+    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button>${it.n >= 0 ? `<button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button>` : ''}<button data-a="back">↩ วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
     : `<small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
   $('info').style.display = 'block'; $('tPick').textContent = '↩ วาง';
@@ -935,11 +958,13 @@ function closeReader() { readerOpen = false; setMouse(false); $('reader').style.
 $('rclose').onclick = closeReader; addEventListener('keydown', e => { if (e.code === 'Escape' && readerOpen) closeReader(); });
 
 // ---------- map + zone label ----------
-let mapWest = BD[0], mapSouth = BD[1];
-const mctx = $('map').getContext('2d'), MX = v => 10 + (v - mapWest) / (BD[2] - mapWest) * 400, MY = v => 290 - (v - mapSouth) / (BD[3] - mapSouth) * 280;
+let mapWest = BD[0], mapEast = BD[2], mapNorth = BD[3];
+const mctx = $('map').getContext('2d'), MX = v => 10 + (v - mapWest) / (mapEast - mapWest) * 400, MY = v => 290 - (v - BD[1]) / (mapNorth - BD[1]) * 280;
 function drawMap(px, py, yaw) {
-  mapWest = showcase ? courtX - COURT.outer : BD[0];
-  mapSouth = showcase && fl === 0 ? Math.min(BD[1], courtY - bookPlan.far) : BD[1];
+  const expanded = extension && fl === 0 ? annexes : [];
+  mapWest = Math.min(showcase ? courtX - COURT.outer : BD[0], ...expanded.map(a => a.x0));
+  mapEast = Math.max(BD[2], ...expanded.map(a => a.x1));
+  mapNorth = Math.max(BD[3], ...expanded.map(a => a.y1));
   mctx.clearRect(0, 0, 420, 300); mctx.fillStyle = '#2a2018';
   for (const h of LAY.halls) if ((h.fz || 0) === curFZ && h.name !== 'round-court') mctx.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
   if (showcase) {
@@ -1062,7 +1087,7 @@ function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, Strin
 // ---------- shops, cashiers and staff: carry what you want to the shop's counter, pay, the staff bag it in the shop's bag ----------
 // bag: paper or plastic, in the shop's colours; img: the front of the brand's real paper bag (photo, cropped), printed on the 3D bag
 const SHOPS = {
-  books: { th: 'ร้านหนังสือ', en: 'BOOKS', col: '#7a1f1f', ink: '#fff', bag: 'paper', paper: '#c79a64' },
+  books: { th: 'ร้านหนังสือ', en: 'Kinokuniya', col: '#7a1f1f', ink: '#fff', bag: 'paper', paper: '#c79a64' },
   toy: { th: 'ของเล่น · ของสะสม', en: 'TOY PLANET', col: '#1d4f9a', ink: '#fff', bag: 'plastic' },
   paper: { th: 'เครื่องเขียน · สมุด', en: 'PAPER & INK', col: '#1f5e3a', ink: '#fff', bag: 'paper', paper: '#f3efe6' },
   char: { th: 'สินค้าคาแรกเตอร์', en: 'CHARACTER LAND', col: '#b3261e', ink: '#fff', bag: 'plastic' },
@@ -1081,7 +1106,7 @@ for (const shop of courtShops.flat()) {
 for (const a of annexes) SHOPS['annex' + a.id] = { en: a.title.split(' · ')[0], th: 'หนังสือและของสะสม', col: a.color, ink: '#fff9ee', bag: 'paper', paper: a.paper };
 SHOPS.resale = { en: 'PLAYER MARKET', th: 'ร้านผู้เล่น', col: '#174c44', ink: '#fff9ee', bag: 'paper', paper: '#e9e0ca' };
 const SHOP_IDS = Object.keys(SHOPS);
-const HALL_SHOP = { books: 'books', manga: 'books', hallC: 'books', asia: 'books', 'shop:TOY PLANET': 'toy', 'shop:PAPER & INK': 'paper', 'shop:CHARACTER LAND': 'char',
+const HALL_SHOP = { books: 'books', manga: 'books', hallC: 'books', asia: 'annexab', 'annex:ab': 'annexab', 'shop:TOY PLANET': 'toy', 'shop:PAPER & INK': 'paper', 'shop:CHARACTER LAND': 'char',
   'shop:GIFT GALLERY': 'gift', 'shop:HOME & GIFTS': 'home', sport: 'sport', 'fashion:denim': 'denim', 'fashion:western': 'western', 'fashion:casual': 'casual', 'fashion:lifestyle': 'lifestyle', blindbox: 'blindbox' };
 const ZONE_SHOP = { bb_shoes: 'sport', bb_gear: 'sport', run_shoes: 'sport', football: 'sport', racket: 'sport', denim: 'denim', western: 'western', casual: 'casual', lifestyle: 'lifestyle' };
 const shopOfZone = z => BB_TH[z] ? 'blindbox' : ZONE_SHOP[z] || 'sport';
@@ -1091,7 +1116,7 @@ const COUNTERS = [
   // every till stands on open floor (checked against shelves, pillars, seats and walls), never in an aisle
   { shop: 'books', x: 27, y: 28.25, fz: 0, len: 2.4, along: 'y', s: [-1, 0], build: true },
   { shop: 'books', x: -18.75, y: 36.75, fz: 0, len: 2.4, along: 'x', s: [0, -1], build: true },
-  { shop: 'books', x: 46, y: 3, fz: 0, len: 2.4, along: 'y', s: [1, 0], build: true },
+  { shop: 'annexab', x: 46, y: 3, fz: 0, len: 2.4, along: 'y', s: [1, 0], build: true },
   { shop: 'sport', x: 9.0, y: 9.4, fz: F2Z, len: 2.4, along: 'x', s: [0, 1] },
   { shop: 'blindbox', x: -6.5, y: -8.0, fz: F2Z, len: 3.0, along: 'x', s: [0, 1] },
   ...[['denim', 15, F2Z], ['western', 39, F2Z], ['casual', -33, F1Z], ['lifestyle', -3, F1Z]].map(([shop, x, fz]) => ({ shop, x, y: 1.75, fz, len: 2.4, along: 'x', s: [0, -1], build: true })),
@@ -1179,6 +1204,7 @@ function toCart(item) {
   carrying = null;
   cart.push(item); const C = nearestCounter(item.shop, camera.position.x, -camera.position.z), S_ = SHOPS[item.shop];
   if (C) guideToPoint(`จ่ายที่เคาน์เตอร์ ${S_.en}`, B(C.x, C.y, C.fz + 1.1), FLOORS.findIndex(f => Math.abs(f.z - C.fz) < 0.5), 'till');
+  if (C && fl === 0 && annexAt(camera.position.x, -camera.position.z)) guide.bookRoute = true;
   flash(`🧺 ถือไว้ ${cart.length} ชิ้น — เดินตามลูกศรไปจ่ายที่เคาน์เตอร์ ${S_.en} แล้วกด ${touchOn ? 'ปุ่มจ่ายเงิน' : 'C'}`); updateHand(); showCart();
 }
 function showCart() {
@@ -1188,7 +1214,7 @@ function showCart() {
   el.style.display = 'flex';
 }
 const buyBook = () => { if (!held) return; const it = held.it, h = LAY.halls[hallAt(held.from.p.x, -held.from.p.z, 0)];
-  toCart({ key: 'b' + it.n, t: it.t, img: imgURL(it, 0, 300), pr: Math.max(1, Math.round(+it.p || 299)), shop: HALL_SHOP[h?.name] || 'books' }); putBack(); };
+  toCart({ key: it.book?.key || 'b' + it.n, t: it.t, img: imgURL(it, 0, 300), pr: Math.max(1, Math.round(+it.p || 299)), shop: HALL_SHOP[h?.name] || 'books' }); putBack(); };
 const buyProd = () => { if (!prodSel) return; const [t, pr, img] = prodSel.it;
   if (prodSel.zone) toCart({ key: 'x' + prodSel.zone, t: 'กล่องสุ่ม ' + (BB_TH[prodSel.zone] || ''), img: img + '?width=300', pr: prodSel.price, shop: 'blindbox', zone: prodSel.zone });
   else toCart({ key: 'p' + prodSel.idx, t, img: img + '?width=300', pr: Math.max(1, Math.round(+pr || 299)), shop: shopOfZone(zoneOfIdx(prodSel.idx)) });
@@ -1440,7 +1466,7 @@ function syncPins() {
   localStorage.setItem('marks7', JSON.stringify(marks));
 }
 function toggleMark() {
-  if (!held) return; const n = held.it.n, i = marks.findIndex(m => m.n === n);
+  if (!held || held.it.n < 0) return; const n = held.it.n, i = marks.findIndex(m => m.n === n);
   if (i >= 0) marks.splice(i, 1); else marks.push({ n, p: held.from.p.toArray().map(v => +v.toFixed(2)) });
   syncPins(); infoPanel(); flash(i >= 0 ? 'เลิกมาร์คแล้ว' : '⭐ มาร์คไว้แล้ว — ดูรายการได้ที่ 🔖 / K');
 }
@@ -1469,7 +1495,7 @@ function findCtx(x, y) {
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
   const C = cart.length && atCounter(x, y); if (C) { const n = cart.filter(i => i.shop === C.shop).length; if (n) return { k: 'pay', C, t: `💳 จ่ายเงิน ${n} ชิ้น ฿${cartTotal(C.shop).toLocaleString()}` }; }
   if (lvl || inStair(x, y) || laneAt(x, y)) return null;
-  const annex = showcase && fl === 0 && annexAt(x, y);
+  const annex = extension && fl === 0 && annexAt(x, y);
   if (annex) return { k: 'books-annex', annex, t: 'ดูแค็ตตาล็อกของร้าน' };
   if (showcase && Math.abs(floorZ - FLOORS[fl].z) < 0.4 && Math.hypot(x - liftLobby.x, y + liftLobby.z) < 1.42)
     return { k: 'lift', t: 'ขึ้นลิฟต์แก้ว' };
@@ -1568,43 +1594,24 @@ function holdingShopBag(shop) {
   updateHand();
 }
 
-const spinePalette = ['#b94e39', '#d8bd7e', '#555f7d', '#b77245', '#657f6c', '#efe6ce', '#41455d', '#773e3d'].map(c => new THREE.Color(c));
-const annexSpine = finishSurface(lit(new THREE.MeshStandardMaterial({ roughness: 0.77 }), undefined, true, annexLights), 'paper');
-const annexBookGeometry = new THREE.BoxGeometry(1, 1, 1);
+async function bookJSON(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Book data HTTP ' + response.status);
+  return response.json();
+}
 function loadAnnex(a) {
-  return a.load ??= fetch(a.file).then(r => {
-    if (!r.ok) throw new Error('Catalogue HTTP ' + r.status);
-    return r.json();
-  }).then(rows => {
-    a.books = rows.map(([title, publisher, price, image, url, category, key, stock]) => ({
-      title, publisher, price, image, url, category, key, stock, query: norm(title + ' ' + publisher + ' ' + category)
+  return a.load ??= Promise.all([bookJSON(`./supplement-${a.id}.json`), bookJSON(`./store-covers/${a.id}.json`)]).then(([rows, prints]) => {
+    const books = rows.map(([title, publisher, price, image, url, category, key, stock, isbn]) => ({
+      title, publisher, price, image, url, category, key, stock, isbn: isbn || url.match(/97[89]\d{10}(?=$|[/?])/u)?.[0],
+      query: norm(title + ' ' + publisher + ' ' + category + ' ' + (isbn || ''))
     }));
-    const n = a.books.length, perCase = Math.ceil(n / (bookPlan.rows.length * bookPlan.cases.length));
-    let start = 0;
-    for (const distance of bookPlan.rows) for (const offset of bookPlan.cases) {
-      const chunk = a.books.slice(start, start + perCase);
-      start += perCase;
-      if (!chunk.length) continue;
-      const mesh = new THREE.InstancedMesh(annexBookGeometry, annexSpine, chunk.length);
-      const matrix = new THREE.Matrix4();
-      for (let i = 0; i < chunk.length; i++) {
-        const slot = Math.floor(i * 2100 / chunk.length), shelf = Math.floor(slot / 300);
-        const k = slot % 300;
-        const height = 0.21 + (i % 7) * .013;
-        const x = courtX + offset - bookPlan.shelfWidth / 2 + k * .028 + .014;
-        const y = courtY + a.side * (bookPlan.near + distance - .13);
-        matrix.makeScale(.024, height, .145);
-        matrix.setPosition(B(x, y, .262 + shelf * .36 + height / 2));
-        mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, spinePalette[(i * 17 + start) % spinePalette.length]);
-      }
-      mesh.userData.annexBooks = chunk;
-      mesh.computeBoundingSphere();
-      mesh.visible = false;
-      a.halls.push(mesh);
-      showcase.add(mesh);
-    }
-    return a.books;
+    const perCase = Math.ceil(books.length / (a.rows.length * bookPlan.cases.length));
+    a.halls = a.rows.flatMap(y => bookPlan.cases.map(dx => ({ x: a.center + dx, y }))).map(({x,y}, number) =>
+      galleryBookcase({ books: books.slice(number * perCase, (number + 1) * perCase), printed: prints[number],
+        number, x, y, plan: bookPlan, geo: box, loader: texLoader, shop: a,
+        decorate: (material, print) => lit(material, print, true, annexLights) }));
+    extension.scene.add(...a.halls);
+    return a.books = books;
   }).catch(err => {
     a.load = null;
     a.retryAt = performance.now() + 15_000;
@@ -1612,31 +1619,29 @@ function loadAnnex(a) {
   });
 }
 function pickAnnexBook(ndc = { x: 0, y: 0 }) {
-  const a = showcase && fl === 0 && annexAt(camera.position.x, -camera.position.z);
+  const a = extension && fl === 0 && annexAt(camera.position.x, -camera.position.z);
   if (!a?.books) return false;
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(a.halls.filter(m => m.visible), false)[0];
+  const hit = ray.intersectObjects(a.halls.filter(m => m.visible && ray.ray.intersectsBox(m.boundingBox)), false)[0];
   if (!hit || hit.distance > 2.4) return false;
-  openAnnex(a, hit.object.userData.annexBooks[hit.instanceId]);
+  pickUp({ mesh: hit.object, i: hit.instanceId, slot: hit.object.userData.slots[hit.instanceId] });
   return true;
 }
-let annexSelection = null, annexPage = 0, annexDialogStore = null;
+let annexPage = 0, annexDialogStore = null;
 function renderAnnex() {
   const a = annexDialogStore, results = $('annex-results'), summary = $('annex-summary'), next = $('annex-next');
   if (!a?.books) return;
   const words = norm($('annex-query').value).split(' ').filter(Boolean);
-  const matches = annexSelection ? [annexSelection] : words.length ? a.books.filter(book => words.every(word => book.query.includes(word))) : a.books;
+  const matches = words.length ? a.books.filter(book => words.every(word => book.query.includes(word))) : a.books;
   const last = (annexPage + 1) * 24;
   summary.textContent = matches.length ? 'พบ ' + matches.length.toLocaleString() + ' จากแค็ตตาล็อกออนไลน์ · ราคาใช้ในเกม' : 'ไม่พบรายการ';
   results.replaceChildren();
   for (const book of matches.slice(annexPage * 24, last)) {
     const line = document.createElement('div'), title = document.createElement('span'), buy = document.createElement('button'), source = document.createElement('a');
     line.className = 'store-row'; title.textContent = book.title;
-    if (annexSelection || words.length) {
-      const img = new Image(); img.src = book.image; img.alt = '';
-      img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.style.cssText = 'width:38px;height:48px;object-fit:contain';
-      line.append(img);
-    }
+    const img = new Image(); img.src = book.image; img.alt = '';
+    img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.style.cssText = 'width:38px;height:48px;object-fit:contain';
+    line.append(img);
     source.href = safeURL(book.url); source.target = '_blank'; source.rel = 'noopener noreferrer';
     source.textContent = 'เว็บร้าน'; source.style.display = 'block'; title.append(source);
     if (book.stock === 'OUT_OF_STOCK') {
@@ -1664,10 +1669,10 @@ function renderAnnex() {
     next.onclick = () => { annexPage++; renderAnnex(); };
   }
 }
-$('annex-query').addEventListener('input', () => { annexSelection = null; annexPage = 0; renderAnnex(); });
-function openAnnex(a, selected = null) {
+$('annex-query').addEventListener('input', () => { annexPage = 0; renderAnnex(); });
+function openAnnex(a) {
   const dialog = $('annex-books');
-  annexDialogStore = a; annexSelection = selected; annexPage = 0;
+  annexDialogStore = a; annexPage = 0;
   $('annex-title').textContent = a.title;
   $('annex-query').value = '';
   $('annex-summary').textContent = 'กำลังโหลดแค็ตตาล็อก…';
@@ -1681,8 +1686,7 @@ function openAnnex(a, selected = null) {
 
 function visitAnnex(a) {
   guideToPoint(a.title, a.visit, 0, 'bookAnnex');
-  guide.annex = a;
-  if (!showcase) loadWing();
+  guide.bookRoute = true;
 }
 
 function openCourtLift() {
@@ -1744,7 +1748,7 @@ function openDirectory() {
     const header = document.createElement('h3');
     header.textContent = 'ชั้น ' + floor.name;
     rows.append(header);
-    if (i === 0) for (const a of annexes) {
+    if (i === 0 && extension) for (const a of annexes) {
       const row = document.createElement('div'), title = document.createElement('span'), button = document.createElement('button');
       row.className = 'store-row'; title.textContent = a.title;
       button.type = 'button'; button.textContent = 'ไปส่วนขยาย';
@@ -1803,21 +1807,41 @@ $('directory-button').onclick = openDirectory;
 // ---------- sharp covers: real full-size cover photos laid over the nearest face-out books (medium and high graphics) ----------
 // The shelf atlas holds each cover at 48x72 px, which looks soft up close; these planes sit a hair in front of the cover face.
 const ovGeo = new THREE.PlaneGeometry(1, 1), ovPool = [], ovTex = new Map();   // item n -> { tex, t: last used }
+let originalCoverIndex, originalCoverRequest, retryOriginal = 0;
+const originalCoverPages = [];
 const _op = new THREE.Vector3(), _of = new THREE.Vector3(), _om = new THREE.Matrix4().makeTranslation(0, 0, 0.503);
-function ovTexture(it) {
+function loadOriginalCovers(now) {
+  if (originalCoverRequest || now < retryOriginal) return;
+  originalCoverRequest = bookJSON('./store-covers/near.json').then(rows => {
+    originalCoverIndex = new Map();
+    rows.forEach((list, i) => {
+      const page = coverSheet(texLoader, 'near-' + i, list.length);
+      originalCoverPages.push(page);
+      list.forEach(([id], index) => originalCoverIndex.set(id, { page, index }));
+    });
+  }).catch(() => { retryOriginal = now + 20; originalCoverRequest = null; });
+}
+function ovTexture(it, now) {
   let e = ovTex.get(it.n); if (e) { e.t = clock.elapsedTime; return e.tex; }
-  ovTex.set(it.n, e = { tex: null, t: clock.elapsedTime });
-  texLoader.load(imgURL(it, 0, gfxName === 'high' ? 600 : 360), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Q.aniso; if (ovTex.get(it.n) === e) e.tex = tx; else tx.dispose(); }, undefined, () => {});
+  ovTex.set(it.n, e = { tex: null, t: now });
+  const accept = tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Q.aniso; if (ovTex.get(it.n) === e) e.tex = tx; else tx.dispose(); };
+  const photo = originalCoverIndex?.get(it.n);
+  if (photo) photo.page.load(now, Q.aniso).then(source => {
+    if (source) accept(coverCell(source, photo.page.rows, photo.index)); else ovTex.delete(it.n);
+  });
+  else texLoader.load(imgURL(it, 0, Q.coverWidth), accept, undefined, () => {});
   return null;
 }
 function updateCovers() {
   const want = [];
+  const now = clock.elapsedTime;
+  if (fl === 0 && camera.position.x > 28 && camera.position.y > -.1) loadOriginalCovers(now);
   if (Q.covers) {
     camera.getWorldDirection(_of); const cp = camera.position, R2 = Q.coverR ** 2;
     for (const m of bookMeshes) {
       if (!m.visible || !m.userData.fo.length || m.boundingSphere.center.distanceTo(cp) > m.boundingSphere.radius + Q.coverR) continue;
       for (const i of m.userData.fo) {
-        const s = m.userData.slots[i]; if (!s.it.im || noCors(s.it) || (held && held.mesh === m && held.i === i)) continue;
+        const s = m.userData.slots[i]; if (!s.it.im || (noCors(s.it) && !originalCoverIndex?.has(s.it.n)) || (held && held.mesh === m && held.i === i)) continue;
         _op.setFromMatrixPosition(s.m); const d2 = _op.distanceToSquared(cp); if (d2 > R2 || _op.sub(cp).dot(_of) < 0) continue;
         want.push([d2, m, i, s]);
       }
@@ -1826,12 +1850,13 @@ function updateCovers() {
   }
   want.forEach(([, , , s], k) => {
     let o = ovPool[k]; if (!o) { o = ovPool[k] = new THREE.Mesh(ovGeo, lit(new THREE.MeshStandardMaterial({ roughness: 0.45 }))); o.matrixAutoUpdate = false; scene.add(o); }
-    const tx = ovTexture(s.it); o.visible = !!tx; if (!tx) return;
+    const tx = ovTexture(s.it, now); o.visible = !!tx; if (!tx) return;
     if (o.material.map !== tx) { o.material.map = tx; o.material.needsUpdate = true; }
     o.matrix.multiplyMatrices(s.m, _om); o.matrixWorldNeedsUpdate = true;
   });
   for (let k = want.length; k < ovPool.length; k++) ovPool[k].visible = false;
-  for (const [n, e] of ovTex) if (clock.elapsedTime - e.t > 30) { e.tex?.dispose(); ovTex.delete(n); }   // covers you walked away from
+  for (const [n, e] of ovTex) if (now - e.t > 10) { e.tex?.dispose(); ovTex.delete(n); }
+  for (const page of originalCoverPages) page.release(now);
 }
 // graphics setting: the ⚙ button or G cycles low -> medium -> high
 // high graphics: ambient occlusion (GTAO), soft contact shadows in corners, under shelves and between books.
@@ -1992,11 +2017,39 @@ function guideTo(r) {
 function guideToPoint(label, p, f, kind) { guide = { r: { t: label }, p, f, [kind]: true }; beacon.position.copy(p); beacon.visible = true; $('guide').style.display = 'flex'; }
 function endGuide() { guide = null; beacon.visible = false; $('guide').style.display = 'none'; }
 $('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
+function bookstorePath(from, to) {
+  const step = .5, left = -80, bottom = -26, width = 330, height = 148;
+  const px = id => left + (id % width) * step;
+  const py = id => bottom + Math.floor(id / width) * step;
+  const cell = (x, y) => Math.round((x-left)/step) + Math.round((y-bottom)/step) * width;
+  function nearest(p) {
+    const ci = cell(p.x, -p.z);
+    const candidates = [ci, ci+1, ci-1, ci+width, ci-width, ci+2, ci-2, ci+2*width, ci-2*width];
+    return candidates.filter(i => !blockedOn(0, px(i), py(i)))
+      .sort((a,b) => Math.hypot(px(a)-p.x,py(a)+p.z)-Math.hypot(px(b)-p.x,py(b)+p.z))[0];
+  }
+  const start = nearest(from), goal = nearest(to);
+  if (start == null || goal == null) return [];
+  const parent = new Int32Array(width * height).fill(-2), queue = [start];
+  parent[start] = -1;
+  for (let j = 0; j < queue.length && parent[goal] === -2; j++) {
+    const i = queue[j];
+    for (const n of [i-1,i+1,i-width,i+width]) {
+      if (n < 0 || n >= parent.length || parent[n] !== -2) continue;
+      if (Math.abs(px(n)-px(i)) > step || blockedOn(0, px(n), py(n))) continue;
+      parent[n] = i; queue.push(n);
+    }
+  }
+  if (parent[goal] === -2) return [];
+  const points = [];
+  for (let i = goal; i !== start; i = parent[i]) points.push(B(px(i), py(i), to.y));
+  return points.reverse();
+}
 const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
 (function guideLoop(t) {
   requestAnimationFrame(guideLoop); if (!guide) return;
   const p = camera.position;
-  const westRoute = guide.showcase || guide.court || guide.courtStore || guide.bookAnnex;
+  const westRoute = guide.showcase || guide.court || guide.courtStore;
   const step = westRoute && fl === guide.f && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
   const ascent = westRoute && fl > guide.f && ESC.find(lane => lane.up && lane.zb === FLOORS[fl].z);
   let target = step ? step.point : guide.p;
@@ -2004,19 +2057,24 @@ const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
     const onLane = laneAt(p.x, -p.z) === ascent;
     const x = onLane ? ascent.xt - ascent.sg * 0.35 : ascent.xt + ascent.sg * (ascent.fl + ascent.run + 0.35);
     target = marketEscalatorPoint.set(x, p.y, -(ascent.y0 + ascent.y1) / 2);
-  } else if ((guide.courtStore || guide.bookAnnex) && fl === guide.f && !step) {
+  } else if (guide.bookRoute && fl === 0) {
+    if (!guide.route || (guide.route[0] && guide.route[0].distanceToSquared(p) > 9 && t - guide.routeTime > 700)) {
+      guide.route = bookstorePath(p, guide.p);
+      guide.routeTime = t;
+    }
+    while (guide.route[0] && Math.hypot(guide.route[0].x-p.x, guide.route[0].z-p.z) < .35) guide.route.shift();
+    target = guide.route[0] || guide.p;
+  } else if (guide.courtStore && fl === guide.f && !step) {
     if (p.x > eastCourt.x) target = eastCourt;
     else {
       const a = Math.atan2(-p.z - courtY, p.x - courtX);
       const b = Math.atan2(-guide.p.z - courtY, guide.p.x - courtX);
       const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-      const otherAnnex = guide.bookAnnex && annexAt(p.x, -p.z);
-      if (otherAnnex && otherAnnex !== guide.annex) target = marketEscalatorPoint.copy(courtPoint(a, 10.75, guide.p.y));
-      else if (Math.abs(diff) > (guide.bookAnnex ? 0.12 : 0.34))
+      if (Math.abs(diff) > 0.34)
         target = marketEscalatorPoint.copy(courtPoint(a + Math.sign(diff) * Math.min(Math.abs(diff), 0.32), 9.85, guide.p.y));
     }
   }
-  if (westRoute) beacon.position.copy(target);
+  if (westRoute || guide.bookRoute) beacon.position.copy(target);
   const d = Math.hypot(target.x - p.x, target.z - p.z), s = (0.35 + 0.12 * Math.sin(t / 220)) * Math.max(1, d / 5);
   bGlow.scale.set(s, s, 1);
   bBeam.material.opacity = 0.3 + 0.2 * Math.sin(t / 300);
@@ -2025,20 +2083,23 @@ const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
   const ang = Math.atan2(target.x - p.x, -(target.z - p.z)) - Math.atan2(_gd.x, -_gd.z);   // 0 = straight ahead
   const other = guide.f !== fl;
   $('garrow').style.transform = `rotate(${ang}rad)`;
-  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${ascent ? 'ขึ้นบันไดเลื่อนตามลูกศร' : other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : step ? 'เดินข้างบันไดเลื่อน' : d < 1.6 ? 'ถึงแล้ว' : `อีก ${d.toFixed(0)} ม.`}`;
+  const remaining = Math.hypot(guide.p.x - p.x, guide.p.z - p.z);
+  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${ascent ? 'ขึ้นบันไดเลื่อนตามลูกศร' : other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : step ? 'เดินข้างบันไดเลื่อน' : remaining < 1.6 ? 'ถึงแล้ว' : `อีก ${remaining.toFixed(0)} ม.`}`;
 })(0);
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
-  if (showcase && fl === 0 && camera.position.x < -54) {
-    const a = annexAt(camera.position.x, -camera.position.z);
+  if (extension && fl === 0) {
+    const a = annexes.find(room => camera.position.x >= room.x0 - 4 && camera.position.x <= room.x1 + 4 &&
+      -camera.position.z >= room.y0 - 1 && -camera.position.z <= room.y1 + 1);
     if (a && !a.load && performance.now() >= (a.retryAt || 0)) loadAnnex(a).catch(console.error);
   }
-  if (showcase) for (const a of annexes) for (const shelf of a.halls) {
+  if (extension) for (const a of annexes) for (const shelf of a.halls) {
     const center = shelf.boundingSphere.center;
-    const depth = TOUCH ? 15 : 25;
-    shelf.visible = fl === 0 && Math.abs(camera.position.z - center.z) < depth;
+    const d = center.distanceTo(camera.position);
+    shelf.visible = fl === 0 && d < (TOUCH ? 18 : 25);
+    if ((coverT + dt) > .2) shelf.userData.updatePrint(clock.elapsedTime, shelf.visible && d < (TOUCH ? 7.5 : 10.5), Q.aniso);
   }
   const illuminateMarket = camera.position.x < -28 && Math.abs(floorZ) < 2;
   for (const light of displayLights) light.visible = illuminateMarket;

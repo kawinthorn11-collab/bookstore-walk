@@ -342,38 +342,6 @@ curved_band('Daylight glazing', 0.01, 8.19, 4.54, 4.62, daylight)
 for a in [math.tau * i / 12 for i in range(12)]:
     tube('Radial skylight rafter', (cx, cy, 4.49), (cx + 8.2 * math.cos(a), cy + 8.2 * math.sin(a), 4.49), 0.055, metal)
 
-before_annex = set(bpy.context.scene.objects)
-book_plan = plan['bookPlan']
-for annex in plan['bookAnnexes']:
-    side = annex['side']
-    near, far, half = book_plan['near'], book_plan['far'], book_plan['halfWidth']
-    middle = cy + side * (near + far) / 2
-    accent = market_colors[3] if side > 0 else market_colors[1]
-    block('Book annex floor', cx, middle, -0.14, 2 * half, far - near, 0.28, terrazzo)
-    block('Book annex bridge', cx, cy + side * (near - 0.77), -0.13, 2 * book_plan['doorHalf'], 1.7, 0.26, terrazzo)
-    block('Book annex ceiling', cx, middle, 4.20, 2 * half, far - near, 0.17, plaster)
-    block('Book annex feature wall', cx, cy + side * far, 2.10, 2 * half, 0.22, 4.2, accent)
-    for dx in (-half, half):
-        block('Book annex side wall', cx + dx, middle, 2.10, 0.22, far - near, 4.2, porcelain)
-    for dx in (-7, 7):
-        block('Book annex entrance return', cx + dx, cy + side * near, 2.10, 10, 0.20, 4.2, accent)
-    block('Book annex entrance lintel', cx, cy + side * near, 3.55, 4.5, 0.34, 0.39, oak)
-    for dx in (-9.4, -4.6, 0, 4.6, 9.4):
-        block('Book annex long ceiling light', cx + dx, middle, 4.07, 0.13, far - near - 1.1, 0.068, light)
-    for distance in book_plan['rows']:
-        y = cy + side * (near + distance)
-        for dx in book_plan['cases']:
-            x = cx + dx
-            block('Bookcase recessed plinth', x, y, 0.105, book_plan['shelfWidth'], 0.62, 0.21, accent)
-            block('Bookcase backboard', x, y + side * 0.23, 1.52, book_plan['shelfWidth'], 0.05, 2.73, oak)
-            for div in range(7):
-                block('Bookcase timber upright', x - book_plan['shelfWidth'] / 2 + div * 1.4, y, 1.52, 0.045, 0.56, 2.73, oak)
-            for shelf in range(7):
-                height = 0.24 + shelf * 0.36
-                block('Bookcase lit shelf', x, y, height, book_plan['shelfWidth'], 0.55, 0.038, porcelain)
-                block('Bookcase warm LED channel', x, y - side * 0.238, height - 0.029,
-                      book_plan['shelfWidth'] - 0.05, 0.025, 0.015, light)
-
 set_before_cabin = set(bpy.context.scene.objects)
 block('Cabin floor', lx, ly, z + 0.13, 1.74, 1.68, 0.15, stone)
 block('Cabin illuminated ceiling', lx, ly, z + 2.34, 1.74, 1.68, 0.12, light)
@@ -388,7 +356,7 @@ depsgraph = bpy.context.evaluated_depsgraph_get()
 groups = {}
 for obj in list(bpy.context.scene.objects):
     material_name = obj.data.materials[0].name
-    zone = 'Wing' if obj in wing_objects else 'Court' if obj in before_annex else 'Annex' if obj in set_before_cabin else 'CourtCabin'
+    zone = 'Wing' if obj in wing_objects else 'Court' if obj in set_before_cabin else 'CourtCabin'
     center_z = sum((obj.matrix_world @ Vector(v)).z for v in obj.bound_box) / 8
     floor = min(plan['levels'], key=lambda level: abs(center_z - level['z'] - 1.8))['name']
     baked = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)

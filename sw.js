@@ -1,8 +1,8 @@
 // sw.js: keeps the store's own files (room, layout, shelf list, shelf textures) on disk so the app opens fast after the first visit.
 // Covers loaded from the store's CDN are cached by the browser as usual.
-const CACHE = 'bookstore-v31';
+const CACHE = 'bookstore-v32';
 // shelf atlases are not precached: phones load the half-size set (atlas/m/), desktops the full one; both get cached when first fetched
-const FILES = ['./', './index.html', './main.js', './surfaces.js', './mp.js', './music.js', './market.js', './market-ledger.js', './west-wing.json', './court-shops.json', './food.json', './layout.json', './shelves.json', './mall.json', './room.glb', './manifest.webmanifest',
+const FILES = ['./', './index.html', './main.js', './bookstore-shelves.js', './bookstore-extension.json', './surfaces.js', './mp.js', './music.js', './market.js', './market-ledger.js', './west-wing.json', './court-shops.json', './food.json', './layout.json', './shelves.json', './mall.json', './room.glb', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './bags/casual.jpg', './bags/denim.jpg', './bags/lifestyle.jpg', './bags/sport.jpg', './bags/western.jpg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
