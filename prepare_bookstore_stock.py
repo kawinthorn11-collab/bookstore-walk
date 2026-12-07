@@ -88,7 +88,7 @@ def asia_catalogue(sources):
     return sorted(rows, key=lambda r: (r[7] == 'OUT_OF_STOCK', key(r[0])))
 
 
-def read_photo(entry):
+def read_photo(entry, packaging=False):
     item_id, url = entry
     if 'cdn.shopify.com' in url:
         url += ('&' if '?' in url else '?') + 'width=256'
@@ -101,7 +101,8 @@ def read_photo(entry):
         response.raise_for_status()
         with Image.open(BytesIO(response.content)) as decoded:
             cover = ImageOps.exif_transpose(decoded).convert('RGB')
-        if cover.height < 90 or not .30 < cover.width/cover.height < 3 or max(hi-lo for lo, hi in cover.getextrema()) < 30:
+        low, high = (.035, 24) if packaging else (.30, 3)
+        if min(cover.size) < (26 if packaging else 72) or not low < cover.width/cover.height < high or max(hi-lo for lo, hi in cover.getextrema()) < 30:
             return None
         return item_id, cover
     except (OSError, requests.RequestException):
@@ -143,39 +144,54 @@ def gallery_sheets(shop, catalogue, pool):
     return sheets
 
 
-def original_asia(pool, displays):
+def original_asia(pool, displays, append):
     data = json.loads(Path('shelves.json').read_text(encoding='utf-8'))
     index, source_by_id = 0, {}
     for zone,count in data['zones']:
         if zone.startswith('ab_'):
             source = json.loads(Path('info',zone+'.json').read_text(encoding='utf-8'))
-            source_by_id.update((index+i,r[4][0]) for i,r in enumerate(source) if r[4])
+            source_by_id.update((index+i,r[4]) for i,r in enumerate(source) if r[4])
         index += count
-    ids = [entry[0] for entry in json.loads(displays.read_text(encoding='utf-8'))]
-    mapped = []
+    manifest = OUT/'near.json'
+    mapped = json.loads(manifest.read_text(encoding='utf-8')) if append else []
+    done = {entry[0] for page in mapped for entry in page}
+    ids = [entry[0] for entry in json.loads(displays.read_text(encoding='utf-8')) if entry[0] not in done]
+
+    def photo(row):
+        item_id, urls = row
+        for url in urls:
+            result = read_photo((item_id, url), packaging=True)
+            if result:
+                _, cover = result
+                aspect = data['a'][item_id] / 1000
+                if (aspect > 3 and cover.height > 3*cover.width) or (aspect < .30 and cover.width > 3*cover.height):
+                    cover = cover.transpose(Image.Transpose.ROTATE_90)
+                return item_id, cover
+        return None
     # Keep each sheet local to an aisle so only nearby sheets occupy GPU memory.
     for i in range(0,len(ids),48):
         work = [(n,source_by_id[n]) for n in ids[i:i+48] if n in source_by_id]
-        covers = [photo for photo in pool.map(read_photo, work) if photo is not None]
+        covers = [image for image in pool.map(photo, work) if image is not None]
         if covers:
             mapped.append(pack(f'near-{len(mapped)}.webp', covers))
         if i%480==0:
             print('Original Asia Books checked:', min(i+48,len(ids)), '/', len(ids), flush=True)
-    print('Original Asia Books sharper photographs:', sum(map(len,mapped)), '/', len(ids), flush=True)
-    json_write(OUT/'near.json', mapped)
+    print('Original Asia Books sharper photographs:', sum(map(len,mapped)), '/', len(ids)+len(done), flush=True)
+    json_write(manifest, mapped)
 
 
 if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('asia_export', nargs='*', type=Path)
     args.add_argument('--original-displays', type=Path, help='JSON rows [id,x,y] exported from the original face-out shelves')
+    args.add_argument('--append-original', action='store_true', help='Retain existing sheets and retry the remaining images')
     options = args.parse_args()
     if not options.asia_export and not options.original_displays:
         args.error('Pass Asia Books catalogue exports or --original-displays')
     OUT.mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=7) as pool:
         if options.original_displays:
-            original_asia(pool, options.original_displays)
+            original_asia(pool, options.original_displays, options.append_original)
         if options.asia_export:
             asia = asia_catalogue(options.asia_export)
             kino = json.loads(Path('supplement-kino.json').read_text(encoding='utf-8'))
