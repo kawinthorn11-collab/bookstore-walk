@@ -251,12 +251,9 @@ for index, level in enumerate(plan['levels']):
               link_e - link_w, 0.13, 3.6, plaster)
         block('Bridge lighting', (link_w + link_e) / 2, side_y, z + 3.62,
               link_e - link_w, 0.20, 0.06, light)
-    arcs = [(opening, math.tau - opening)] if index else [
-        (opening, math.pi / 2 - .18), (math.pi / 2 + .18, math.pi * 1.5 - .18), (math.pi * 1.5 + .18, math.tau - opening)
-    ]
-    for start, stop in arcs:
-        curved_band('Stone lower wall', radius - 0.23, radius, z, z + 0.58, stone, start, stop, steps=36)
-        curved_band('Backlit curtain wall', radius - 0.16, radius, z + 0.58, z + 4.35, daylight, start, stop, steps=36)
+    wall_segments = 36 if index else 96
+    curved_band('Stone lower wall', radius - 0.23, radius, z, z + 0.58, stone, opening, math.tau - opening, steps=wall_segments)
+    curved_band('Backlit curtain wall', radius - 0.16, radius, z + 0.58, z + 4.35, daylight, opening, math.tau - opening, steps=wall_segments)
     curved_band('Upper bronze reveal', radius - 0.31, radius, z + 4.31, z + 4.50, metal, opening, math.tau - opening)
     if hole:
         curved_band('Layered limestone balcony', hole - 0.08, hole + 0.34, z - 0.44, z + 0.10, stone)
@@ -265,8 +262,6 @@ for index, level in enumerate(plan['levels']):
         curved_band('Bronze balcony cap', hole + 0.08, hole + 0.21, z + 1.07, z + 1.12, metal)
     for a in [math.tau * i / 24 for i in range(1, 24)]:
         if min(a, math.tau - a) < opening:
-            continue
-        if index == 0 and abs(math.cos(a)) < 0.18:
             continue
         x, y = cx + (radius - 0.28) * math.cos(a), cy + (radius - 0.28) * math.sin(a)
         tube('Curtain wall mullion', (x, y, z + 0.56), (x, y, z + 4.35), 0.038, metal)
