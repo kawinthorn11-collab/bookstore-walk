@@ -38,7 +38,10 @@ white = material('Warm plaster', (0.78, 0.73, 0.65), .81)
 ceramic = material('Warm porcelain', (0.76, 0.68, 0.56), .44)
 bronze = material('Brushed bronze', (0.27, 0.18, 0.10), .31, .58)
 lamp = material('Opal light diffuser', (1, .83, .62), .36, glow=1.8)
+opal = material('Neutral opal diffuser', (1, .97, .89), .42, glow=1.45)
 ink = material('Warm ivory lettering', (.92,.82,.62), .57, glow=.35)
+navy = material('Navy shelf enamel', (.027,.040,.064), .49)
+chalk = material('Chalk shelf enamel', (.78,.77,.73), .51)
 
 for shop in PLAN['shops']:
     kino = shop['id'] == 'kino'
@@ -48,8 +51,8 @@ for shop in PLAN['shops']:
     mid, wall, h = (y0+y1)/2, shop['oldX'], shop['wallHeight']
     a, b = shop['door']
     oak = material('Smoked oak' if kino else 'Light oak', (.275,.155,.085) if kino else (.57,.40,.24), .52)
-    tone = material('Forest green paint' if kino else 'Terracotta paint', (.055,.15,.111) if kino else (.43,.157,.104), .67)
-    floor = material('Limestone terrazzo' if kino else 'Honey oak floor', (.49,.435,.36) if kino else (.53,.388,.245), .45)
+    tone = material('Charcoal sign enamel' if kino else 'Wine red enamel', (.046,.040,.034) if kino else (.37,.063,.065), .67)
+    floor = material('Limestone terrazzo' if kino else 'Ivory terrazzo', (.49,.435,.36) if kino else (.68,.665,.61), .45)
     block(floor, center, mid, -.15, width, depth, .30)
     block(bronze, wall, (a+b)/2, .002, .26, b-a, .004)
     block(white, center, mid, 3.77, width, depth, .18)
@@ -78,10 +81,13 @@ for shop in PLAN['shops']:
     obj.location = (wall + facing*.152, (a+b)/2, 3.22)
     obj.rotation_euler = Vector((facing,0,0)).to_track_quat('Z','Y').to_euler()
 
-    for offset in (-9.5, -4.65, 0, 4.65, 9.5):
-        block(oak, center+offset, mid, 3.65, .24, depth-.55, .18)
-        block(lamp, center+offset, mid, 3.548, .075, depth-.80, .035)
+    for offset in (-8, -4, 0, 4, 8):
+        block(oak if kino else white, center+offset, mid, 3.65, .24, depth-.55, .18)
+        for dy in (-10, -6, -2, 2, 6, 10):
+            block(lamp if kino else opal, center+offset, mid+dy, 3.55, .13, .13, .022)
     for side in (-1, 1):
+        block(white, center+side*11.72, mid, 3.48, .48, depth-.48, .13)
+        block(lamp if kino else opal, center+side*11.58, mid, 3.55, .15, depth-.58, .02)
         for j in range(10):
             block(oak, center+side*11.80, y0+1.2+j*2.6, 1.76, .12, .055, 3.45)
 
@@ -89,16 +95,17 @@ for shop in PLAN['shops']:
     for y in shop['rows']:
         for dx in PLAN['cases']:
             x = center+dx
+            case = (navy if dx < 0 else oak) if kino else chalk
             block(tone,x,y,.10,case_width,d+.05,.20)
-            block(oak,x,y+.23,1.44,case_width,.055,2.68)
-            block(oak,x,y,2.73,case_width,d+.025,.16)
-            block(bronze,x,y-.261,2.665,case_width-.04,.015,.045)
+            block(case,x,y+.23,1.44,case_width,.055,2.68)
+            block(case,x,y,2.73,case_width,d+.025,.16)
+            block(tone,x,y-.271,2.70,case_width-.04,.020,.12)
             for bay in range(PLAN['bays']+1):
-                block(oak,x-case_width/2+bay*case_width/PLAN['bays'],y,1.45,.05,d,2.58)
+                block(case,x-case_width/2+bay*case_width/PLAN['bays'],y,1.45,.05,d,2.58)
             for level in range(PLAN['levels']):
                 z = PLAN['base']+level*PLAN['pitch']
-                block(ceramic,x,y,z-.021,case_width,d,.042)
-                block(lamp,x,y-.220,z-.053,case_width-.07,.020,.012)
+                block(case,x,y,z-.023,case_width,d,.046)
+                block(ceramic,x-case_width/2+.19,y-d/2-.002,z-.023,.11,.004,.022)
 
 for mat, (vertices, faces) in panels.items():
     mesh = bpy.data.meshes.new(mat.name)

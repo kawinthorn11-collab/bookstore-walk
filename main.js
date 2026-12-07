@@ -115,37 +115,69 @@ const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, T
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-// ---------- Kinokuniya-style light: warm downlight pools from the ceiling grids, evaluated per pixel ----------
+// ---------- ceiling downlights and reflected light ----------
 // Each grid is regular, so a surface only sums its nearest 3x3 lights: no real-time light objects, steady 60 fps.
 function lightZone(id, G) {
-  const uniforms = { uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) }, uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) } };
+  const uniforms = {
+    uGrid: { value: G.map(g => new THREE.Vector4(g.x0, g.dx, g.y0, g.dy)) },
+    uGridN: { value: G.map(g => new THREE.Vector3(g.nx, g.ny, g.z)) },
+    uLightColor: { value: G.map(g => new THREE.Vector4(...(g.tint || [1, .88, .73]), g.cove || 0)) },
+    uLightBounds: { value: G.map(({ bounds: h }) => h
+      ? new THREE.Vector4(h.x0, h.y0, h.x1, h.y1)
+      : new THREE.Vector4(-1000, -1000, 1000, 1000)) }
+  };
   const glsl = `
   uniform vec4 uGrid[${G.length}]; uniform vec3 uGridN[${G.length}];
+  uniform vec4 uLightColor[${G.length}];
+  uniform vec4 uLightBounds[${G.length}];
   vec3 downlights(vec3 wp, vec3 n) {
     vec3 acc = vec3(0.0); vec2 bp = vec2(wp.x, -wp.z);
     for (int g = 0; g < ${G.length}; g++) {
       vec4 G4 = uGrid[g]; vec3 N = uGridN[g];
+      vec4 limits = uLightBounds[g];
+      if (any(lessThan(bp, limits.xy)) || any(greaterThan(bp, limits.zw))) continue;
       vec2 f = (bp - G4.xz) / G4.yw;
       if (f.x < -1.0 || f.y < -1.0 || f.x > N.x || f.y > N.y || wp.y > N.z + 0.1 || wp.y < N.z - 5.5) continue;   // grids of other floors stack above and below
-      vec2 c = floor(f + 0.5);
+      vec4 light = uLightColor[g];
+      vec2 c = clamp(floor(f + 0.5), vec2(0.0), N.xy - 1.0);
+      float direct = 0.0;
       for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-        vec2 ij = clamp(c + vec2(i, j), vec2(0.0), N.xy - 1.0);
+        vec2 ij = c + vec2(i, j);
+        if (any(lessThan(ij, vec2(0.0))) || any(greaterThanEqual(ij, N.xy))) continue;
         vec3 lp = vec3(G4.x + ij.x * G4.y, N.z - 0.05, -(G4.z + ij.y * G4.w));
-        vec3 L = lp - wp; float d2 = dot(L, L); vec3 l = L * inversesqrt(d2);
-        float cone = smoothstep(0.62, 0.93, l.y);                       // ~60 degree beam, soft edge
-        acc += cone * max(dot(n, l), 0.0) / (0.6 + d2);
+        vec3 L = lp - wp; float d2 = dot(L, L); vec3 l = L * inversesqrt(max(d2, 0.001));
+        float cone = smoothstep(0.54, 0.91, l.y);
+        direct += cone * max(dot(n, l), 0.0) / (0.6 + d2);
+      }
+      acc = direct * light.rgb;
+      if (light.w > 0.0) {
+        float edge = min(bp.x - limits.x, limits.z - bp.x);
+        float drop = N.z - wp.y;
+        float bounce = 0.09 / (1.0 + 0.18 * drop * drop);
+        float cove = light.w * exp(-1.1 * edge - 1.2 * abs(drop - 0.12));
+        acc += (bounce + cove * (0.60 - 0.40 * n.y)) * vec3(1.0, 0.80, 0.57);
       }
       break;   // grids don't overlap: only the hall we're in
     }
-    return acc * vec3(1.0, 0.88, 0.73);
+    return acc;
   }`;
   return { id, uniforms, glsl };
 }
-const baseLights = lightZone('base', LAY.lights);
+const bookHalls = LAY.halls.filter(h => ['books', 'manga', 'hallC', 'asia'].includes(h.name));
+const baseLights = lightZone('base', LAY.lights.map(g => {
+  const hall = bookHalls.find(h => g.x0 >= h.x0 && g.x0 < h.x1 && g.y0 >= h.y0 && g.y0 < h.y1 && g.z > 3);
+  if (hall?.name === 'books' || hall?.name === 'hallC') return { ...g, bounds: hall, tint: [1.06, .96, .82], cove: .70 };
+  if (hall) return { ...g, bounds: hall, tint: [1.03, 1, .94] };
+  if (g.y0 < 0 && g.nx === 48) return { ...g, tint: [.95, .98, 1] };
+  return g;
+}));
 const wingLights = lightZone('west', WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 })));
 const courtLights = lightZone('court', WING.levels.map(({ z }) => ({ x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24 })));
 const annexLights = lightZone('gallery', annexes.map(a => ({
-  x0: a.x0 + 2, dx: 4, nx: 6, y0: a.y0 + 2, dy: 4, ny: 7, z: 3.54
+  x0: a.center - 8, dx: 4, nx: 5, y0: (a.y0 + a.y1) / 2 - 10, dy: 4, ny: 6, z: 3.54,
+  bounds: a,
+  tint: a.id === 'kino' ? [1.08, .99, .86] : [1.07, 1.06, .99],
+  cove: a.id === 'kino' ? .50 : 0
 })));
 function lit(mat, extra, perVertex = false, lighting = baseLights) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
@@ -543,10 +575,14 @@ gltf.scene.traverse(mesh => {
 for (const mesh of removed) mesh.removeFromParent();
 scene.add(gltf.scene);
 for (const m of materials) {
-  if (m.name.startsWith('american_walnut')) m.color.setRGB(0.9, 0.8, 0.69);
-  if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x3a1e0c); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }   // uplit cedar
-  if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x2a2118); }
-  if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x4a4440); }   // bounce light on the manga hall ceiling
+  if (m.name.startsWith('american_walnut')) m.color.setRGB(1, .90, .79);
+  if (m.name === 'japanese_cedar_planks') { m.emissive = new THREE.Color(0x584130); m.emissiveIntensity = 1; if (m.map) m.emissiveMap = m.map; }
+  if (m.name === 'rib_cream') { m.emissive = new THREE.Color(0x44382b); }
+  if (m.name === 'ceiling_white') { m.emissive = new THREE.Color(0x57554f); }
+  if (m.name === 'sign_board') { m.color.setRGB(.055, .049, .042); m.roughness = .72; }
+  if (m.name === 'sign_text') { m.emissive.set(0xffe7bb); m.emissiveIntensity = .72; }
+  if (m.name === 'ab_orange') m.color.setRGB(.47, .066, .058);
+  if (m.name === 'down_glow') m.emissiveIntensity = 6;
   if (['marble_01', 'floor_tiles_08'].includes(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }   // walkway/café floor sit on the main floor: no z-fighting
   if (m.name === 'leaf_ceiling') { m.emissive = new THREE.Color(0x6a665e); if (m.map) m.emissiveMap = m.map; }   // pale, softly lit leaf print
   if (m.name === 'void_black') m.color.setRGB(0.09, 0.05, 0.028);   // dark cedar behind the slats: black gaps shimmered while walking
