@@ -4,7 +4,6 @@
 // shelves.json (every title once, in shelf order), info/<zone>.json (titles, prices, links; loaded per zone), atlas/*.ktx2, room.glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,6 +17,8 @@ import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface } from './surfaces.js';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js';
+import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js';
+import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -51,10 +52,114 @@ const annexes = bookPlan.shops.map(a => ({
 function annexAt(x, y) {
   return annexes.find(a => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1);
 }
-const courtShops = COURT_CATALOGUE.levels.map((rows, floor) => rows.map(([id, name, kind, color, items], i) => {
+const courtShops = COURT_CATALOGUE.levels.map((rows, floor) => rows.map(([id, name, kind, color], i) => {
   const angle = COURT_CATALOGUE.angles[i], z = WING.levels[floor].z;
-  return { id, name, kind, color, items, floor, angle, z, visit: courtPoint(angle, 9.95, z + 1.1) };
+  return { id, name, kind, color, floor, angle, z, visit: courtPoint(angle, 9.95, z + 1.1) };
 }));
+let courtLayout, courtRetryAt = 0;
+const courtFloors = [];
+const courtRay = new THREE.Raycaster();
+courtRay.far = 3.2;
+
+function loadCourtLayout() {
+  return courtLayout ??= bookJSON('./court-interiors.json').then(({ floors }) => {
+    for (const [index, floor] of floors.entries()) {
+      courtFloors[index] = floor;
+      for (const shop of courtShops[index]) {
+        const room = floor.shops.find(r => r.id === shop.id);
+        if (!room) continue;
+        shop.room = room;
+        shop.angle = room.angle;
+        shop.visit.copy(B(...room.entry, shop.z + 1.1));
+        const tangent = (room.door[1] + room.door[3]) / 2;
+        const radial = room.door[0] - .7;
+        shop.approach = B(courtX + Math.cos(shop.angle) * radial - Math.sin(shop.angle) * tangent,
+          courtY + Math.sin(shop.angle) * radial + Math.cos(shop.angle) * tangent, shop.visit.y);
+        if (room.seat) SEATS.push(room.seat);
+        showcase.add(courtStoreSign(shop));
+      }
+    }
+  }).catch(error => {
+    courtLayout = null;
+    throw error;
+  });
+}
+
+function loadCourtFloor(index) {
+  const floor = courtFloors[index];
+  return floor.pending ??= new GLTFLoader().loadAsync('./' + floor.model).then(({ scene: room }) => {
+    room.traverse(object => { if (object.isMesh) object.layers.set(1); });
+    showcase.add(room);
+    floor.scene = room;
+  }).catch(error => {
+    floor.pending = null;
+    throw error;
+  });
+}
+
+function updateCourt(p) {
+  if (!showcase) return;
+  const nearby = courtRadius(p.x, -p.z) < 20;
+  for (const shop of courtShops.flat()) {
+    if (shop.display && (shop.floor !== fl || !nearby || shop.visit.distanceToSquared(p) > 100)) {
+      shop.display.removeFromParent();
+      shop.display.traverse(mesh => {
+        mesh.geometry.dispose();
+        mesh.material.map.dispose();
+        mesh.material.dispose();
+      });
+      shop.display = null;
+    }
+  }
+  for (const [index, floor] of courtFloors.entries()) {
+    if (floor?.scene) floor.scene.visible = nearby && index === fl;
+  }
+  const now = performance.now();
+  if (!nearby || now < courtRetryAt) return;
+  const retry = error => { courtRetryAt = performance.now() + 4500; console.warn(error); };
+  if (!courtFloors[fl]) { loadCourtLayout().catch(retry); return; }
+  const floor = courtFloors[fl];
+  if (!floor.scene) { loadCourtFloor(fl).catch(retry); return; }
+  for (const shop of courtShops[fl]) {
+    if (!shop.room) continue;
+    if (shop.visit.distanceToSquared(p) > 43 || shop.display || shop.displayLoad || now < (shop.displayRetry || 0)) continue;
+    shop.displayLoad = buildProductDisplay(shop.room).then(display => {
+      shop.display = display;
+      display.layers.set(1);
+      showcase.add(display);
+    }).catch(error => {
+      shop.displayRetry = performance.now() + 10000;
+      console.warn(error);
+    }).finally(() => { shop.displayLoad = null; });
+  }
+}
+
+function courtRoomAt(x, y, floor = fl) {
+  return courtFloors[floor]?.scene && courtShops[floor].find(shop => shop.room &&
+    inShopRect(shop.room.bounds, ...shopCoordinates(COURT.center, shop.angle, x, y)));
+}
+
+function courtAtCounter(shop, p = camera.position) {
+  return shop.floor === fl && courtRoomAt(p.x, -p.z) === shop &&
+    Math.hypot(p.x - shop.room.counter[0], -p.z - shop.room.counter[1]) < 2.05;
+}
+
+function aimedCourtProduct(ndc = { x: 0, y: 0 }) {
+  const shop = courtRoomAt(camera.position.x, -camera.position.z);
+  if (!shop?.display) return null;
+  courtRay.layers.set(1);
+  courtRay.setFromCamera(ndc, camera);
+  const [hit] = courtRay.intersectObject(shop.display, false);
+  const item = hit && shop.display.userData.items[Math.floor(hit.faceIndex / 2)];
+  return item ? { shop, item } : null;
+}
+
+function pickCourtProduct(ndc) {
+  const selection = aimedCourtProduct(ndc);
+  if (!selection) return false;
+  openCourtShop(selection.shop, selection.item);
+  return true;
+}
 const marketWaypoints = WING.marketRoute.waypoints.map(({ untilX, belowY = Infinity, point }) => ({ untilX, belowY, point: B(...point) }));
 const { cdn: CDN, S, SW, SH, CW, CH } = DATA || { S: 4096, SW: 16, SH: 96, CW: 48, CH: 72 };
 const items = [];
@@ -669,7 +774,6 @@ function attachWing(model) {
   showcase.add(sign);
   for (const baySign of baySigns) showcase.add(baySign.mesh);
   showcase.add(...displayCards);
-  for (const shop of courtShops.flat()) showcase.add(courtStoreSign(shop));
   paintShowcase(latestShowcaseRows);
   scene.add(showcase);
   for (const level of WING.levels) {
@@ -699,8 +803,7 @@ function attachWing(model) {
 function loadWing() {
   if (showcase) return Promise.resolve(true);
   if (wingRequest) return wingRequest;
-  const decoder = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
-  const loader = new GLTFLoader().setDRACOLoader(decoder).register(parser => {
+  const loader = new GLTFLoader().register(parser => {
     parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
     return { name: 'WingImageDecoder' };
   });
@@ -711,7 +814,7 @@ function loadWing() {
     wingRetryAt = performance.now() + 10_000;
     console.error('Could not load west wing', err);
     return false;
-  }).finally(() => { decoder.dispose(); wingRequest = null; });
+  }).finally(() => { wingRequest = null; });
 }
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.enabled = gfxName !== 'low';
@@ -766,16 +869,20 @@ const blockedOn = (k, x, y) => {
   const inWing = showcase && x >= west && x <= D[0] && y >= south && y <= north;
   const r = showcase ? courtRadius(x, y) : Infinity;
   const inCourt = r < COURT.outer - RAD - 0.17 && r > (COURT.voids[k] || 3.26) + RAD;
-  const shopFixture = inCourt && r > 10.9 && courtShops[k].some(shop => {
-    const dx = x - courtX, dy = y - courtY;
-    const radial = dx * Math.cos(shop.angle) + dy * Math.sin(shop.angle);
-    const along = -dx * Math.sin(shop.angle) + dy * Math.cos(shop.angle);
-    return radial > (shop.kind === 'food' || shop.kind === 'drink' ? 10.95 : 11.35) && Math.abs(along) < 1.90;
-  });
+  let inRoom = false;
+  if (r > 10 && r < 24) for (const { room, angle } of courtShops[k]) {
+    if (!room) continue;
+    const [radial, tangent] = shopCoordinates(COURT.center, angle, x, y);
+    if (inShopRect(room.bounds, radial, tangent, RAD)) {
+      if (room.solids.some(rect => inShopRect(rect, radial, tangent, RAD))) return true;
+      if (inShopRect(room.bounds, radial, tangent, -RAD) || inShopRect(room.door, radial, tangent, 0.03))
+        inRoom = !!courtFloors[k]?.scene;
+    }
+  }
   const inLink = showcase && x >= linkX0 && x <= linkX1 && y > linkY0 + RAD && y < linkY1 - RAD;
   const interior = extension && k === 0 && (annexAt(x, y) || annexes.some(a =>
     Math.abs(x - a.oldX) < .4 && y > a.door[0] + RAD && y < a.door[1] - RAD));
-  return shopFixture || !(inBase || inWing || inCourt || inLink || interior) ||
+  return !(inBase || inWing || inCourt || inLink || interior || inRoom) ||
     FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
 };
 const blocked = (x, y) => blockedOn(fl, x, y);
@@ -798,7 +905,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
   if (gacha.open) { if (e.code === 'KeyB') openNextBox(gacha.zone) || openNextBox(); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
   if (e.code === 'KeyI') toggleCollection();
-  if (e.code === 'KeyH' && (showing || carrying)) { carrying = null; setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
+  if (e.code === 'KeyH' && courtMeal) toggleCourtMeal(courtMeal.key).catch(showCourtError);
+  else if (e.code === 'KeyH' && (showing || carrying)) { carrying = null; setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
   if (e.code === 'KeyP') { if (prodSel) buyProd(); else if (held && !held.carry) buyBook(); }
   if (prodSel && e.code === 'KeyB') { if (prodSel.zone) buyProd(); else window.open(safeURL(prodSel.it[3]), '_blank', 'noopener'); }
   if (prodSel && e.code === 'KeyE') closeProd();
@@ -966,11 +1074,12 @@ document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
   if (gacha.open) { closeGacha(); return; }
   const hideHand = !!(held && !held.carry);
+  if (courtMeal) courtMeal.g.visible = !hideHand;
   hand.visible = !!hand.userData.on && !hideHand;
   if (handBag) handBag.visible = !hideHand;
   if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; }
   if (prodSel) { closeProd(); return; }
-  if (pickAnnexBook()) return;
+  if (pickCourtProduct() || pickAnnexBook()) return;
   const hit = aimed(); if (hit) pickUp(hit); else { const P = prodAimed(); if (P) showProd(P); }
 });
 document.addEventListener('mousemove', e => { if (held && held.dir > 0 && !held.carry && controls.isLocked) { held.ry += e.movementX * 0.007; held.rx += e.movementY * 0.007; } });
@@ -985,7 +1094,7 @@ function startTouch() {
   touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
 }
 function stopTouch() { resetTouch(); touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
-function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } if (prodSel) { closeProd(); return; } if (pickAnnexBook(ndc)) return; const hit = aimed(ndc); if (hit) pickUp(hit); else { const P = prodAimed(ndc); if (P) showProd(P); } }
+function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } if (prodSel) { closeProd(); return; } if (pickCourtProduct(ndc) || pickAnnexBook(ndc)) return; const hit = aimed(ndc); if (hit) pickUp(hit); else { const P = prodAimed(ndc); if (P) showProd(P); } }
 const joyAt = (x, y) => { $('joy').style.left = x - JR + 'px'; $('joy').style.top = y - JR + 'px'; };
 function resetJoy() {
   joy.id = null; joy.x = joy.y = 0;
@@ -1377,6 +1486,8 @@ const boxesLeft = () => Object.keys(bag).filter(k => k[0] === 'x').reduce((a, k)
 // what is in my hand: the thing I am taking to the till, else the shop bag I just paid for, else what I chose to show from my bag
 let showing = localStorage.getItem('showing'); if (showing && !bag[showing]) showing = null;
 let carrying = null;   // shop id of the bag I walk out with
+let courtMeal = null;
+const COURT_PORTION = 'court.portion';
 scene.add(camera);
 const handMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }), hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.01), handMat);
 hand.position.set(0.17, -0.13, -0.42); hand.rotation.set(0.15, -0.35, 0); hand.visible = false; hand.renderOrder = 50; camera.add(hand);
@@ -1385,7 +1496,7 @@ function labelTex(t) { const c = document.createElement('canvas'); c.width = 256
   g.fillStyle = '#fff'; g.font = '600 24px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; const w = String(t).split(' '); let line = '', y = 60;
   for (const x of w) { if (g.measureText(line + x).width > 220) { g.fillText(line, 128, y); y += 32; line = ''; } line += x + ' '; } g.fillText(line, 128, y); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; }
 let handKey = null;
-const handWant = () => carrying ? 'g' + SHOP_IDS.indexOf(carrying) : cart.length ? cart[cart.length - 1].key : showing;
+const handWant = () => courtMeal ? null : carrying ? 'g' + SHOP_IDS.indexOf(carrying) : cart.length ? cart[cart.length - 1].key : showing;
 function updateHand() {
   const key = handWant(); if (key === handKey) return; handKey = key;
   if (handMat.map && handMat.map !== hand.userData.atlas) handMat.map.dispose(); handMat.map = null; hand.userData.atlas = null; hand.visible = false; hand.userData.on = false;
@@ -1404,11 +1515,15 @@ function toggleCollection() {   // the bag (I / 🎒)
   const el = $('bbcol'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
   if (controls.isLocked) toggleMouse();
   const keys = Object.keys(bag), total = keys.reduce((a, k) => a + bag[k][0], 0);
+  const portion = loadJSON(COURT_PORTION, null);
   el.innerHTML = `<b>🎒 กระเป๋าของฉัน</b> · ${keys.length} แบบ ${total} ชิ้น · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} · เงินเหลือ ฿${wallet.toLocaleString()} <button data-g="colx">✕</button>
-    <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; return `<div title="${esc(t)}">${img ? `<img src="${esc(safeURL(img))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="bag-item-placeholder" aria-hidden="true">🛍</div>'}${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : k[0] === 'x' ? '🎁 ' : ''}${esc(t.slice(0, 40))}</span>${k[0] === 'x'
-        ? `<button class="hold" data-g="open:${esc(k.slice(1))}">🎁 เปิดกล่อง</button>` : `<button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button>`}</div>`; }).join('')
+    ${portion ? `<p>${esc(portion.name || 'อาหารที่เปิดแล้ว')} · เหลือ ${portion.bites}/5 <button data-g="courtmeal:${esc(portion.key)}">${courtMeal ? 'เก็บไว้กินต่อ' : 'หยิบมากินต่อ'}</button></p>` : ''}
+    <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; const photo = courtProductPhoto(k) || (img && safeURL(img)); return `<div title="${esc(t)}">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="bag-item-placeholder" aria-hidden="true">🛍</div>'}${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : k[0] === 'x' ? '🎁 ' : ''}${esc(t.slice(0, 40))}</span>${k[0] === 'x'
+        ? `<button class="hold" data-g="open:${esc(k.slice(1))}">🎁 เปิดกล่อง</button>` : isCourtConsumable(k)
+          ? `<button class="hold" data-g="courtmeal:${esc(k)}">🥡 หยิบกิน/ดื่ม</button>`
+          : `<button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button>`}</div>`; }).join('')
       : '<p>ยังว่าง · หยิบหนังสือหรือคลิกสินค้า กด 🧺 แล้วถือไปจ่ายที่เคาน์เตอร์ของร้าน</p>'}</div>
-    <small>จ่ายด้วยเงินในเกม (เงินสมมุติ) ตามราคาจริงจากเว็บร้าน ที่เคาน์เตอร์ของแต่ละร้าน · ของที่ถือโชว์ เพื่อนในห้องเห็นด้วย${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
+    <small>ชำระด้วยเงินในเกมที่เคาน์เตอร์ · ร้านระบุราคาอ้างอิงหรือค่าประมาณไว้ในรายการสินค้า · เพื่อนในห้องเห็นของที่ถือ${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
   el.style.display = 'block';
 }
 // staff: face the shop, turn to a visitor who comes close, say hello once in a while; hidden on other floors
@@ -1441,7 +1556,12 @@ document.addEventListener('click', e => {
   else if (g.startsWith('open:')) { toggleCollection(); openNextBox(g.slice(5)); }
   else if (g === 'bookbuy') buyBook();
   else if (g === 'pbuy') buyProd();
-  else if (g.startsWith('show:')) { const k = g.slice(5); setShowing(showing === k ? null : k); toggleCollection(); toggleCollection(); }
+  else if (g.startsWith('courtmeal:')) toggleCourtMeal(g.slice(10)).catch(showCourtError);
+  else if (g.startsWith('show:')) {
+    const k = g.slice(5);
+    if (courtMeal) toggleCourtMeal(courtMeal.key).catch(showCourtError);
+    setShowing(showing === k ? null : k); toggleCollection(); toggleCollection();
+  }
 }, true);
 // the visitor's own local time, like the clock above a mall corridor
 const tickClock = () => { const d = new Date(); $('clock').textContent = '🕒 ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' + d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -1495,6 +1615,10 @@ function closeMenu() { menuOpen = null; $('menu').style.display = 'none'; }
 $('menu').addEventListener('click', e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'x') closeMenu(); else if (o != null) order(+o); });
 const plateMat = finishSurface(lit(new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.25 })), 'stone');
 function foodMenuItem(stall, index) {
+  if (stall === 'court' && isCourtConsumable(index)) {
+    const item = getCourtProduct(index);
+    return item ? { n: item.name, p: item.price, img: item.image, d: item.kind === 'drink' } : undefined;
+  }
   return typeof stall === 'string' && Object.hasOwn(FOOD, stall) && Number.isInteger(index) ? FOOD[stall][index] : undefined;
 }
 function foodTablePosition(i) {
@@ -1546,12 +1670,66 @@ function order(i) {
   if (availableWallet() < d.p) { flash('เงินในเกมที่ใช้ได้ไม่พอ'); return; }
   wallet -= d.p; localStorage.setItem('wallet', wallet); showWallet(false); closeMenu();
   if (food) dropFood();
+  if (courtMeal) toggleCourtMeal(courtMeal.key).catch(showCourtError);
   const g = foodMesh(stall, i);
   scene.add(g); food = { stall, index: i, name: d.n, bites: 5, g };
   flash(`ได้ ${d.n} แล้ว · หาที่นั่งแล้วกด ${touchOn ? '😋' : 'C'} เพื่อกิน`);
 }
 function dropFood() { disposeFoodMesh(food.g); food = null; }
 function eat() { if (--food.bites <= 0) { flash(`อร่อย! ${food.name} หมดแล้ว 😋`); dropFood(); } else foodPortion(food.g, food.bites); }
+const withRetailLedger = task => navigator.locks ? navigator.locks.request('bookstore-market-ledger', task) : Promise.resolve().then(task);
+const showCourtError = error => { console.warn(error); flash('โหลดหรือบันทึกสินค้าไม่สำเร็จ ลองอีกครั้ง'); };
+
+function setCourtMeal(portion) {
+  if (courtMeal) disposeFoodMesh(courtMeal.g);
+  courtMeal = null;
+  if (portion?.equipped) {
+    if (food) dropFood();
+    const g = foodMesh('court', portion.key);
+    if (g) {
+      g.position.set(-0.17, -0.23, -0.43);
+      foodPortion(g, portion.bites);
+      camera.add(g);
+      courtMeal = { ...portion, g };
+    }
+  }
+  updateHand();
+}
+
+async function toggleCourtMeal(key) {
+  if (!isCourtConsumable(key)) return;
+  const product = await resolveCourtProduct(key);
+  await withRetailLedger(() => {
+    recoverMarketJournal(localStorage);
+    const saved = loadJSON(COURT_PORTION, null);
+    if (saved && saved.key !== key) return flash('กินหรือดื่มรายการที่เปิดไว้ให้หมดก่อน');
+    const portion = saved ? { ...saved, equipped: !saved.equipped } :
+      { key, name: product.name, bites: 5, equipped: true };
+    if (!settleMarket({ change: 0, key: saved ? undefined : key, changes: { [COURT_PORTION]: portion } })) return;
+    setCourtMeal(portion);
+    if ($('bbcol').style.display === 'block') toggleCollection();
+    flash(portion.equipped ? 'ถือแล้ว · กดปุ่มกินหรือดื่ม' : 'เก็บไว้กินต่อแล้ว');
+  });
+}
+
+function eatCourtMeal() {
+  const key = courtMeal?.key;
+  withRetailLedger(() => {
+    recoverMarketJournal(localStorage);
+    const saved = loadJSON(COURT_PORTION, null);
+    if (!saved?.equipped || saved.key !== key) return;
+    const portion = saved.bites > 1 ? { ...saved, bites: saved.bites - 1 } : null;
+    commitMarketJournal(localStorage, { [COURT_PORTION]: portion });
+    if (portion && courtMeal?.key === key) {
+      courtMeal.bites = portion.bites;
+      courtMeal.sipAt = performance.now();
+      foodPortion(courtMeal.g, portion.bites);
+    } else {
+      setCourtMeal(null);
+      flash(saved.name + ' หมดแล้ว');
+    }
+  }).catch(showCourtError);
+}
 let flashT; function flash(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => { el.style.opacity = 0; }, 3200); }
 
 // ---------- marks: star a product; stars show over the shelf, on the map and in a list (friends see them too) ----------
@@ -1596,6 +1774,8 @@ function carry(on) {
 // ---------- context action: sit / stand / climb / order / eat (C or the round button) ----------
 function findCtx(x, y) {
   if (menuOpen) return { k: 'close', t: '✕ ปิดเมนู' };
+  const mealAction = courtMeal && { k: 'court-eat', t: `😋 ${foodMenuItem('court', courtMeal.key)?.d ? 'ดื่ม' : 'กิน'} (${courtMeal.bites})` };
+  if (sit && mealAction) return mealAction;
   if (sit) return food ? { k: 'eat', t: `😋 กิน (${food.bites})` } : { k: 'stand', t: '⬆ ลุก' };
   if (ladder) return { k: 'down', t: '⬇ ลงบันได' };
   const C = cart.length && atCounter(x, y); if (C) { const n = cart.filter(i => i.shop === C.shop).length; if (n) return { k: 'pay', C, t: `💳 จ่ายเงิน ${n} ชิ้น ฿${cartTotal(C.shop).toLocaleString()}` }; }
@@ -1604,14 +1784,13 @@ function findCtx(x, y) {
   if (annex) return { k: 'books-annex', annex, t: 'ดูแค็ตตาล็อกของร้าน' };
   if (showcase && Math.abs(floorZ - FLOORS[fl].z) < 0.4 && Math.hypot(x - liftLobby.x, y + liftLobby.z) < 1.42)
     return { k: 'lift', t: 'ขึ้นลิฟต์แก้ว' };
-  if (showcase && courtRadius(x, y) > 8.6) {
-    const shop = courtShops[fl].find(s => Math.hypot(x - s.visit.x, y + s.visit.z) < 1.65);
-    if (shop) return { k: 'court-shop', shop, t: 'ซื้อของ · ' + shop.name };
-  }
+  const shop = showcase && courtRoomAt(x, y);
+  if (shop && courtAtCounter(shop)) return { k: 'court-shop', shop, t: 'เคาน์เตอร์ · ' + shop.name };
   if (nearShowcase(x, y)) return { k: 'showcase', t: '🛍 เข้าร้านผู้เล่น' };
   const st = fl ? null : STALLS.find(s => x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1); if (st && FOOD[st.name]) return { k: 'order', st, t: st.name === 'cafe' ? '☕ สั่ง' : '🍜 สั่ง' };
   let bi = -1, bd = 1.0; SEATS.forEach(([sx, sy, , sz = 0], i) => { const d = Math.hypot(sx - x, sy - y); if (sz === curFZ && d < bd) { bd = d; bi = i; } });
   if (bi >= 0) return { k: 'sit', i: bi, t: '🪑 นั่ง' };
+  if (mealAction) return mealAction;
   const L = !fl && LADDERS.find(L => Math.abs(x - L.x) < 0.7 && y > L.y0 && y < L.y1); if (L) return { k: 'climb', L, t: '🪜 ปีน' };
   return null;
 }
@@ -1629,6 +1808,7 @@ function doCtx() {
   else if (ctx.k === 'showcase') $('market-button').click();
   else if (ctx.k === 'lift') openCourtLift();
   else if (ctx.k === 'court-shop') openCourtShop(ctx.shop);
+  else if (ctx.k === 'court-eat') eatCourtMeal();
   else if (ctx.k === 'books-annex') openAnnex(ctx.annex);
   else if (ctx.k === 'climb') { ladder = { L: ctx.L, h: 1.6 }; p.x = ctx.L.x; face(ctx.L.nx < 0 ? Math.PI : 0); ladderMesh.visible = true; ladderMesh.rotation.z = -ctx.L.nx * 0.08; flash('เดินหน้า/ถอยหลัง = ขึ้น/ลง · ซ้าย/ขวา = เลื่อนบันได'); }
   else if (ctx.k === 'down') { ladder = null; eyeH = crouch ? 0.85 : 1.6; ladderMesh.visible = false; }
@@ -1661,37 +1841,76 @@ function courtStoreSign(shop) {
   g.fillText(shop.name, 256, 46, 460);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.83, 0.49), new THREE.MeshBasicMaterial({ map: tex }));
-  mesh.position.copy(courtPoint(shop.angle, shop.radius ?? 10.52, shop.z + 3.2));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(shop.room.sign.width, 0.49), new THREE.MeshBasicMaterial({ map: tex }));
+  mesh.position.copy(B(...shop.room.sign.position));
   mesh.rotation.y = shop.angle - Math.PI / 2;
   mesh.layers.set(1);
   return mesh;
 }
 
-function openCourtShop(shop) {
+async function openCourtShop(shop, selected) {
   const dialog = $('court-shop'), rows = $('court-shop-items'), balance = $('court-shop-balance');
+  const setBalance = message => {
+    balance.textContent = message + ' · เงินที่ใช้ได้ ฿' + availableWallet().toLocaleString();
+  };
   $('court-shop-title').textContent = shop.name;
-  const setBalance = message => { balance.textContent = (message ? message + ' · ' : '') + 'เงินที่ใช้ได้ ฿' + availableWallet().toLocaleString(); };
-  setBalance('สินค้าและราคาในเกม');
   rows.replaceChildren();
-  shop.items.forEach(([name, price], i) => {
-    const line = document.createElement('div'), label = document.createElement('span'), buy = document.createElement('button');
-    line.className = 'store-row'; label.textContent = name;
-    buy.type = 'button'; buy.textContent = 'ซื้อ ฿' + price.toLocaleString();
-    buy.onclick = () => {
-      if (availableWallet() < price) return setBalance('เงินไม่พอ');
-      try {
-        if (!settleMarket({ change: -price, key: 'c' + (shop.id * 10 + i), item: [name, '', price] })) return setBalance('ชำระไม่สำเร็จ');
-        holdingShopBag('court' + shop.id);
-        window.__market?.inventoryChanged();
-        setBalance('ซื้อแล้ว · ของอยู่ในกระเป๋าและถือถุงของร้าน');
-      } catch {
-        setBalance('บันทึกรายการไม่ได้ กรุณาโหลดใหม่เพื่อตรวจสอบ');
-      }
-    };
-    line.append(label, buy); rows.append(line);
-  });
+  setBalance('กำลังโหลดสินค้า');
   showStoreDialog(dialog);
+  try {
+    const products = selected ? [selected] : await loadCourtProducts(shop.id);
+    if (!dialog.open || $('court-shop-title').textContent !== shop.name) return;
+    const atCounter = courtAtCounter(shop);
+    setBalance(atCounter ? 'ชำระด้วยเงินในเกม' : 'ชำระที่เคาน์เตอร์ในร้าน');
+    const items = !selected && shop.selectedSku ? [...products].sort((a, b) =>
+      Number(b.key === shop.selectedSku) - Number(a.key === shop.selectedSku)) : products;
+    for (const item of items) {
+      const line = document.createElement('div'), label = document.createElement('span');
+      const photo = document.createElement('img'), source = document.createElement('a');
+      const buy = document.createElement('button'), meta = document.createElement('small');
+      line.className = 'store-row court-product';
+      photo.src = item.image; photo.alt = ''; photo.loading = 'lazy';
+      label.textContent = [item.name, item.vendor || item.counter].filter(Boolean).join(' · ');
+      meta.textContent = (item.verifiedPrice ? 'ราคาอ้างอิงที่ตรวจพบ' : 'ราคาในเกมโดยประมาณ') +
+        (item.imageGenerated || item.imageIllustrative ? ' · ภาพประกอบ' : '');
+      source.href = item.source; source.target = '_blank'; source.rel = 'noopener'; source.textContent = 'แหล่งข้อมูล';
+      buy.type = 'button';
+      buy.textContent = (atCounter ? 'ซื้อ ฿' : 'เลือก ฿') + item.price.toLocaleString();
+      buy.onclick = async () => {
+        if (!atCounter) {
+          shop.selectedSku = item.key;
+          dialog.close();
+          guideToPoint(shop.name + ' · เคาน์เตอร์', B(...shop.room.counter, shop.z + 1.1), fl, 'courtCheckout');
+          flash('เลือกรายการแล้ว · ไปชำระที่เคาน์เตอร์ในร้าน');
+          return;
+        }
+        buy.disabled = true;
+        try {
+          await withRetailLedger(() => {
+            if (!courtAtCounter(shop) || !dialog.open) return;
+            recoverMarketJournal(localStorage);
+            const current = +(localStorage.getItem('wallet') ?? wallet);
+            if (current - reservedFunds(localStorage) < item.price) return setBalance('เงินในเกมที่ใช้ได้ไม่พอ');
+            if (!settleMarket({ change: -item.price, key: item.key, item: [item.name, item.image, item.price] }))
+              return setBalance('ชำระไม่สำเร็จ');
+            if (shop.selectedSku === item.key) shop.selectedSku = null;
+            if (guide?.courtCheckout) endGuide();
+            window.__market?.inventoryChanged();
+            setBalance('ซื้อแล้ว · เปิดกระเป๋าเพื่อหยิบใช้');
+          });
+        } catch (error) {
+          console.warn(error);
+          setBalance('บันทึกรายการไม่ได้');
+        } finally {
+          buy.disabled = !courtAtCounter(shop);
+        }
+      };
+      label.append(meta, source); line.append(photo, label, buy); rows.append(line);
+    }
+  } catch (error) {
+    console.warn(error);
+    if (dialog.open) setBalance('โหลดสินค้าไม่สำเร็จ ปิดแล้วเปิดอีกครั้ง');
+  }
 }
 
 function holdingShopBag(shop) {
@@ -1896,9 +2115,10 @@ function openDirectory() {
       title.append(detail); b.textContent = 'ไปที่ร้าน'; b.type = 'button';
       b.onclick = () => {
         dialog.close();
-        if (showcase && fl === i && camera.position.distanceTo(shop.visit) < 1.6) openCourtShop(shop);
+        if (courtAtCounter(shop)) openCourtShop(shop);
         else {
           guideToPoint(shop.name, shop.visit, i, 'courtStore');
+          guide.shop = shop;
           if (!showcase) loadWing();
         }
       };
@@ -2151,14 +2371,25 @@ function bookstorePath(from, to) {
   return points.reverse();
 }
 const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
+function courtGuideTarget(p, destination, approach = destination) {
+  const a = Math.atan2(-p.z - courtY, p.x - courtX);
+  const b = Math.atan2(-approach.z - courtY, approach.x - courtX);
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  if (Math.abs(diff) > .09) {
+    return marketEscalatorPoint.copy(courtPoint(a + Math.sign(diff) * Math.min(Math.abs(diff), .30), 9.85, destination.y));
+  }
+  return Math.abs(diff) > .035 ? approach : destination;
+}
 (function guideLoop(t) {
   requestAnimationFrame(guideLoop); if (!guide) return;
   const p = camera.position;
   const westRoute = guide.showcase || guide.court || guide.courtStore;
-  const step = westRoute && fl === guide.f && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
+  const step = westRoute && (fl === guide.f || guide.shop) && marketWaypoints.find(({ untilX, belowY }) => p.x > untilX && -p.z < belowY);
   const ascent = westRoute && fl > guide.f && ESC.find(lane => lane.up && lane.zb === FLOORS[fl].z);
   let target = step ? step.point : guide.p;
-  if (ascent) {
+  if (guide.shop && fl !== guide.f) {
+    target = step?.point || (p.x > eastCourt.x ? eastCourt : courtGuideTarget(p, liftLobby));
+  } else if (ascent) {
     const onLane = laneAt(p.x, -p.z) === ascent;
     const x = onLane ? ascent.xt - ascent.sg * 0.35 : ascent.xt + ascent.sg * (ascent.fl + ascent.run + 0.35);
     target = marketEscalatorPoint.set(x, p.y, -(ascent.y0 + ascent.y1) / 2);
@@ -2172,11 +2403,8 @@ const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
   } else if (guide.courtStore && fl === guide.f && !step) {
     if (p.x > eastCourt.x) target = eastCourt;
     else {
-      const a = Math.atan2(-p.z - courtY, p.x - courtX);
-      const b = Math.atan2(-guide.p.z - courtY, guide.p.x - courtX);
-      const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-      if (Math.abs(diff) > 0.34)
-        target = marketEscalatorPoint.copy(courtPoint(a + Math.sign(diff) * Math.min(Math.abs(diff), 0.32), 9.85, guide.p.y));
+      const here = courtRoomAt(p.x, -p.z);
+      target = here === guide.shop ? guide.p : here?.approach || courtGuideTarget(p, guide.p, guide.shop?.approach);
     }
   }
   if (westRoute || guide.bookRoute) beacon.position.copy(target);
@@ -2189,7 +2417,9 @@ const _gd = new THREE.Vector3(), marketEscalatorPoint = new THREE.Vector3();
   const other = guide.f !== fl;
   $('garrow').style.transform = `rotate(${ang}rad)`;
   const remaining = Math.hypot(guide.p.x - p.x, guide.p.z - p.z);
-  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${ascent ? 'ขึ้นบันไดเลื่อนตามลูกศร' : other ? `อยู่ชั้น ${FLOORS[guide.f].name} — ไปบันไดเลื่อนกลางโถง` : step ? 'เดินข้างบันไดเลื่อน' : remaining < 1.6 ? 'ถึงแล้ว' : `อีก ${remaining.toFixed(0)} ม.`}`;
+  const arrival = guide.shop ? .7 : 1.6;
+  const crossing = guide.shop ? 'ไปลิฟต์แก้วที่โถงวงกลม' : 'ไปบันไดเลื่อนกลางโถง';
+  $('gtxt').textContent = `${guide.r.t.slice(0, 40)} · ${ascent && !guide.shop ? 'ขึ้นบันไดเลื่อนตามลูกศร' : other ? `อยู่ชั้น ${FLOORS[guide.f].name} · ${crossing}` : step ? 'เดินข้างบันไดเลื่อน' : remaining < arrival ? 'ถึงแล้ว' : `อีก ${remaining.toFixed(0)} ม.`}`;
 })(0);
 
 renderer.setAnimationLoop(() => {
@@ -2219,7 +2449,7 @@ renderer.setAnimationLoop(() => {
     if (d < far + 4) { for (const sh of m.material.userData.sheets) if (sh) wantSheet(sh, clock.elapsedTime); for (const z of m.userData.zones) ensureInfo(z); }   // fetch a little before it comes into view
   }
   if ((dropT += dt) > 5) { dropT = 0; dropSheets(clock.elapsedTime); }
-  if ((coverT += dt) > 0.2) { coverT = 0; updateCovers(); }
+  if ((coverT += dt) > 0.2) { coverT = 0; updateCovers(); updateCourt(p); }
   // browsing pays: a book in your hands, or a shelf right in front of you (seen in the last second), while the store is in use
   if ((earnT += dt) > 0.5) { earn(earnT, (controls.isLocked || touchOn || mouseMode) && ((held && held.dir > 0 && !held.carry) || clock.elapsedTime - aimingT < 1)); earnT = 0; }
   if (jumpT >= 0) { jumpT += dt / 0.55; if (jumpT >= 1) jumpT = -1; }
@@ -2252,12 +2482,17 @@ renderer.setAnimationLoop(() => {
     }
     camQ.copy(camera.quaternion);
     if ((hoverT += dt) > 0.15) {
-      hoverT = 0; const at = mouseMode ? mNdc : undefined, a = held ? null : aimed(at), P = held || a || fl === 0 && !laneAt(p.x, -p.z) ? null : prodAimed(at);
-      $('hover').textContent = a ? (a.slot.it.t ?? '').slice(0, 70) : P ? `${P.it[0].slice(0, 60)} · ฿${Number(P.it[1]).toLocaleString()}` : ''; aimingT = a || P ? clock.elapsedTime : aimingT;
+      hoverT = 0; const at = mouseMode ? mNdc : undefined;
+      const retail = !held && aimedCourtProduct(at)?.item;
+      const a = held || retail ? null : aimed(at);
+      const P = held || retail || a || fl === 0 && !laneAt(p.x, -p.z) ? null : prodAimed(at);
+      $('hover').textContent = retail ? `${retail.name.slice(0, 58)} · ฿${retail.price.toLocaleString()}` : a ? (a.slot.it.t ?? '').slice(0, 70) : P ? `${P.it[0].slice(0, 60)} · ฿${Number(P.it[1]).toLocaleString()}` : '';
+      if (retail || a || P) aimingT = clock.elapsedTime;
       if (fl || laneAt(p.x, -p.z) || (p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
       if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
       const hall = LAY.halls[ch], hn = hall?.name;
-      const z = hn === 'west-wing' || hn === 'round-court' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)];
+      const store = courtRoomAt(p.x, -p.z);
+      const z = store?.name || (hn === 'west-wing' || hn === 'round-court' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)]);
       $('zone').textContent = (z ? 'ชั้น ' + FLOORS[fl].name + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
       music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
@@ -2269,6 +2504,13 @@ renderer.setAnimationLoop(() => {
     else { food.g.position.copy(p).add(new THREE.Vector3(-0.17, -0.3, -0.45).applyQuaternion(camera.quaternion)); food.g.rotation.set(0, 0, 0); }
   }
   const hideHand = !!(held && !held.carry);
+  if (courtMeal) {
+    courtMeal.g.visible = !hideHand;
+    const progress = Math.min(1, (performance.now() - (courtMeal.sipAt ?? 0)) / 460);
+    const motion = Math.sin(Math.PI * progress);
+    courtMeal.g.position.set(-.17 + .07 * motion, -.23 + .12 * motion, -.43 + .09 * motion);
+    courtMeal.g.rotation.x = .28 * motion;
+  }
   hand.visible = !!hand.userData.on && !hideHand;
   if (handBag) handBag.visible = !hideHand;
   if (held) {
@@ -2287,8 +2529,9 @@ renderer.setAnimationLoop(() => {
 });
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 // what friends see of me, and helpers mp.js uses to draw them
-const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',
-  dish: food ? [food.stall, food.index, food.bites, sit?.i ?? -1] : null,
+const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: courtMeal?.name || food?.name || '',
+  courtDish: courtMeal ? [courtMeal.key, courtMeal.bites] : null,
+  dish: !courtMeal && food ? [food.stall, food.index, food.bites, sit?.i ?? -1] : null,
   sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
 const baySigns = WING.bays.map(({ x, y, face }) => {
   const canvas = document.createElement('canvas');
@@ -2394,6 +2637,14 @@ function settleMarket({ change, key, item, changes = {} }) {
   updateReserved();
   if (item && Object.hasOwn(changes, PENDING)) holdingShopBag('resale');
   return true;
+}
+const savedCourtMeal = loadJSON(COURT_PORTION, null);
+if (savedCourtMeal?.equipped && isCourtConsumable(savedCourtMeal.key) &&
+    Number.isInteger(savedCourtMeal.bites) && savedCourtMeal.bites >= 1 && savedCourtMeal.bites <= 5) {
+  resolveCourtProduct(savedCourtMeal.key).then(() => {
+    const current = loadJSON(COURT_PORTION, null);
+    if (current?.key === savedCourtMeal.key && current.equipped && !courtMeal) setCourtMeal(current);
+  }).catch(showCourtError);
 }
 const market = createMarket({
   bag, available: availableWallet, settle: settleMarket, balanceChanged: updateReserved, paint: paintShowcase,

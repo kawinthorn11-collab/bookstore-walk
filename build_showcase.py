@@ -101,10 +101,11 @@ def block(name, x, y, z, w, d, h, mat, bevel=0.012):
     bpy.context.collection.objects.link(obj)
     obj.location = (x, y, z)
     obj.data.materials.append(mat)
-    chamfer = obj.modifiers.new('Machined edges', 'BEVEL')
-    chamfer.width = bevel
-    chamfer.segments = 3
-    obj.modifiers.new('Flat panel normals', 'WEIGHTED_NORMAL')
+    if bevel > 0:
+        chamfer = obj.modifiers.new('Machined edges', 'BEVEL')
+        chamfer.width = bevel
+        chamfer.segments = 3
+        obj.modifiers.new('Flat panel normals', 'WEIGHTED_NORMAL')
     return obj
 
 
@@ -240,6 +241,76 @@ radius = plan['court']['outer']
 lx, ly = plan['court']['lift']
 link_w, link_s, link_e, link_n = plan['court']['connector']
 opening = math.asin((link_n - cy) / radius) + 0.015
+
+
+def shop_width(slot):
+    # The two bays nearest the bridge narrow on the concourse side.
+    if slot == 0:
+        return -0.40, 2.60
+    if slot == 7:
+        return -2.60, 0.40
+    return -2.58, 2.58
+
+
+def radial_point(angle, r, t, z):
+    n, s = math.cos(angle), math.sin(angle)
+    return cx + r * n - t * s, cy + r * s + t * n, z
+
+
+def retail_block(angle, name, r, t, z, width, depth, height, mat, bevel=0.012):
+    x, y, z = radial_point(angle, r, t, z)
+    part = block(name, x, y, z, width, depth, height, mat, bevel)
+    part.rotation_euler.z = angle + math.pi / 2
+    return part
+
+
+def storefront_spans():
+    west_edge = opening
+    for slot, angle in enumerate(shops['angles']):
+        t0, t1 = shop_width(slot)
+        yield west_edge, angle + math.atan2(t0, radius)
+        west_edge = angle + math.atan2(t1, radius)
+    yield west_edge, math.tau - opening
+
+
+def facade(angle, slot, z, accent):
+    t0, t1 = shop_width(slot)
+    center = (t0 + t1) / 2
+    front = 12.04
+    lo, hi = center - 0.98, center + 0.98
+    for a, b in ((t0, lo), (hi, t1)):
+        middle, width = (a + b) / 2, b - a
+        retail_block(angle, 'Stone shop window plinth', front, middle, z + .21, width, .28, .42, stone)
+        retail_block(angle, 'Shopfront glass', front, middle, z + 1.49, width, .04, 2.13, glass, 0.003)
+    for t in (t0, lo, hi, t1):
+        retail_block(angle, 'Bronze storefront mullion', front - .015, t, z + 1.41, .07, .24, 2.82, champagne)
+    retail_block(angle, 'Storefront fascia', front, center, z + 3.18, t1 - t0 + .09, .31, .75, accent, .045)
+    retail_block(angle, 'Lighting below fascia', front - .18, center, z + 2.803, t1 - t0 - .02, .04, .032, light)
+    retail_block(angle, 'Shopfront upper plaster band', front + .02, center, z + 3.95, t1 - t0, .24, .77, plaster)
+
+
+def srgb_color(value):
+    def linear(channel):
+        v = channel / 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    value = value.lstrip('#')
+    return tuple(linear(int(value[i:i + 2], 16)) for i in (0, 2, 4))
+
+
+retail_palettes = {
+    'books': (oak, felt, stone),
+    'fashion': (plaster, champagne, porcelain),
+    'sport': (slate, metal, felt),
+    'food': (porcelain, oak, terrazzo),
+    'drink': (oak, champagne, stone),
+    'home': (plaster, oak, stone),
+}
+retail_accents = {
+    shop[0]: material(f'{shop[1]} enamel', srgb_color(shop[3]), .42, glow=.18)
+    for level in shops['levels'] for shop in level
+}
+
 for index, level in enumerate(plan['levels']):
     z = level['z']
     hole = plan['court']['voids'][index]
@@ -252,61 +323,23 @@ for index, level in enumerate(plan['levels']):
         block('Bridge lighting', (link_w + link_e) / 2, side_y, z + 3.62,
               link_e - link_w, 0.20, 0.06, light)
     wall_segments = 36 if index else 96
-    curved_band('Stone lower wall', radius - 0.23, radius, z, z + 0.58, stone, opening, math.tau - opening, steps=wall_segments)
-    curved_band('Backlit curtain wall', radius - 0.16, radius, z + 0.58, z + 4.35, daylight, opening, math.tau - opening, steps=wall_segments)
-    curved_band('Upper bronze reveal', radius - 0.31, radius, z + 4.31, z + 4.50, metal, opening, math.tau - opening)
+    for start, stop in storefront_spans():
+        steps = max(3, round(wall_segments * (stop - start) / math.tau))
+        curved_band('Stone lower wall', radius - 0.23, radius, z, z + 0.58, stone, start, stop, steps)
+        curved_band('Backlit curtain wall', radius - 0.16, radius, z + 0.58, z + 4.35, daylight, start, stop, steps)
+        curved_band('Upper bronze reveal', radius - 0.31, radius, z + 4.31, z + 4.50, metal, start, stop, steps)
     if hole:
         curved_band('Layered limestone balcony', hole - 0.08, hole + 0.34, z - 0.44, z + 0.10, stone)
         curved_band('Concealed warm balcony light', hole - 0.03, hole + 0.14, z - 0.43, z - 0.37, light)
         curved_band('Clear curved balustrade', hole + 0.12, hole + 0.15, z + 0.12, z + 1.08, glass)
         curved_band('Bronze balcony cap', hole + 0.08, hole + 0.21, z + 1.07, z + 1.12, metal)
     for a in [math.tau * i / 24 for i in range(1, 24)]:
-        if min(a, math.tau - a) < opening:
+        if not any(start < a < stop for start, stop in storefront_spans()):
             continue
         x, y = cx + (radius - 0.28) * math.cos(a), cy + (radius - 0.28) * math.sin(a)
         tube('Curtain wall mullion', (x, y, z + 0.56), (x, y, z + 4.35), 0.038, metal)
-    for angle, shop in zip(shops['angles'], shops['levels'][index]):
-        # The arch is on the inside face of the circular curtain wall.
-        nx, ny = math.cos(angle), math.sin(angle)
-        tx, ty = -ny, nx
-        x, y = cx + (radius - 0.6) * nx, cy + (radius - 0.6) * ny
-        span, spring = 1.16, z + 2.63
-        for side in (-1, 1):
-            px, py = x + side * span * tx, y + side * span * ty
-            tube('Arched gallery jamb', (px, py, z + 0.58), (px, py, spring), 0.115, plaster)
-        for j in range(12):
-            start, end = math.pi * j / 12, math.pi * (j + 1) / 12
-            def arch_point(a):
-                return x + span * math.cos(a) * tx, y + span * math.cos(a) * ty, spring + span * math.sin(a)
-            tube('Arched gallery lintel', arch_point(start), arch_point(end), 0.112, plaster)
-        curved_band('Green gallery apron', radius - 0.31, radius - 0.22, z + 0.08, z + 0.54,
-                    olive, angle - 0.105, angle + 0.105, 8)
-        _, label, kind, color, _ = shop
-        def fixture(name, radial, offset, height, w, d, h, mat):
-            part = block(name, cx + radial * nx + offset * tx, cy + radial * ny + offset * ty, z + height, w, d, h, mat, 0.009)
-            part.rotation_euler.z = angle + math.pi / 2
-        fixture('Retail backing', 12.03, 0, 1.46, 3.66, 0.17, 2.85, plaster)
-        fixture('Retail timber canopy', 11.38, 0, 2.92, 3.77, 1.57, 0.17, oak)
-        fixture('Retail warm recessed linear light', 10.87, 0, 2.798, 3.41, 0.055, 0.035, light)
-        for side in (-1, 1):
-            fixture('Retail side reveal', 11.33, side * 1.80, 1.48, 0.08, 1.49, 2.88, champagne)
-        if kind == 'fashion':
-            fixture('Apparel brass rail', 11.82, 0, 1.72, 3.37, 0.06, 0.06, champagne)
-            for j in range(10):
-                fixture('Pressed hanging garment', 11.80, (j - 4.5) * 0.30, 1.28, 0.23, 0.13, 0.65, fabric[j % len(fabric)])
-                fixture('Fabric hem', 11.71, (j - 4.5) * 0.30, 1.01, 0.22, 0.02, 0.058, fabric[(j + 1) % len(fabric)])
-        elif kind in ('food', 'drink'):
-            fixture('Food service counter', 11.54, 0, 0.57, 3.45, 0.69, 1.14, porcelain)
-            fixture('Food counter limestone top', 11.54, 0, 1.15, 3.53, 0.72, 0.10, stone)
-            for j in range(9):
-                fixture('Food take-away packaging', 11.58, (j - 4) * 0.31, 1.31, 0.24, 0.22, 0.24, fabric[j % len(fabric)])
-        else:
-            for shelf_height in (0.82, 1.32, 1.82):
-                fixture('Lit timber shelf', 11.80, 0, shelf_height, 3.47, 0.43, 0.055, oak)
-                fixture('Integrated shelf light', 11.58, 0, shelf_height - 0.049, 3.36, 0.034, 0.023, light)
-                for j in range(10):
-                    fixture('Merchandise in shelf', 11.79, (j - 4.5) * 0.31, shelf_height + 0.146,
-                            0.22, 0.19, 0.24 if kind == 'books' else 0.17, fabric[(j + int(shelf_height * 10)) % len(fabric)])
+    for slot, (angle, shop) in enumerate(zip(shops['angles'], shops['levels'][index])):
+        facade(angle, slot, z, retail_accents[shop[0]])
     for a in (math.pi / 2, math.pi * 1.5):
         if index == 0:
             continue
@@ -370,7 +403,212 @@ for (zone, floor, material_name), parts in groups.items():
     parts[0].name = f'{zone} - {floor} - {material_name}'
 
 bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=str(root / 'showcase.blend'))
 bpy.ops.export_scene.gltf(filepath=str(root / 'showcase.glb'), export_format='GLB',
-                         export_draco_mesh_compression_enable=True,
-                         export_draco_mesh_compression_level=6)
+                         export_draco_mesh_compression_enable=False)
+
+
+def round_values(values):
+    return [round(value, 4) for value in values]
+
+
+def merge_current_floor(floor_number, objects):
+    """Bake modifiers and collapse a floor to one mesh per material."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    groups = {}
+    collection = bpy.data.collections.new(f'Walk-in interiors - floor {floor_number}')
+    bpy.context.scene.collection.children.link(collection)
+    for obj in objects:
+        if obj.type != 'MESH':
+            continue
+        material_name = obj.data.materials[0].name
+        baked = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)
+        baked.transform(obj.matrix_world)
+        part = bpy.data.objects.new(material_name, baked)
+        collection.objects.link(part)
+        groups.setdefault(material_name, []).append(part)
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for material_name, parts in groups.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for part in parts:
+            part.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        parts[0].name = f'Court floor {floor_number} - {material_name}'
+    return collection
+
+
+def build_shop_interior(angle, slot, shop, z):
+    """Build a deep, open-threshold shop and return its collision/anchor contract."""
+    shop_id, label, kind, _color = shop[:4]
+    accent = retail_accents[shop_id]
+    primary, secondary, surface = retail_palettes.get(kind, (plaster, oak, stone))
+    t0, t1 = shop_width(slot)
+    center = (t0 + t1) / 2
+    width = t1 - t0
+    door_half = min(.96, width * .28)
+    door0, door1 = center - door_half, center + door_half
+    front, back = 11.72, 18.05
+    room_mid, room_depth = (front + back) / 2, back - front
+
+    # Architectural shell: stone threshold, warm floor, rear feature wall and framed ceiling.
+    retail_block(angle, 'Retail threshold', 11.90, center, z + .055, width - .06, .43, .11, stone, .018)
+    retail_block(angle, 'Retail floor', room_mid, center, z + .075, width - .10, room_depth, .15, surface, .025)
+    retail_block(angle, 'Retail ceiling', room_mid + .07, center, z + 4.19,
+                 width - .12, room_depth - .07, .22, plaster, .024)
+    for radial in (13.38, 15.10, 16.82):
+        retail_block(angle, 'Ceiling bronze lighting track', radial, center, z + 4.04,
+                     width - .62, .13, .09, champagne, .025)
+        retail_block(angle, 'Ceiling lighting diffuser', radial, center, z + 3.98,
+                     width * .58, .053, .035, light, .009)
+    retail_block(angle, 'Retail rear wall', back - .06, center, z + 2.16, width, .16, 4.32, primary, .025)
+    retail_block(angle, 'Retail rear feature', back - .19, center, z + 2.08, width - .50, .06, 3.58, accent, .055)
+    for side in (t0, t1):
+        retail_block(angle, 'Retail side wall', room_mid + .12, side, z + 2.13,
+                     .14, room_depth - .20, 4.26, primary, .018)
+        retail_block(angle, 'Retail side ceiling cove', room_mid + .15, side - math.copysign(.15, side - center),
+                     z + 4.05, .18, room_depth - .42, .15, champagne, .025)
+        retail_block(angle, 'Retail side light', room_mid + .15, side - math.copysign(.25, side - center),
+                     z + 3.94, .045, room_depth - .70, .045, light, .008)
+    retail_block(angle, 'Retail rear crown', back - .30, center, z + 4.05, width - .30, .24, .18, champagne, .03)
+    retail_block(angle, 'Retail rear crown light', back - .43, center, z + 3.91, width - .56, .04, .045, light, .008)
+
+    # A procession of inlaid floor strips makes the small rooms read as real interiors.
+    for offset in (-1.20, 0.0, 1.20):
+        if t0 + .18 < center + offset < t1 - .18:
+            retail_block(angle, 'Retail floor inlay', room_mid, center + offset, z + .157,
+                         .035, room_depth - .55, .018, champagne, 0)
+
+    anchors = []
+
+    # Twelve rear-wall products: six bays across two illuminated shelves.
+    rear_margin = .43
+    rear_span = max(.6, width - rear_margin * 2)
+    rear_step = rear_span / 6
+    for row, anchor_z in enumerate((z + 1.20, z + 2.16)):
+        shelf_z = anchor_z - .42
+        retail_block(angle, 'Rear merchandising shelf', back - .45, center, shelf_z,
+                     width - .48, .48, .09, secondary, .018)
+        retail_block(angle, 'Rear shelf light', back - .71, center, shelf_z + .055,
+                     width - .66, .025, .026, light, 0)
+        for col in range(6):
+            t = t0 + rear_margin + rear_step * (col + .5)
+            x, y, az = radial_point(angle, back - .602, t, anchor_z)
+            retail_block(angle, 'Rear product plinth', back - .52, t, anchor_z,
+                         min(.46, rear_step * .64), .09, .62, porcelain, 0)
+            anchors.append({
+                'position': round_values([x, y, az]),
+                'angle': round(angle - math.pi / 2, 5),
+                'width': round(min(.46, rear_step * .64), 4),
+                'height': .62,
+            })
+
+    # Twelve side products: three radial bays, two tiers, on both walls.
+    side_rs = (13.45, 15.15, 16.85)
+    for side, yaw in ((t0 + .23, angle + math.pi), (t1 - .23, angle)):
+        for row, anchor_z in enumerate((z + 1.20, z + 2.16)):
+            for r in side_rs:
+                inset = .065 if side < center else -.065
+                x, y, az = radial_point(angle, r, side + inset, anchor_z)
+                retail_block(angle, 'Side product plinth', r, side, anchor_z,
+                             .09, .54, .62, porcelain, 0)
+                anchors.append({
+                    'position': round_values([x, y, az]),
+                    'angle': round(yaw, 5),
+                    'width': .46,
+                    'height': .62,
+                })
+        for shelf_z in (z + .78, z + 1.74):
+            retail_block(angle, 'Side merchandising shelf', 15.15, side, shelf_z,
+                         .42, 4.70, .085, secondary, .015)
+            retail_block(angle, 'Side shelf light', 15.15, side - math.copysign(.25, side - center), shelf_z + .05,
+                         .025, 4.36, .025, light, 0)
+
+    # Service counter is offset so the entrance and central aisle remain fully walkable.
+    counter_offset = min(1.45, width / 2 - .72)
+    counter_side = center + counter_offset if slot % 2 == 0 else center - counter_offset
+    counter_sign = math.copysign(1, counter_side - center)
+    counter_inner = counter_side - counter_sign * .90
+    retail_block(angle, 'Retail service counter', 13.95, counter_side, z + .52,
+                 .96, 1.10, .92, secondary, .065)
+    retail_block(angle, 'Retail counter stone top', 13.95, counter_side, z + 1.005,
+                 1.06, 1.20, .07, surface, .025)
+    retail_block(angle, 'Retail counter accent', 13.37, counter_side, z + .55,
+                 .78, .055, .52, accent, .025)
+    # Freestanding central table gives depth without blocking the main doorway axis.
+    island_t = center - math.copysign(.68, counter_side - center)
+    retail_block(angle, 'Retail centre table', 15.38, island_t, z + .48,
+                 .92, 1.30, .78, secondary, .055)
+    retail_block(angle, 'Retail centre table top', 15.38, island_t, z + .90,
+                 1.02, 1.40, .08, surface, .025)
+    seat = None
+    if shop_id in (104, 105, 106, 107, 108, 208, 308):
+        seat_r = 16.49
+        retail_block(angle, 'Dining stool base', seat_r, island_t, z + .06,
+                     .42, .42, .10, champagne, .04)
+        retail_block(angle, 'Dining stool support', seat_r, island_t, z + .24,
+                     .13, .13, .37, champagne, .02)
+        retail_block(angle, 'Dining stool upholstery', seat_r, island_t, z + .47,
+                     .45, .43, .13, secondary, .05)
+        sx, sy, _ = radial_point(angle, seat_r, island_t, z)
+        seat = round_values([sx, sy, angle + math.pi, z])
+
+    entry_x, entry_y, _ = radial_point(angle, 12.64, center, z)
+    counter_x, counter_y, _ = radial_point(angle, 13.02, counter_inner, z)
+    sign_x, sign_y, sign_z = radial_point(angle, 11.86, center, z + 3.18)
+
+    solids = [
+        [front, t0, 12.30, door0],
+        [front, door1, 12.30, t1],
+        [front, t0, back, t0 + .16],
+        [front, t1 - .16, back, t1],
+        [back - .34, t0, back, t1],
+        [13.36, counter_side - .55, 14.54, counter_side + .55],
+        [14.65, island_t - .51, 16.12, island_t + .51],
+    ]
+    if seat:
+        solids.append([16.28, island_t - .22, 16.70, island_t + .22])
+    # Keep rectangles ordered even for the alternating left-hand counter.
+    solids = [[round(min(a, c), 4), round(min(b, d), 4),
+               round(max(a, c), 4), round(max(b, d), 4)] for a, b, c, d in solids]
+
+    return {
+        'id': shop_id,
+        'angle': round(angle, 6),
+        'bounds': round_values([front, t0, back, t1]),
+        'entry': round_values([entry_x, entry_y]),
+        'door': round_values([front - .15, door0, 12.34, door1]),
+        'counter': round_values([counter_x, counter_y]),
+        **({'seat': seat} if seat else {}),
+        'solids': solids,
+        'anchors': anchors,
+        'sign': {'position': round_values([sign_x, sign_y, sign_z]), 'width': round(width - .20, 4)},
+    }
+
+
+# Lazy-loaded walk-in interiors.  Keep these ordinary GLBs (no Draco) so every browser can load them.
+interior_manifest = {'floors': []}
+for level_index, (level, floor_shops) in enumerate(zip(plan['levels'], shops['levels'])):
+    floor_number = 3 - level_index
+    previous_objects = set(bpy.context.scene.objects)
+    floor_contract = {'model': f'court-floor-{floor_number}.glb', 'shops': []}
+    for slot, (angle, shop) in enumerate(zip(shops['angles'], floor_shops)):
+        floor_contract['shops'].append(build_shop_interior(angle, slot, shop, level['z']))
+    collection = merge_current_floor(floor_number, [obj for obj in bpy.context.scene.objects if obj not in previous_objects])
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in collection.objects:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(root / floor_contract['model']),
+        export_format='GLB',
+        use_selection=True,
+        export_draco_mesh_compression_enable=False,
+    )
+    interior_manifest['floors'].append(floor_contract)
+
+bpy.ops.object.select_all(action='DESELECT')
+bpy.ops.wm.save_as_mainfile(filepath=str(root / 'showcase.blend'))
+
+(root / 'court-interiors.json').write_text(
+    json.dumps(interior_manifest, ensure_ascii=False, indent=2), encoding='utf-8'
+)

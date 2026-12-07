@@ -1,0 +1,242 @@
+[
+  {
+    "id": 1,
+    "name": "Jujutsu Kaisen, Vol. 21 (Jujutsu Kaisen)",
+    "kind": "durable",
+    "price": 425,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974741229",
+    "image": "./court-products/103/1.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 2,
+    "name": "Frieren: Beyond Journey's End, Vol. 1 (Frieren: Beyond Journey's End)",
+    "kind": "durable",
+    "price": 438,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974725762",
+    "image": "./court-products/103/2.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 3,
+    "name": "Dandadan, Vol. 2 (Dandadan)",
+    "kind": "durable",
+    "price": 438,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974735303",
+    "image": "./court-products/103/3.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 4,
+    "name": "One-Punch Man, Vol. 1 (One-punch Man)",
+    "kind": "durable",
+    "price": 438,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781421585642",
+    "image": "./court-products/103/4.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 5,
+    "name": "Hunter x Hunter (3-in-1 Edition), Vol. 1 (Hunter x Hunter (3-in-1 Edition))",
+    "kind": "durable",
+    "price": 613,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974751655",
+    "image": "./court-products/103/5.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 6,
+    "name": "Blue Lock 1 (Blue Lock)",
+    "kind": "durable",
+    "price": 470,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781646516544",
+    "image": "./court-products/103/6.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 7,
+    "name": "Vinland Saga 1",
+    "kind": "durable",
+    "price": 722,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781612624204",
+    "image": "./court-products/103/7.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 8,
+    "name": "Yotsuba&!: Vol 1",
+    "kind": "durable",
+    "price": 463,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9780316073875",
+    "image": "./court-products/103/8.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 9,
+    "name": "Codename: Sailor V 1 (Naoko Takeuchi Collection) (Sailor Moon Naoko Takeuchi Collection)",
+    "kind": "durable",
+    "price": 469,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9798888771068",
+    "image": "./court-products/103/9.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 10,
+    "name": "Berserk of Gluttony (Manga) Vol. 2 (Berserk of Gluttony (Manga))",
+    "kind": "durable",
+    "price": 459,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781648272080",
+    "image": "./court-products/103/10.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 11,
+    "name": "Fullmetal Alchemist: Fullmetal Edition, Vol. 1 (Fullmetal Alchemist: Fullmetal Edition)",
+    "kind": "durable",
+    "price": 877,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781421599779",
+    "image": "./court-products/103/11.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 12,
+    "name": "Sakamoto Days, Vol. 2 (Sakamoto Days)",
+    "kind": "durable",
+    "price": 426,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974732142",
+    "image": "./court-products/103/12.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 13,
+    "name": "Vinland Saga Vol. 9",
+    "kind": "durable",
+    "price": 829,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781632364456",
+    "image": "./court-products/103/13.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 14,
+    "name": "Sakamoto Days, Vol. 3 : Heisuke Mashimo (Sakamoto Days)",
+    "kind": "durable",
+    "price": 437,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974732197",
+    "image": "./court-products/103/14.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 15,
+    "name": "Black Clover, Vol. 1 : The Boy's Vow (Black Clover)",
+    "kind": "durable",
+    "price": 437,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781421587189",
+    "image": "./court-products/103/15.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 16,
+    "name": "X-Men: the Manga: Remastered, Vol. 1 (X-men: the Manga: Remastered)",
+    "kind": "durable",
+    "price": 1096,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781974749935",
+    "image": "./court-products/103/16.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 17,
+    "name": "A White Rose in Bloom Vol. 1",
+    "kind": "durable",
+    "price": 463,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781645059592",
+    "image": "./court-products/103/17.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 18,
+    "name": "Bungo Stray Dogs, Vol. 1 (Bungo Stray Dogs)",
+    "kind": "durable",
+    "price": 475,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9780316554701",
+    "image": "./court-products/103/18.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 19,
+    "name": "The Great Yokai War: Guardians Vol.1",
+    "kind": "durable",
+    "price": 479,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781787741614",
+    "image": "./court-products/103/19.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 20,
+    "name": "Goblin Slayer: A Day in the Life, Vol. 1 (manga)",
+    "kind": "durable",
+    "price": 504,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781975397029",
+    "image": "./court-products/103/20.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 21,
+    "name": "A Cat from Our World and the Forgotten Witch Vol. 1 (A Cat from Our World and the Forgotten Witch)",
+    "kind": "durable",
+    "price": 513,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9798888432594",
+    "image": "./court-products/103/21.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 22,
+    "name": "Common-Sense Monster, Vol. 1",
+    "kind": "durable",
+    "price": 463,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9798855411249",
+    "image": "./court-products/103/22.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 23,
+    "name": "If the Villainess and Villain Met and Fell in Love, Vol. 1 (manga)",
+    "kind": "durable",
+    "price": 562,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9781975379940",
+    "image": "./court-products/103/23.webp",
+    "imageGenerated": false
+  },
+  {
+    "id": 24,
+    "name": "The Devil is a Part-Timer, Vol. 1 (Manga)",
+    "kind": "durable",
+    "price": 491,
+    "verifiedPrice": false,
+    "source": "https://kinokuniya.co.th/products/9780316383134",
+    "image": "./court-products/103/24.webp",
+    "imageGenerated": false
+  }
+]

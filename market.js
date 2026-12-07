@@ -1,4 +1,5 @@
 import { PENDING, commitMarketJournal, receiptChange, recoverMarketJournal, tradeReceipt } from './market-ledger.js';
+import { courtProductPhoto, isCourtConsumable } from './court-products.js';
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem('market.' + key)) ?? fallback; }
@@ -7,12 +8,14 @@ const read = (key, fallback) => {
 const write = (key, value) => localStorage.setItem('market.' + key, JSON.stringify(value));
 const validPrice = n => Number.isInteger(n) && n > 0 && n <= 1_000_000;
 const MAX_LISTINGS = 12;
-const validKey = key => typeof key === 'string' && /^(?:[bpc]\d{1,7}|a[a-f0-9]{12})$/.test(key);
+const validKey = key => typeof key === 'string' && /^(?:[bpc]\d{1,7}|a[a-f0-9]{12})$/.test(key) && !isCourtConsumable(key);
 const validId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 const photoHosts = new Set(['cdn.shopify.com', 'media.asiabooks.com', 'www.supersports.co.th', 'www.levi.co.th',
   'www.wrangler.co.th', 'www.greyhound.co.th', 'www.jaspal.com', 'japan-figure.com', 'zillymonkey.com',
   'superanimestore.com', 'galactictoys.com', 'giantrobot.com']);
-const cleanImage = url => {
+const cleanImage = (url, key) => {
+  const local = courtProductPhoto(key);
+  if (local) return local;
   if (typeof url !== 'string' || url.length >= 1200) return '';
   try {
     const photo = new URL(url);
@@ -38,7 +41,7 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
   const status = dialog.querySelector('[role=status]');
   const notice = s => { lastNotice = s; status.textContent = s; };
   const ownRows = () => listings.flatMap(x => bag[x.key]?.[0] > 0 ? [{
-    ...x, title: String(bag[x.key][1]).slice(0, 120), img: cleanImage(bag[x.key][2]), seller: name()
+    ...x, title: String(bag[x.key][1]).slice(0, 120), img: cleanImage(bag[x.key][2], x.key), seller: name()
   }] : []);
 
   function update() {
@@ -184,7 +187,7 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
           if (!settle({ change: legacy ? tx.price : 0, changes: { [PENDING]: null, ['market.purchase.' + tx.tx]: { ...tx, outcome: 'cancelled' } } })) throw new Error('Could not clear purchase');
           notice(legacy ? 'ตรวจแล้วผู้ขายไม่ได้ส่งของ คืนเงินรายการเดิมแล้ว' : 'ผู้ขายไม่ได้ส่งของ ยกเลิกยอดที่กันไว้แล้ว');
         } else if (result?.ok === true && result.key === tx.key && (legacy || result.price === tx.price) && typeof result.title === 'string') {
-          if (!settle({ change: legacy ? 0 : -tx.price, key: tx.key, item: [result.title.slice(0, 120), cleanImage(result.img), tx.price],
+          if (!settle({ change: legacy ? 0 : -tx.price, key: tx.key, item: [result.title.slice(0, 120), cleanImage(result.img, tx.key), tx.price],
             changes: { [PENDING]: null, ['market.purchase.' + tx.tx]: { ...tx, title: result.title.slice(0, 120), outcome: 'completed' } } }))
             throw new Error('Could not settle purchase');
           notice('ซื้อสำเร็จ ของอยู่ในกระเป๋าแล้ว');
@@ -256,7 +259,7 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
         if (removed || !online || !Array.isArray(rows)) peers.delete(userId);
         else peers.set(userId, rows.slice(0, MAX_LISTINGS).filter(x => x && validId(x.id) && validKey(x.key) && validPrice(x.price)
           && typeof x.title === 'string' && typeof x.seller === 'string').map(x => ({
-          id: x.id, key: x.key, price: x.price, title: x.title.slice(0, 120), seller: x.seller.slice(0, 20), img: cleanImage(x.img)
+          id: x.id, key: x.key, price: x.price, title: x.title.slice(0, 120), seller: x.seller.slice(0, 20), img: cleanImage(x.img, x.key)
         })));
         update();
       }, { replay: true });

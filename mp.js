@@ -3,6 +3,7 @@
 // Each visitor shows as a figure with a name tag (visible through shelves), on the map, with the book they hold, whether they
 // sit or eat, and their starred products.
 import * as THREE from 'three';
+import { courtProductPhoto, courtProductShop, isCourtConsumable, resolveCourtProduct } from './court-products.js';
 const $ = id => document.getElementById(id);
 const SEND_HZ = 10, CAP = 20;
 const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -58,31 +59,49 @@ function setShow(p, idx, g = -1) {   // a shop item or blind-box figure a friend
   }
   if (p.bookN < 0) p.arms.children.forEach(a => { a.rotation.x = 0; a.position.z = 0; });
   if (g >= 0) { const id = window.__dbg.SHOP_IDS?.[g]; if (!id) return; p.show = window.__dbg.shopBagMesh(id, 1); p.show.position.set(0.3, 0.45, -0.05); p.body.add(p.show); return; }
-  const it = window.__dbg.MALL?.items[idx]; if (idx < 0 || !it || !/^https:\/\//.test(it[2])) return;
+  const it = window.__dbg.MALL?.items[idx];
+  const source = typeof idx === 'string' ? courtProductPhoto(idx) :
+    /^https:\/\//.test(it?.[2]) ? it[2] + '?width=256' : '';
+  if (!source) return;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  new THREE.TextureLoader().load(it[2] + '?width=256', tx => { if (p.showN !== idx) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; mat.map = tx; mat.needsUpdate = true; });
+  new THREE.TextureLoader().load(source, tx => { if (p.showN !== key) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; mat.map = tx; mat.needsUpdate = true; });
   p.show = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), mat); p.show.position.set(0, 1.18, -0.36); p.show.rotation.y = Math.PI; p.body.add(p.show);
   p.arms.children.forEach(a => { a.rotation.x = -1.1; a.position.z = -0.16; });
 }
 function setDish(p, s) {
   const { scene, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh } = window.__dbg;
-  const key = s.dish ? s.dish[0] + ':' + s.dish[1] : '';
+  const retail = s.courtDish;
+  const dish = retail ? ['court', retail[0], retail[1], -1] : s.dish;
+  const key = dish ? dish[0] + ':' + dish[1] : '';
   if (p.dishKey !== key) {
     if (p.dish) disposeFoodMesh(p.dish);
     p.dishKey = key;
-    p.dish = s.dish ? foodMesh(s.dish[0], s.dish[1]) : null;
+    p.dish = dish ? foodMesh(dish[0], dish[1]) : null;
+    if (retail && !p.dish) resolveCourtProduct(retail[0]).then(() => {
+      if (p.dishKey !== key || !p.obj.parent || p.dish) return;
+      p.dish = foodMesh('court', retail[0]);
+      if (p.dish && setDish(p, p.s)) {
+        setBook(p, -1);
+        setShow(p, -1);
+        holdDishPose(p);
+        p.holdingFood = true;
+      }
+    }).catch(() => {});
   }
   if (!p.dish) return false;
-  foodPortion(p.dish, s.dish[2]);
-  const table = s.sit ? foodTablePosition(s.dish[3]) : null;
+  foodPortion(p.dish, dish[2]);
+  const table = s.sit ? foodTablePosition(dish[3]) : null;
   if (table && Math.abs(table.y - .775 - s.fy) < .6 && Math.hypot(table.x - s.x, table.z - s.z) < 1.1) {
     if (p.dish.parent !== scene) scene.add(p.dish);
     p.dish.position.copy(table);
     return false;
   }
   if (p.dish.parent !== p.obj) p.obj.add(p.dish);
-  p.dish.position.set(-0.11, 1.02, -0.39);
+  p.dish.position.set(-0.11, retail && s.sit ? .60 : 1.02, -0.39);
   return true;
+}
+function holdDishPose(p) {
+  p.arms.children.forEach(a => { a.rotation.x = -.93; a.position.z = -.15; });
 }
 function setPins(p, marks) {   // their starred products, in their colour
   const key = JSON.stringify(marks); if (key === p.pinKey) return; p.pinKey = key;
@@ -96,11 +115,14 @@ function clean(s) {
   s = s && typeof s === 'object' ? s : {};
   const nItems = window.__dbg.items.length;
   const d = s.dish;
+  const [sku, bites] = Array.isArray(s.courtDish) ? s.courtDish : [];
+  const courtDish = isCourtConsumable(sku) && Number.isInteger(bites) && bites >= 1 && bites <= 5 ? [sku, bites] : null;
+  const showCourt = courtProductShop(s.sh) && !isCourtConsumable(s.sh);
   const menuItem = Array.isArray(d) && window.__dbg.foodMenuItem(d[0], d[1]);
   const dish = menuItem && Number.isInteger(d[2]) && d[2] >= 1 && d[2] <= 5
     ? [d[0], d[1], d[2], Number.isInteger(d[3]) ? d[3] : -1] : null;
   return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 20), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
-    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : s.food, 30), dish, sh: /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
+    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : s.food, 30), dish, courtDish, sh: showCourt || /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
     marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
 }
 function upsert(id, s) {
@@ -108,6 +130,7 @@ function upsert(id, s) {
   if (!peers.has(id) && peers.size >= CAP + 5) return;   // ignore a flood of fake peers
   let p = peers.get(id);
   if (!p) { p = { ...figure(id), target: new THREE.Vector3(s.x, s.fy || 0, s.z), yaw: s.yaw, pins: [], col: colOf(id), bookN: -1 }; p.obj.position.copy(p.target); scene.add(p.obj); peers.set(id, p); toast(`${s.name} เข้ามาในร้านแล้ว`); }
+  const shownCourt = s.sh[0] === 'c' ? s.sh : null;
   const hi = window.__dbg.items[s.held]; if (hi && !hi.t) window.__dbg.ensureInfo(hi.z);
   const shB = s.sh[0] === 'b' ? +s.sh.slice(1) : -1, shP = s.sh[0] === 'p' ? +s.sh.slice(1) : -1, shG = s.sh[0] === 'g' ? +s.sh.slice(1) : -1, shIt = window.__dbg.items[shB];
   if (shIt && !shIt.t) window.__dbg.ensureInfo(shIt.z);
@@ -119,8 +142,8 @@ function upsert(id, s) {
   if (wasHoldingFood && !holdingFood) p.arms.children.forEach(a => { a.rotation.x = 0; a.position.z = 0; });
   setBook(p, holdingFood ? -1 : shB >= 0 ? shB : s.carry ? -1 : s.held);
   const handsBusy = holdingFood || shB >= 0 || s.held >= 0;
-  setShow(p, handsBusy ? -1 : shP, handsBusy ? -1 : shG);
-  if (holdingFood) p.arms.children.forEach(a => { a.rotation.x = -.93; a.position.z = -.15; });
+  setShow(p, handsBusy ? -1 : shownCourt ?? shP, handsBusy ? -1 : shG);
+  if (holdingFood) holdDishPose(p);
   p.holdingFood = holdingFood;
   setPins(p, s.marks || []);
   count();

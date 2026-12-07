@@ -52,6 +52,10 @@
   .site-panel form { float: right; }
   .site-panel .store-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #e2d6c4; }
   .site-panel .store-row small { display: block; color: #4d5c51; }
+  .site-panel .court-product { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; }
+  .court-product img { width: 72px; height: 82px; object-fit: contain; border-radius: 8px; background: #f3eee5; }
+  .court-product a { display: inline-block; margin-top: 3px; font-size: .8em; color: #214d42; }
+  .court-product button:disabled { opacity: .5; }
   #lift-floors { display: grid; gap: 8px; }
   #market { width: min(540px, calc(100% - 32px)); max-height: 80dvh; box-sizing: border-box; padding: 20px; border: 1px solid #b19970; border-radius: 14px; background: #f9f2e4; color: #243a33; }
   #market::backdrop { background: #121d19aa; }
@@ -279,10 +283,10 @@
 }
 </script>
 <script type="module">
-  import('./main.js?v=42').catch(error => {
+  import('./main.js?v=43').catch(error => {
     console.error(error);
     window.bookstoreStartupError('เปิดร้านไม่สำเร็จ ลองโหลดอีกครั้ง');
   });
 </script>
-<script type="module" src="./mp.js"></script>
+<script type="module" src="./mp.js?v=43"></script>
 </html>
