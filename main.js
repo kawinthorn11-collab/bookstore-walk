@@ -506,7 +506,7 @@ function loadStartupModel(url, timeout, onProgress) {
 const [gltf, extension] = await Promise.all([
   loadStartupModel('./room.glb', 65_000, e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
-    status(`กำลังโหลดตัวร้าน… ${loaded} MB`);
+    status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
   loadStartupModel('./bookstore-extension.glb', 12_000).catch(error => {
     console.warn('Bookstore extension unavailable', error);
@@ -531,9 +531,15 @@ const portalWalls = [];
 let showcase = null, wingRequest = null, wingRetryAt = 0;
 gltf.scene.updateMatrixWorld(true);
 const groups = new Map();
-gltf.scene.traverse(o => {
-  if (!o.isMesh) return;
-  for (let parent = o; parent; parent = parent.parent) if (bookWallNames.has(parent.name.replace('.', ''))) return;
+const staticMeshes = [];
+gltf.scene.traverse(o => { if (o.isMesh) staticMeshes.push(o); });
+let lastYield = performance.now();
+for (const o of staticMeshes) {
+  let replaced = false;
+  for (let parent = o; parent; parent = parent.parent) {
+    if (bookWallNames.has(parent.name.replace('.', ''))) { replaced = true; break; }
+  }
+  if (replaced) continue;
   let node = o;
   while (node && !portalNames.has(node.name)) node = node.parent;
   const portal = !!node;
@@ -542,7 +548,11 @@ gltf.scene.traverse(o => {
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
   const kk = m.uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0) + '|' + portal;
   if (!groups.has(kk)) groups.set(kk, { m, portal, gs: [] }); groups.get(kk).gs.push(g);
-});
+  if (performance.now() - lastYield > 35) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    lastYield = performance.now();
+  }
+}
 const roomMeshes = [];
 for (const { m, gs, portal } of groups.values()) {
   if (m.name.startsWith('american_walnut')) m.color.setRGB(0.9, 0.8, 0.69);

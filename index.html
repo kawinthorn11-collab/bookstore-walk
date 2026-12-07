@@ -3,6 +3,16 @@
      Real titles and product images from the public catalogue of Books Kinokuniya Thailand (images load from its CDN). -->
 <html lang="th">
 <meta charset="utf-8">
+<link rel="canonical" href="https://kawinthorn11-collab.github.io/bookstore-walk/">
+<script>
+{
+  const url = new URL(location.href);
+  if (url.searchParams.has('core')) {
+    url.searchParams.delete('core');
+    history.replaceState(history.state, '', url);
+  }
+}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#2a1d14">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -271,6 +281,6 @@
   });
 }
 </script>
-<script type="module" src="./main.js" onerror="window.bookstoreStartupError('เริ่มเกมไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง')"></script>
+<script type="module" src="./main.js?v=37" onerror="window.bookstoreStartupError('เริ่มเกมไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง')"></script>
 <script type="module" src="./mp.js"></script>
 </html>
