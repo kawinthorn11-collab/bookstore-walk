@@ -479,8 +479,28 @@ function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 
 // ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
 status('กำลังโหลดตัวร้าน…');
 const roomLoader = new GLTFLoader();
-const [gltf, extension] = await Promise.all([roomLoader.loadAsync('./room.glb'),
-  roomLoader.loadAsync('./bookstore-extension.glb').catch(error => { console.warn('Bookstore extension unavailable', error); return null; })]);
+const startupURL = new URL(location.href);
+const coreOnly = startupURL.searchParams.has('core');
+function loadStartupModel(url, timeout, onProgress) {
+  let timer;
+  return Promise.race([
+    roomLoader.loadAsync(url, onProgress),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Scene load timed out: ' + url)), timeout); })
+  ]).finally(() => clearTimeout(timer));
+}
+const [gltf, extension] = await Promise.all([
+  loadStartupModel(coreOnly ? './room.glb?retry=' + Date.now() : './room.glb', 65_000, e => {
+    const loaded = (e.loaded / 1e6).toFixed(1);
+    status(`กำลังโหลดตัวร้าน… ${loaded} MB`);
+  }),
+  coreOnly ? null : loadStartupModel('./bookstore-extension.glb', 20_000).catch(error => {
+    console.warn('Bookstore extension unavailable', error);
+    return null;
+  })
+]).catch(error => {
+  window.bookstoreStartupError?.('โหลดฉากร้านหลักไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง');
+  throw error;
+});
 if (extension) {
   extension.scene.traverse(o => {
     if (o.isMesh) { lit(o.material, undefined, false, annexLights); finishSurface(o.material); o.receiveShadow = true; }
@@ -2182,6 +2202,7 @@ renderer.setAnimationLoop(() => {
 });
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
+window.bookstoreStartupReady?.();
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',
