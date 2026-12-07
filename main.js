@@ -479,8 +479,23 @@ function closeProd() { if (prodSel) { prodSel = null; $('info').style.display = 
 // ---------- room: merge static meshes per material so the whole store is a few dozen draw calls ----------
 status('กำลังโหลดตัวร้าน…');
 const roomLoader = new GLTFLoader();
-const startupURL = new URL(location.href);
-const coreOnly = startupURL.searchParams.has('core');
+const roomTextures = [];
+roomLoader.register(parser => {
+  // Bring the geometry up before decoding embedded images. Use the HTML image
+  // decoder so a stalled createImageBitmap call cannot block entry to the mall.
+  parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
+  return { name: 'DeferredRoomTextures', loadTexture(index) {
+    const def = parser.json.textures[index];
+    const image = parser.json.images[def.source]?.name || '';
+    const color = /normal/i.test(image) ? [128, 128, 255, 255] : [255, 255, 255, 255];
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d'); context.fillStyle = `rgb(${color.slice(0, 3).join(',')})`; context.fillRect(0, 0, 1, 1);
+    const preview = new THREE.CanvasTexture(canvas);
+    preview.flipY = false;
+    roomTextures.push({ parser, index, preview });
+    return Promise.resolve(preview);
+  } };
+});
 function loadStartupModel(url, timeout, onProgress) {
   let timer;
   return Promise.race([
@@ -489,11 +504,11 @@ function loadStartupModel(url, timeout, onProgress) {
   ]).finally(() => clearTimeout(timer));
 }
 const [gltf, extension] = await Promise.all([
-  loadStartupModel(coreOnly ? './room.glb?retry=' + Date.now() : './room.glb', 65_000, e => {
+  loadStartupModel('./room.glb', 65_000, e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(`กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
-  coreOnly ? null : loadStartupModel('./bookstore-extension.glb', 20_000).catch(error => {
+  loadStartupModel('./bookstore-extension.glb', 12_000).catch(error => {
     console.warn('Bookstore extension unavailable', error);
     return null;
   })
@@ -501,6 +516,8 @@ const [gltf, extension] = await Promise.all([
   window.bookstoreStartupError?.('โหลดฉากร้านหลักไม่สำเร็จ ลองเปิดร้านหลักอีกครั้ง');
   throw error;
 });
+status('กำลังจัดฉากก่อนเข้าเกม…');
+await new Promise(resolve => setTimeout(resolve, 0));
 if (extension) {
   extension.scene.traverse(o => {
     if (o.isMesh) { lit(o.material, undefined, false, annexLights); finishSurface(o.material); o.receiveShadow = true; }
@@ -2203,6 +2220,27 @@ renderer.setAnimationLoop(() => {
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
+requestAnimationFrame(() => setTimeout(async () => {
+  const maps = new Map();
+  for (const mesh of roomMeshes) for (const map of Object.values(mesh.material)) if (map?.isTexture) {
+    if (!maps.has(map.source)) maps.set(map.source, new Set());
+    maps.get(map.source).add(map);
+  }
+  for (let offset = 0; offset < roomTextures.length; offset += 3) {
+    await Promise.allSettled(roomTextures.slice(offset, offset + 3).map(async ({ parser, index, preview }) => {
+      const users = maps.get(preview.source);
+      if (!users?.size) return;
+      const texture = await parser.loadTexture(index);
+      if (!texture?.image) return;
+      for (const map of users) {
+        map.image = texture.image;
+        map.magFilter = texture.magFilter; map.minFilter = texture.minFilter;
+        map.wrapS = texture.wrapS; map.wrapT = texture.wrapT;
+        map.needsUpdate = true;
+      }
+    }));
+  }
+}, 0));
 // what friends see of me, and helpers mp.js uses to draw them
 const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',

@@ -193,7 +193,7 @@
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
   <p class="konly"><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
   <p class="load" id="load">กำลังโหลด…</p>
-  <button class="btn" id="startup-retry" type="button" hidden>ลองเปิดร้านหลักอีกครั้ง</button>
+  <button class="btn" id="startup-retry" type="button" hidden>ลองโหลดอีกครั้ง</button>
   <button class="btn konly" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
   <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
 </div></div>
@@ -267,9 +267,7 @@
   };
   retry.addEventListener('click', event => {
     event.stopPropagation();
-    const url = new URL(location.href);
-    url.searchParams.set('core', '1');
-    location.assign(url);
+    location.reload();
   });
 }
 </script>
