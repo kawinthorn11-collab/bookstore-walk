@@ -907,6 +907,7 @@ function spineTex(it) {
 const coverWin = c => {   // a window onto one cover in its (loaded) atlas sheet
   const [l, u0, v0] = cellC(c), src = sheets.get('cover' + l)?.tex; if (!src) return null;
   const tx = src.clone(); tx.repeat.set(CW / S, CH / S); tx.offset.set(u0, v0); tx.needsUpdate = true; return tx; };
+const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 let held = null, readerOpen = false;
 async function pickUp(hit) {
   if (!hit.slot.it.t) { await ensureInfo(hit.slot.it.z); if (held || !hit.slot.it.t) return; }   // its title and photos are still on the way
@@ -2285,10 +2286,7 @@ renderer.setAnimationLoop(() => {
   if (Q.ao) renderAO(); else renderer.render(scene, camera);
 });
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
-status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
-window.bookstoreStartupReady?.();
 // what friends see of me, and helpers mp.js uses to draw them
-const coverTex = n => { const it = items[n]; return it && it.c >= 0 ? coverWin(it.c) : null; };
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: food?.name || '',
   dish: food ? [food.stall, food.index, food.bites, sit?.i ?? -1] : null,
   sh: (k => k && k[0] !== 'x' ? k : '')(handWant()), marks: marks.slice(-30).map(m => [m.n, ...m.p]) });
@@ -2423,3 +2421,5 @@ const market = createMarket({
 });
 window.__market = market;
 window.__dbg = { SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
+window.bookstoreStartupReady?.();
