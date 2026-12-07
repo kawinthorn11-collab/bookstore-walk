@@ -13,7 +13,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Music } from './music.js';
+import { Music } from './music.js?v=41';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface } from './surfaces.js';
@@ -981,7 +981,7 @@ let touchOn = false, jumpT = -1;
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, look = { id: null }, eul = new THREE.Euler(0, 0, 0, 'YXZ'), JR = 56;
 const jump = () => { if (crouch) return duck(); if (jumpT < 0 && !held) jumpT = 0; };
 function startTouch() {
-  music.start(); touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
+  touchOn = true; $('start').style.display = 'none'; $('touch').style.display = 'block';
 }
 function stopTouch() { resetTouch(); touchOn = false; putBack(); $('touch').style.display = 'none'; $('start').style.display = 'grid'; status('แตะเพื่อเดินต่อ'); }
 function tapPick(ndc) { if (held) { if (held.carry) carry(false); else if (held.dir > 0) putBack(); return; } if (prodSel) { closeProd(); return; } if (pickAnnexBook(ndc)) return; const hit = aimed(ndc); if (hit) pickUp(hit); else { const P = prodAimed(ndc); if (P) showProd(P); } }

@@ -69,8 +69,12 @@ function compose(k) {
 export class Music {
   constructor() { this.on = localStorage.getItem('music') !== '0'; this.label = ''; this.group = null; this.ctx = null; this.cur = null; this.idx = {}; }
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
-    const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx) { this.ctx.resume().catch(() => {}); return; }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    let C;
+    try { C = new Audio(); } catch { return; }
+    this.ctx = C;
     this.master = C.createGain(); this.master.gain.value = 0; this.master.connect(C.destination);
     // room reverb: a short decaying impulse, mixed in quietly
     const len = C.sampleRate * 2.6, ir = C.createBuffer(2, len, C.sampleRate);
@@ -82,7 +86,7 @@ export class Music {
   }
   toggle() {
     this.on = !this.on; localStorage.setItem('music', this.on ? '1' : '0');
-    if (this.ctx) { this.ctx.resume(); this.fade(this.on && this.cur ? VOL : 0, 0.8); }
+    if (this.ctx) { this.ctx.resume().catch(() => {}); this.fade(this.on && this.cur ? VOL : 0, 0.8); }
     const b = document.getElementById('tMus'); if (b) b.textContent = this.on ? '🔊' : '🔇';
   }
   zone(g) {
