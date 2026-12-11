@@ -69,7 +69,15 @@ function bookPrint(material, page, spine) {
       diffuseColor.rgb = texture2D(tGallerySpine, uv).rgb;
     } else if (abs(vBookNormal.y) > 0.5 || vBookNormal.x > 0.5) {
       diffuseColor.rgb = vec3(0.72, 0.67, 0.58);
-    }`);
+    }
+    // Rounded spine shading, shelf contact and fine page edges at close range.
+    float side = abs(vBookNormal.x) > 0.5 ? abs(vBookPosition.z) : abs(vBookPosition.x);
+    float edge = smoothstep(0.31,0.5,side);
+    float base = smoothstep(0.0,0.16,f.y);
+    diffuseColor.rgb *= (1.0 - 0.28*edge)*(0.61+0.39*base)*(1.0-0.13*smoothstep(.85,1.0,f.y));
+    if (abs(vBookNormal.y) > .5 && fwidth(vBookPosition.z)<.02)
+      diffuseColor.rgb *= .96+.04*cos(vBookPosition.z*198.0);
+    `);
 }
 
 function writeSpineTexture(slots, anisotropy) {
@@ -92,7 +100,7 @@ function writeSpineTexture(slots, anisotropy) {
   return texture;
 }
 
-export function galleryBookcase({ books, printed, number, x, y, plan, geo, loader, decorate, shop }) {
+export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo, loader, decorate, shop }) {
   const byKey = new Map(books.map(book => [book.key, book]));
   const displayed = printed.map(([key, aspect, color]) => ({ book: byKey.get(key), aspect, color }));
   const faceKeys = new Set(printed.map(([key]) => key));
@@ -105,10 +113,12 @@ export function galleryBookcase({ books, printed, number, x, y, plan, geo, loade
   const coords = new Float32Array(books.length), slots = [], m = new THREE.Matrix4();
   const color = new THREE.Color();
   const bayWidth = plan.shelfWidth / plan.bays, places = plan.levels * plan.bays;
+  const orientation = new THREE.Matrix4().makeRotationY(turn * Math.PI/2).setPosition(x,0,-y);
   function bookAt(book, px, pz, width, height, thickness, print, body) {
     const i = slots.length;
     const r = print >= 0 ? 0 : Math.PI / 2;
-    m.makeRotationY(r).scale(new THREE.Vector3(width, height, thickness)).setPosition(px, pz + height / 2, -y + (print >= 0 ? .195 : .203 - width / 2));
+    m.makeRotationY(r).scale(new THREE.Vector3(width, height, thickness)).setPosition(px-x, pz + height / 2, (print >= 0 ? .195 : .203 - width / 2));
+    m.premultiply(orientation);
     mesh.setMatrixAt(i, m); mesh.setColorAt(i, color.setHex(body)); coords[i] = print >= 0 ? print : -(i + 1);
     const sp = [body >> 16, (body >> 8) & 255, body & 255];
     const it = { n: -1, c: -1, z: shop.id === 'ab' ? 'ab_gallery' : 'kino_gallery', t: book.title, v: book.publisher,

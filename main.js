@@ -16,7 +16,7 @@ import { Music } from './music.js?v=41';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface, setSurfaceQuality } from './surfaces.js?v=45';
-import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js';
+import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=46';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
 
@@ -34,7 +34,7 @@ const [LAY, DATA, WING, COURT_CATALOGUE, bookPlan] = await Promise.all([
   COUNT ? null : fetch('./shelves.json').then(r => r.json()),
   fetch('./west-wing.json').then(r => r.json()),
   fetch('./court-shops.json').then(r => r.json()),
-  fetch('./bookstore-extension.json').then(r => r.json())
+  fetch('./bookstore-extension.json?v=46').then(r => r.json())
 ]);
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
 const marketEntrance = B(...WING.marketRoute.arrival);
@@ -46,7 +46,9 @@ const eastCourt = B(linkX0 - 0.55, courtY, 1.1);
 const courtPoint = (angle, radius, z) => B(courtX + Math.cos(angle) * radius, courtY + Math.sin(angle) * radius, z);
 const courtKind = { books: 'หนังสือและของสะสม', fashion: 'แฟชั่น', sport: 'กีฬา', home: 'ของใช้และของแต่งบ้าน', food: 'อาหารกลับบ้าน', drink: 'เครื่องดื่มและขนม' };
 const annexes = bookPlan.shops.map(a => ({
-  ...a, x0: Math.min(a.oldX, a.roomX), x1: Math.max(a.oldX, a.roomX), halls: [],
+  ...a, stands: a.stands.map(([dx,dy,turn]) => ({
+    x:a.center+dx, y:(a.y0+a.y1)/2+dy, turn
+  })), x0: Math.min(a.oldX, a.roomX), x1: Math.max(a.oldX, a.roomX), halls: [],
   visit: B(a.oldX + Math.sign(a.roomX - a.oldX) * 1.2, (a.door[0] + a.door[1]) / 2, 1.1)
 }));
 function annexAt(x, y) {
@@ -284,6 +286,7 @@ function lightZone(id, G) {
   uniform vec4 uLightColor[${G.length}];
   uniform vec4 uLightBounds[${G.length}];
   vec3 downlights(vec3 wp, vec3 n) {
+    ${id === 'gallery' ? 'vec3 galleryTotal = vec3(0.0);' : ''}
     vec3 acc = vec3(0.0); vec2 bp = vec2(wp.x, -wp.z);
     for (int g = 0; g < ${G.length}; g++) {
       vec4 G4 = uGrid[g]; vec3 N = uGridN[g];
@@ -310,9 +313,13 @@ function lightZone(id, G) {
         float cove = light.w * exp(-1.1 * edge - 1.2 * abs(drop - 0.12));
         acc += (bounce + cove * (0.60 - 0.40 * n.y)) * vec3(1.0, 0.80, 0.57);
       }
-      break;   // grids don't overlap: only the hall we're in
+      ${id === 'gallery' ? `
+      // Crossfade stacked lighting grids instead of drawing a hard band at each tier.
+      vec3 contribution = acc * (1.0-smoothstep(N.z-.7,N.z+.1,wp.y)) *
+        smoothstep(N.z-5.5,N.z-3.6,wp.y);
+      galleryTotal += contribution;` : 'break;'}
     }
-    return acc;
+    return ${id === 'gallery' ? 'galleryTotal' : 'acc'};
   }`;
   return { id, uniforms, glsl };
 }
@@ -329,12 +336,12 @@ const courtLights = lightZone('court', WING.levels.map(({ z }, i) => ({
   x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24,
   tint: i === 0 ? [.85, .96, 1.2] : [1.18, .94, .72]
 })));
-const annexLights = lightZone('gallery', annexes.map(a => ({
-  x0: a.center - 8, dx: 4, nx: 5, y0: (a.y0 + a.y1) / 2 - 10, dy: 4, ny: 6, z: 3.54,
+const annexLights = lightZone('gallery', annexes.flatMap(a => Array.from({length:bookPlan.tiers}, (_,tier) => ({
+  x0: a.center - 8, dx: 4, nx: 5, y0: (a.y0 + a.y1) / 2 - 10, dy: 4, ny: 6, z: 3.54 + tier * bookPlan.tierHeight,
   bounds: a,
   tint: a.id === 'kino' ? [1.08, .99, .86] : [1.07, 1.06, .99],
-  cove: a.id === 'kino' ? .50 : 0
-})));
+  cove: a.id === 'kino' ? .66 : .53
+}))));
 function lit(mat, extra, perVertex = false, lighting = baseLights) {   // add the downlight term to a standard material (and run an optional extra patch)
   // perVertex: evaluate the lights once per corner instead of per pixel (books are small boxes; saves most of the cost)
   if (mat.userData.lit) return mat; mat.userData.lit = true;   // several merged groups can share one material
@@ -675,13 +682,45 @@ const [gltf, extension] = await Promise.all([
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
-  roomLoader.loadAsync('./bookstore-extension.glb')
+  roomLoader.loadAsync('./bookstore-extension.glb?v=46')
 ]);
 status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
+// Project the roof grid and soften contact along the plinths, including on phones without AO.
+function galleryFloor(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+    vec2 pos = vec2(vWP.x,-vWP.z);
+    vec2 local = pos - (pos.x<0.0 ? vec2(-48.,34.) : vec2(72.,13.));
+    vec2 room = abs(local);
+    float wallDist = min(11.22-room.x,12.12-room.y);
+    float aisleDist = length(max(vec2(room.x-4.2,abs(room.y-6.)-.57),vec2(0.)));
+    float clearance = max(0.,min(wallDist,aisleDist));
+    float bounce = .96-.48*exp(-clearance*3.5)-.27*exp(-clearance*.51);
+    vec2 sun = local - vec2(2.6,1.5);
+    vec2 pane = abs(mod(sun+1.,2.)-1.);
+    vec2 aperture = smoothstep(vec2(.01),vec2(.30),pane);
+    float sky = 1.-smoothstep(.81,1.,length(sun/vec2(7.,9.8)));
+    float light = aperture.x*aperture.y*sky*smoothstep(.0,1.1,aisleDist);
+    outgoingLight *= bounce * (vec3(.75,.78,.83)+light*vec3(.90,.78,.55));
+    #include <opaque_fragment>`);
+}
+function galleryJoinery(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+    float level = mod(vWP.y,3.12);
+    float wash = exp(-abs(level-2.61)*3.0);
+    float top = smoothstep(8.6,11.,vWP.y);
+    outgoingLight *= (.64+.29*smoothstep(0.,.95,vWP.y)-.26*top)
+                  * (vec3(1.)+vec3(.38,.26,.12)*wash);
+    #include <opaque_fragment>`);
+}
 if (extension) {
   extension.scene.traverse(o => {
-    if (o.isMesh) { lit(o.material, undefined, false, annexLights); finishSurface(o.material); o.receiveShadow = true; }
+    if (!o.isMesh) return;
+    const mat = o.material;
+    const extra = /terrazzo/i.test(mat.name) ? galleryFloor : /diffuser|lettering/i.test(mat.name) ? undefined : galleryJoinery;
+    lit(mat, extra, false, annexLights);
+    finishSurface(mat, mat.name === 'Light oak' ? 'wood' : undefined);
+    o.receiveShadow = true;
   });
   scene.add(extension.scene);
   for (const a of annexes) LAY.halls.push({ name: 'annex:' + a.id, th: a.title, fz: 0, x0: a.x0, x1: a.x1, y0: a.y0, y1: a.y1 });
@@ -882,10 +921,16 @@ if (extension) for (const a of annexes) {
   if (wall >= 0) solids.splice(wall, 1, [x-.15, 0, x+.15, lo+.04], [x-.15, hi-.04, x+.15, 40]);
   solids.push([a.x0, a.y0, a.x1, a.y0+.19], [a.x0, a.y1-.19, a.x1, a.y1],
     [a.roomX-.12, a.y0, a.roomX+.12, a.y1]);
-  for (const y of a.rows) for (const dx of bookPlan.cases) {
-    const cx = a.center + dx;
-    solids.push([cx - bookPlan.shelfWidth/2, y-.30, cx + bookPlan.shelfWidth/2, y+.30]);
+  for (const {x,y,turn} of a.stands) {
+    const span = bookPlan.shelfWidth/2 + .04;
+    const w = turn % 2 ? .31 : span, d = turn % 2 ? span : .31;
+    solids.push([x-w,y-d,x+w,y+d]);
   }
+  for (const {x,y,turn} of a.stands.slice(0,8)) for (const sign of [-1,1]) {
+    const cx = x+(turn%2 ? 0 : sign*4.36), cy = y+(turn%2 ? sign*4.36 : 0);
+    solids.push([cx-.33,cy-.33,cx+.33,cy+.33]);
+  }
+  if (a.y1>40) solids.push([x-.12,40,x+.12,a.y1]);
 }
 let fl = 0;   // index into FLOORS
 function addWingCollisions() { FLOORS.forEach((floor, index) => {
@@ -1979,12 +2024,27 @@ function loadAnnex(a) {
       title, publisher, price, image, url, category, key, stock, isbn: isbn || url.match(/97[89]\d{10}(?=$|[/?])/u)?.[0],
       query: norm(title + ' ' + publisher + ' ' + category + ' ' + (isbn || ''))
     }));
-    const perCase = Math.ceil(books.length / (a.rows.length * bookPlan.cases.length));
-    a.halls = a.rows.flatMap(y => bookPlan.cases.map(dx => ({ x: a.center + dx, y }))).map(({x,y}, number) =>
+    const perCase = Math.ceil(books.length / a.stands.length);
+    a.halls = a.stands.map(({x,y,turn}, number) =>
       galleryBookcase({ books: books.slice(number * perCase, (number + 1) * perCase), printed: prints[number],
-        number, x, y, plan: bookPlan, geo: box, loader: texLoader, shop: a,
+        number, x, y, turn, plan: bookPlan, geo: box, loader: texLoader, shop: a,
         decorate: (material, print) => lit(material, print, true, annexLights) }));
     extension.scene.add(...a.halls);
+    // The inaccessible archive tiers reuse the lower books' buffers and print textures.
+    for (const shelf of a.halls.slice(0,8)) {
+      shelf.userData.archive = [];
+      for (let tier=1; tier<bookPlan.tiers; tier++) {
+        const upper = new THREE.InstancedMesh(shelf.geometry, shelf.material, 0);
+        upper.instanceMatrix = shelf.instanceMatrix;
+        upper.instanceColor = shelf.instanceColor;
+        upper.count = shelf.count;
+        upper.boundingSphere = shelf.boundingSphere.clone();
+        upper.position.y = tier * bookPlan.tierHeight;
+        upper.name = shelf.name+' archive '+tier;
+        shelf.userData.archive.push(upper);
+        extension.scene.add(upper);
+      }
+    }
     return a.books = books;
   }).catch(err => {
     a.load = null;
@@ -1996,7 +2056,11 @@ function pickAnnexBook(ndc = { x: 0, y: 0 }) {
   const a = extension && fl === 0 && annexAt(camera.position.x, -camera.position.z);
   if (!a?.books) return false;
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(a.halls.filter(m => m.visible && ray.ray.intersectsBox(m.boundingBox)), false)[0];
+  const hit = ray.intersectObjects(a.halls.filter((m,i) => {
+    if (!m.visible || !ray.ray.intersectsBox(m.boundingBox)) return false;
+    const {x,y,turn} = a.stands[i], angle = turn*Math.PI/2;
+    return (camera.position.x-x)*Math.sin(angle) + (camera.position.z+y)*Math.cos(angle) > .25;
+  }), false)[0];
   if (!hit || hit.distance > 2.4) return false;
   pickUp({ mesh: hit.object, i: hit.instanceId, slot: hit.object.userData.slots[hit.instanceId] });
   return true;
@@ -2486,7 +2550,8 @@ renderer.setAnimationLoop(() => {
   if (extension) for (const a of annexes) for (const shelf of a.halls) {
     const center = shelf.boundingSphere.center;
     const d = center.distanceTo(camera.position);
-    shelf.visible = fl === 0 && d < (TOUCH ? 18 : 25);
+    shelf.visible = fl === 0 && (annexAt(camera.position.x,-camera.position.z) === a || d < (TOUCH ? 18 : 25));
+    for (const upper of shelf.userData.archive || []) upper.visible = shelf.visible;
     if ((coverT + dt) > .2) shelf.userData.updatePrint(clock.elapsedTime, shelf.visible && d < (TOUCH ? 7.5 : 10.5), Q.aniso);
   }
   const illuminateMarket = camera.position.x < -28 && Math.abs(floorZ) < 2;

@@ -124,7 +124,7 @@ def pack(file, images):
 
 
 def gallery_sheets(shop, catalogue, pool):
-    case_count = len(shop['rows'])*len(PLAN['cases'])
+    case_count = len(shop['stands'])
     per_case = (len(catalogue)+case_count-1)//case_count
     slots = PLAN['levels']*PLAN['bays']
     sheets = []
