@@ -15,7 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface } from './surfaces.js';
+import { finishSurface, setSurfaceQuality } from './surfaces.js?v=44';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
@@ -88,7 +88,11 @@ function loadCourtLayout() {
 function loadCourtFloor(index) {
   const floor = courtFloors[index];
   return floor.pending ??= new GLTFLoader().loadAsync('./' + floor.model).then(({ scene: room }) => {
-    room.traverse(object => { if (object.isMesh) object.layers.set(1); });
+    room.traverse(object => {
+      if (!object.isMesh) return;
+      object.layers.set(1);
+      for (const material of [].concat(object.material)) finishSurface(material);
+    });
     showcase.add(room);
     floor.scene = room;
   }).catch(error => {
@@ -175,17 +179,29 @@ const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json(
 // phones/tablets: touch controls, half-size shelf atlases (atlas/m/) and shorter view distance
 const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent));
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
-const GFX = { low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 8, coverR: 2.2, coverWidth: 200, aniso: 4 },
+const GFX = {
+  veryLow: { th: 'ต่ำมาก', pr: .65, far: [10, 6], half: true, covers: 0, coverR: 0, coverWidth: 128, aniso: 1, surface: 0 },
+  low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 8, coverR: 2.2, coverWidth: 200, aniso: 4, surface: .65 },
   medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 18, coverR: 3.4, coverWidth: 400, aniso: 8 },
-  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 36, coverR: 4.7, coverWidth: 650, aniso: 16, ao: true } };
+  high: { th: 'สูง', pr: 2, far: [30, 16], half: false, covers: 36, coverR: 4.7, coverWidth: 650, aniso: 16, ao: true },
+  veryHigh: { th: 'สูงมาก', pr: 2, far: [34, 19], half: false, covers: 44, coverR: 5.3, coverWidth: 800, aniso: 16, ao: true, surface: 1.35 },
+  ultra: { th: 'สูงขั้นสุด', pr: 2.25, far: [38, 22], half: false, covers: 52, coverR: 6, coverWidth: 1024, aniso: 16, ao: true, surface: 2 }
+};
+const gfxLevels = Object.keys(GFX);
+const gfxShadows = name => name !== 'low' && name !== 'veryLow';
 // phones: medium/high keep the half-size atlases, a lower render scale and no AO; full-size textures run an iPhone out of memory (Safari kills the tab)
 if (TOUCH) { Object.assign(GFX.medium, { pr: 1.0, half: true, covers: 8, aniso: 4 }); Object.assign(GFX.high, { pr: 1.25, half: true, covers: 20, aniso: 8, ao: false }); }
+if (TOUCH) {
+  Object.assign(GFX.veryHigh, { pr: 1.35, half: true, covers: 22, coverWidth: 512, ao: false });
+  Object.assign(GFX.ultra, { pr: 1.45, half: true, covers: 24, coverWidth: 650, ao: false });
+}
 // crash guard: 'gfxRun' is cleared whenever the page is left normally; still set at start = the last visit died (out of memory) -> back to low
-if (localStorage.getItem('gfxRun') && localStorage.getItem('gfx') && localStorage.getItem('gfx') !== 'low') { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); }
+if (localStorage.getItem('gfxRun') && gfxLevels.indexOf(localStorage.getItem('gfx')) > 1) { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); }
 localStorage.setItem('gfxRun', '1');
 addEventListener('pagehide', () => localStorage.removeItem('gfxRun'));
 document.addEventListener('visibilitychange', () => { if (document.hidden) localStorage.removeItem('gfxRun'); else localStorage.setItem('gfxRun', '1'); });
-let gfxName = GFX[localStorage.getItem('gfx')] ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
+let gfxName = gfxLevels.includes(localStorage.getItem('gfx')) ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
+setSurfaceQuality(Q.surface ?? 1);
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
 const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ', manga_th: 'การ์ตูนไทย', manga_jp: 'การ์ตูนญี่ปุ่น', light_novel: 'ไลท์โนเวล', jump_shop: 'สินค้าคาแรกเตอร์',
@@ -794,7 +810,7 @@ function attachWing(model) {
     light.shadow.autoUpdate = false;
     light.shadow.needsUpdate = true;
     light.userData.shadowOn = index % 2 === 0;
-    light.castShadow = gfxName !== 'low' && light.userData.shadowOn;
+    light.castShadow = gfxShadows(gfxName) && light.userData.shadowOn;
     light.visible = false;
     scene.add(light, light.target);
     displayLights.push(light);
@@ -817,7 +833,7 @@ function loadWing() {
   }).finally(() => { wingRequest = null; });
 }
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.shadowMap.enabled = gfxName !== 'low';
+renderer.shadowMap.enabled = gfxShadows(gfxName);
 console.log('room draw calls', roomMeshes.length);
 
 // ---------- walking + collisions ----------
@@ -2183,7 +2199,7 @@ function updateCovers() {
   for (const [n, e] of ovTex) if (now - e.t > 10) { e.tex?.dispose(); ovTex.delete(n); }
   for (const page of originalCoverPages) page.release(now);
 }
-// graphics setting: the ⚙ button or G cycles low -> medium -> high
+// The graphics button and G cycle through the six presets.
 // high graphics: ambient occlusion (GTAO), soft contact shadows in corners, under shelves and between books.
 // Glass and the cut-out product cards are left out of its depth pass (layer 1), or they would cast shadows of their own outline.
 camera.layers.enable(1);
@@ -2207,16 +2223,17 @@ function setGfx(name) {
   const nq = GFX[name]; localStorage.setItem('gfx', name);
   if (nq.half !== Q.half) { location.reload(); return; }   // a different atlas size: start again with it
   gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; renderer.setPixelRatio(pr);
-  renderer.shadowMap.enabled = name !== 'low';
+  setSurfaceQuality(Q.surface ?? 1);
+  renderer.shadowMap.enabled = gfxShadows(name);
   displayLights.forEach(light => {
-    light.castShadow = name !== 'low' && light.userData.shadowOn;
+    light.castShadow = gfxShadows(name) && light.userData.shadowOn;
     light.shadow.needsUpdate = true;
   });
   for (const sh of sheets.values()) if (sh.tex) { sh.tex.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); sh.tex.needsUpdate = true; }
   gfxLabel(); flash(`กราฟิก: ${Q.th}`);
 }
 const gfxLabel = () => { $('gfx').textContent = `⚙ กราฟิก: ${Q.th}`; };
-const nextGfx = () => setGfx({ low: 'medium', medium: 'high', high: 'low' }[gfxName]);
+const nextGfx = () => setGfx(gfxLevels[(gfxLevels.indexOf(gfxName) + 1) % gfxLevels.length]);
 $('gfx').addEventListener('click', e => { e.stopPropagation(); nextGfx(); });
 addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !readerOpen) nextGfx(); });
 gfxLabel();
@@ -2231,7 +2248,7 @@ let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT
 let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX;
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
-  const minimum = Math.min(PR_MAX, gfxName === 'low' ? 0.7 : 0.95);
+  const minimum = Math.min(PR_MAX, gfxShadows(gfxName) ? .95 : .6);
   if (slowT > 1.0 && pr > minimum) { pr = Math.max(minimum, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
   // never step back up: switching resolution up and down mid-walk flashes the whole picture
 }

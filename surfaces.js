@@ -13,6 +13,10 @@ const finishes = {
   plant:   { size:  .32, tone: .29, relief: .00026, rough: .24 }
 };
 const textures = new Map();
+const surfaceQuality = { value: 1 };
+export function setSurfaceQuality(level) {
+  surfaceQuality.value = level;
+}
 const size = 128, tau = Math.PI * 2;
 function makeTexture(kind) {
   if (textures.has(kind)) return textures.get(kind);
@@ -124,6 +128,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
     previous.call(mat, shader, renderer);
     shader.uniforms.uSurfaceMap = { value: makeTexture(kind) };
     shader.uniforms.uSurfaceFinish = uniform;
+    shader.uniforms.uSurfaceQuality = surfaceQuality;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurfaceWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 surfacePosition = vec4(transformed, 1.0);
@@ -134,12 +139,23 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vSurfaceWorld;
       uniform sampler2D uSurfaceMap;
+      uniform float uSurfaceQuality;
       uniform vec4 uSurfaceFinish;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 surfaceAxis = abs(cross(dFdx(vSurfaceWorld), dFdy(vSurfaceWorld)));
         vec2 surfaceUV = surfaceAxis.y >= max(surfaceAxis.x, surfaceAxis.z) ? vSurfaceWorld.xz :
             (surfaceAxis.x > surfaceAxis.z ? vSurfaceWorld.zy : vSurfaceWorld.xy);
-        vec3 finish = texture2D(uSurfaceMap, surfaceUV / uSurfaceFinish.x).rgb - vec3(0.5);
+        vec2 grainUV = surfaceUV / uSurfaceFinish.x;
+        vec3 finish = vec3(0.0);
+        if (uSurfaceQuality > 0.0) {
+          finish = texture2D(uSurfaceMap, grainUV).rgb - vec3(0.5);
+          finish *= min(uSurfaceQuality, 1.35);
+        }
+        if (uSurfaceQuality > 1.5) {
+          vec2 fineUV = mat2(0.96, 0.28, -0.28, 0.96) * grainUV * 3.7;
+          vec3 fine = texture2D(uSurfaceMap, fineUV + vec2(0.31, 0.73)).rgb - vec3(0.5);
+          finish += fine * vec3(0.72, 0.52, 0.75);
+        }
         float surfaceNear = 1.0 - smoothstep(7.0, 24.0, length(vViewPosition));
         diffuseColor.rgb *= 1.0 + finish.r * uSurfaceFinish.y;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
