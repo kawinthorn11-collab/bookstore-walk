@@ -123,7 +123,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
   const textured = !!mat.map;
   const uniform = { value: new THREE.Vector4(f.size, f.tone * (textured ? .64 : 1), f.relief * (mat.normalMap ? .24 : 1), f.rough) };
   const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey();
-  const smokedOak = /^smoked oak(?:\.\d+)?$/i.test(mat.name);
+  const smokedOak = !mat.map && /^smoked oak(?:\.\d+)?$/i.test(mat.name);
   mat.customProgramCacheKey = () => previousKey + '|surface-v2-' + kind + (smokedOak ? '-oak' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     previous.call(mat, shader, renderer);
@@ -158,7 +158,9 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
           ${kind === 'wood' ? 'fineUV = grainUV * vec2(3.7, 1.4);' : ''}
           vec3 fine = texture2D(uSurfaceMap, fineUV + vec2(0.31, 0.73)).rgb - vec3(0.5);
           finish += fine * vec3(0.72, 0.52, 0.75);
+          #ifndef USE_MAP
           ${smokedOak ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .083, .039), .78);' : ''}
+          #endif
           ${kind === 'stone' ? 'float vein = abs(fract(dot(grainUV, vec2(.52, .29)) + .085 * sin(grainUV.y * 4.9)) - .5); finish.rb -= (1.0 - smoothstep(.008, .043 + fwidth(vein), vein)) * vec2(.11, .10);' : ''}
         }
         float surfaceNear = 1.0 - smoothstep(7.0, 24.0, length(vViewPosition));

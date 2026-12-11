@@ -15,7 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface, setSurfaceQuality } from './surfaces.js?v=45';
+import { finishSurface, setSurfaceQuality } from './surfaces.js?v=47';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=46';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
@@ -682,10 +682,60 @@ const [gltf, extension] = await Promise.all([
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
-  roomLoader.loadAsync('./bookstore-extension.glb?v=46')
+  roomLoader.loadAsync('./bookstore-extension.glb?v=47')
 ]);
 status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
+// Use the same measured UVs as the packed Blender materials. Load only near a gallery.
+const galleryMats = new Map(), scanCache = new Map();
+function galleryMap(asset, channel) {
+  const name = asset + '_' + channel;
+  if (!scanCache.has(name)) {
+    const request = texLoader.loadAsync('./gallery-materials/'+name+'.jpg').then(tex => {
+      tex.flipY = false;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (channel === 'Diffuse') tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }).catch(error => {
+      scanCache.delete(name);
+      throw error;
+    });
+    scanCache.set(name,request);
+  }
+  return scanCache.get(name);
+}
+function streamGallery(a) {
+  if (a.finish === gfxName || performance.now() < (a.nextFinish || 0)) return;
+  const mode = a.finish = gfxName;
+  const kino = a.id === 'kino';
+  const detail = ['high','veryHigh','ultra'].includes(mode);
+  const sets = [
+    [kino ? 'Smoked oak' : 'Light oak', kino ? 'american_walnut_veneer' : 'oak_veneer_01',
+     kino ? [1,.61,.36] : [1,1,1], .88],
+    [kino ? 'Limestone terrazzo' : 'Ivory terrazzo','marble_01',
+     kino ? [1,1,1] : [.95,1.12,1.36], .64]
+  ];
+  for (const [name,asset,tint,rough] of sets) {
+    const mat = galleryMats.get(name);
+    if (!mat) continue;
+    const channels = mode === 'veryLow' ? [] : detail ? ['Diffuse','nor_gl','Rough'] : ['Diffuse'];
+    Promise.all(channels.map(channel => galleryMap(asset,channel))).then(textures => {
+      if (a.finish !== mode) return;
+      for (const tex of textures) {
+        tex.anisotropy = Q.aniso;
+        tex.needsUpdate = true;
+      }
+      [mat.map=null, mat.normalMap=null, mat.roughnessMap=null] = textures;
+      mat.normalScale.setScalar(1.55);
+      if (mat.map) mat.color.setRGB(...tint);
+      else mat.color.copy(mat.userData.originalTint);
+      mat.roughness = mat.roughnessMap ? rough : mat.userData.originalRoughness;
+      mat.needsUpdate = true;
+    }).catch(() => {
+      if (a.finish === mode) { a.finish = null; a.nextFinish = performance.now()+30000; }
+    });
+  }
+}
 // Project the roof grid and soften contact along the plinths, including on phones without AO.
 function galleryFloor(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
@@ -720,6 +770,11 @@ if (extension) {
     const extra = /terrazzo/i.test(mat.name) ? galleryFloor : /diffuser|lettering/i.test(mat.name) ? undefined : galleryJoinery;
     lit(mat, extra, false, annexLights);
     finishSurface(mat, mat.name === 'Light oak' ? 'wood' : undefined);
+    if (o.geometry.attributes.uv) {
+      galleryMats.set(mat.name,mat);
+      mat.userData.originalTint = mat.color.clone();
+      mat.userData.originalRoughness = mat.roughness;
+    }
     o.receiveShadow = true;
   });
   scene.add(extension.scene);
@@ -2545,6 +2600,7 @@ renderer.setAnimationLoop(() => {
   if (extension && fl === 0) {
     const a = annexes.find(room => camera.position.x >= room.x0 - 4 && camera.position.x <= room.x1 + 4 &&
       -camera.position.z >= room.y0 - 1 && -camera.position.z <= room.y1 + 1);
+    if (a) streamGallery(a);
     if (a && !a.load && performance.now() >= (a.retryAt || 0)) loadAnnex(a).catch(console.error);
   }
   if (extension) for (const a of annexes) for (const shelf of a.halls) {

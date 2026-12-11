@@ -214,6 +214,26 @@ for shop in PLAN['shops']:
         else:
             piece(oak,0,0,2.845,8.48,.55,.07)
 
+# Physical repeats in metres. Match the scanned grain to each panel's long axis.
+scans = {'Smoked oak': ('american_walnut_veneer', 1.7, False),
+         'Light oak': ('oak_veneer_01', 1.7, True),
+         'Limestone terrazzo': ('marble_01', 3.6, False),
+         'Ivory terrazzo': ('marble_01', 3.6, False)}
+
+
+def unwrap(mesh, mat):
+    _, scale, vertical = scans[mat.name]
+    uv = mesh.uv_layers.new(name='Panel grain')
+    for face in mesh.polygons:
+        axes = sorted(range(3), key=lambda i: abs(face.normal[i]))[:2]
+        if 'oak' in mat.name:
+            axes.sort(key=lambda i: max(mesh.vertices[k].co[i] for k in face.vertices) -
+                      min(mesh.vertices[k].co[i] for k in face.vertices), reverse=not vertical)
+        for j in face.loop_indices:
+            co = mesh.vertices[mesh.loops[j].vertex_index].co
+            uv.data[j].uv = tuple(co[i]/scale for i in axes)
+
+
 for mat, (vertices, faces) in panels.items():
     mesh = bpy.data.meshes.new(mat.name)
     mesh.from_pydata(vertices, [], faces)
@@ -221,6 +241,7 @@ for mat, (vertices, faces) in panels.items():
     obj = bpy.data.objects.new(mat.name, mesh)
     bpy.context.collection.objects.link(obj)
     mesh.materials.append(mat)
+    if mat.name in scans: unwrap(mesh, mat)
     if mat in (bronze, lamp, opal, white, chalk) or 'grout' in mat.name: continue
     bevel = obj.modifiers.new('Rounded joinery edges', 'BEVEL')
     bevel.width = .012
@@ -228,6 +249,125 @@ for mat, (vertices, faces) in panels.items():
     obj.modifiers.new('Weighted panel normals', 'WEIGHTED_NORMAL')
 
 bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'bookstore-extension.blend'), compress=True)
 bpy.ops.export_scene.gltf(filepath=str(ROOT / 'bookstore-extension.glb'), export_format='GLB', export_apply=True,
                           export_yup=True, export_lights=False, export_cameras=False)
+
+# The web build streams the same scans separately. The artist file is self-contained.
+images = {}
+for name, (asset, _, _) in scans.items():
+    mat = bpy.data.materials[name]
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    bsdf = nodes.get('Principled BSDF')
+    for i, (suffix, socket) in enumerate([('Diffuse', 'Base Color'), ('Rough', 'Roughness'), ('nor_gl', 'Normal')]):
+        file = asset+'_'+suffix+'.jpg'
+        if file not in images:
+            image = bpy.data.images.load(str(ROOT / 'gallery-materials' / file))
+            if i: image.colorspace_settings.name = 'Non-Color'
+            image.pack()
+            images[file] = image
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image, tex.location = images[file], (-1030,400-i*310)
+        output = tex.outputs[0]
+        if i == 2:
+            normal = nodes.new('ShaderNodeNormalMap')
+            normal.location = (-630,-220)
+            normal.inputs['Strength'].default_value = 1.55
+            link(output, normal.inputs['Color'])
+            output = normal.outputs[0]
+        elif i == 1:
+            factor = nodes.new('ShaderNodeMath')
+            factor.operation, factor.location = 'MULTIPLY', (-630,80)
+            factor.inputs[1].default_value = .64 if 'terrazzo' in name else .88
+            link(output, factor.inputs[0])
+            output = factor.outputs[0]
+        else:
+            tint = nodes.new('ShaderNodeMixRGB')
+            tint.blend_type, tint.location = 'MULTIPLY', (-630,380)
+            tint.inputs[0].default_value = 1
+            tint.inputs[2].default_value = {'Smoked oak':(1,.61,.36,1),'Ivory terrazzo':(.95,1.12,1.36,1)}.get(name,(1,1,1,1))
+            link(output,tint.inputs[1])
+            output = tint.outputs[0]
+        link(output, bsdf.inputs[socket])
+
+nodes, link = bronze.node_tree.nodes, bronze.node_tree.links.new
+coord = nodes.new('ShaderNodeTexCoord')
+stretch = nodes.new('ShaderNodeVectorMath')
+stretch.operation = 'MULTIPLY'
+stretch.inputs[1].default_value = (8,8,410)
+noise = nodes.new('ShaderNodeTexNoise')
+bump = nodes.new('ShaderNodeBump')
+bump.inputs['Distance'].default_value = .00014
+bump.inputs['Strength'].default_value = .28
+for i,node in enumerate([coord,stretch,noise,bump]): node.location=(-1300+i*260,0)
+link(coord.outputs['Object'],stretch.inputs[0])
+link(stretch.outputs[0],noise.inputs['Vector'])
+link(noise.outputs[0],bump.inputs['Height'])
+link(bump.outputs[0],nodes.get('Principled BSDF').inputs['Normal'])
+
+# Lightweight linked preview bays for Blender. In the game the catalogue supplies individual items.
+from random import Random
+rng = Random(46)
+jackets = [material('Cloth binding '+str(i),col,.71) for i,col in enumerate([
+    (.075,.12,.16),(.28,.035,.024),(.42,.30,.14),(.04,.12,.08),(.68,.58,.39),
+    (.14,.046,.03),(.055,.046,.041),(.18,.19,.22),(.56,.15,.06)])]
+bays=[]
+for n in range(5):
+    panels.clear()
+    for j in range(PLAN['levels']):
+        base = PLAN['base']+j*PLAN['pitch']
+        x = -.65
+        while x<.60:
+            w = rng.uniform(.022,.054)
+            z = rng.uniform(.192,.285)
+            y = rng.uniform(-.215,-.17)
+            block(rng.choice(jackets),x+w/2,y+.08,base+z/2,w,.16,z)
+            if rng.random()<.6:
+                block(ink,x+w/2,y-.0005,base+z*.75,w*.83,.0015,.004)
+            x += w+.002
+    mesh = bpy.data.meshes.new('Bound volumes '+str(n))
+    verts,faces,ids=[],[],[]
+    for idx,(mat,(vs,fs)) in enumerate(panels.items()):
+        mesh.materials.append(mat)
+        faces.extend(tuple(i+len(verts) for i in f) for f in fs)
+        verts.extend(vs)
+        ids.extend([idx]*len(fs))
+    mesh.from_pydata(verts,[],faces)
+    mesh.polygons.foreach_set('material_index',ids)
+    mesh.update()
+    bays.append(mesh)
+
+scene = bpy.context.scene
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 32
+scene.cycles.use_denoising = True
+scene.world = bpy.data.worlds.new('Soft daylight')
+scene.world.color = (.38,.46,.62)
+for shop in PLAN['shops']:
+    mid = (shop['y0']+shop['y1'])/2
+    center = shop['center']
+    collection = bpy.data.collections.new(shop['id']+' | preview stock')
+    scene.collection.children.link(collection)
+    for idx,(dx,dy,turn) in enumerate(shop['stands']):
+        angle = turn*pi/2
+        for tier in range(PLAN['tiers'] if idx<8 else 1):
+            for j in range(PLAN['bays']):
+                u = (j+.5)*PLAN['shelfWidth']/PLAN['bays']-PLAN['shelfWidth']/2
+                ob = bpy.data.objects.new('Books',rng.choice(bays))
+                ob.location = (center+dx+u*cos(angle),mid+dy+u*sin(angle),tier*PLAN['tierHeight'])
+                ob.rotation_euler.z = angle
+                collection.objects.link(ob)
+    for x,y in [(0,0),(-7,-7),(-7,7),(7,7),(7,-7)]:
+        area = bpy.data.lights.new('Roof wash','AREA')
+        area.energy,area.size = (3100,7) if x==0 else (850,4)
+        area.color = (1,.89,.72) if x else (.86,.94,1)
+        lamp_obj = bpy.data.objects.new(area.name,area)
+        lamp_obj.location = (center+x,mid+y,10.25)
+        scene.collection.objects.link(lamp_obj)
+    camera = bpy.data.objects.new(shop['id']+' gallery',bpy.data.cameras.new(shop['id']))
+    camera.data.lens = 19
+    camera.location = (center+7,mid-2,1.6)
+    camera.rotation_euler = Vector((-9,3.7,3.3)).to_track_quat('-Z','Y').to_euler()
+    scene.collection.objects.link(camera)
+    if shop['id']=='kino': scene.camera = camera
+
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'bookstore-extension.blend'), compress=True)
