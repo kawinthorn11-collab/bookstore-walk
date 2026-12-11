@@ -15,7 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
 import { createMarket } from './market.js';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface, setSurfaceQuality } from './surfaces.js?v=44';
+import { finishSurface, setSurfaceQuality } from './surfaces.js?v=45';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
@@ -90,8 +90,12 @@ function loadCourtFloor(index) {
   return floor.pending ??= new GLTFLoader().loadAsync('./' + floor.model).then(({ scene: room }) => {
     room.traverse(object => {
       if (!object.isMesh) return;
-      object.layers.set(1);
-      for (const material of [].concat(object.material)) finishSurface(material);
+      const materials = [].concat(object.material);
+      const solid = materials.every(material => !material.transparent && !/strip|diffuser|glow/i.test(material.name));
+      object.layers.set(solid ? 0 : 1);
+      object.castShadow = solid;
+      object.receiveShadow = solid;
+      for (const material of materials) finishSurface(material);
     });
     showcase.add(room);
     floor.scene = room;
@@ -104,6 +108,7 @@ function loadCourtFloor(index) {
 function updateCourt(p) {
   if (!showcase) return;
   const nearby = courtRadius(p.x, -p.z) < 20;
+  updateRetailLight(nearby && courtRoomAt(p.x, -p.z));
   for (const shop of courtShops.flat()) {
     if (shop.display && (shop.floor !== fl || !nearby || shop.visit.distanceToSquared(p) > 100)) {
       shop.display.removeFromParent();
@@ -233,6 +238,32 @@ renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.03
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
+const retailKey = new THREE.SpotLight(0xffe4c4, 0, 8, .88, .72, 2);
+retailKey.shadow.mapSize.set(1024, 1024);
+retailKey.shadow.bias = -.00025;
+retailKey.shadow.normalBias = .022;
+retailKey.shadow.camera.near = .2;
+retailKey.shadow.camera.far = 8;
+let litRetail = null;
+function updateRetailLight(shop) {
+  const shadow = !!shop && !TOUCH && !!Q.ao;
+  if (shop === litRetail && retailKey.castShadow === shadow) return;
+  litRetail = shop;
+  if (!shop) {
+    retailKey.removeFromParent();
+    retailKey.target.removeFromParent();
+    retailKey.castShadow = false;
+    return;
+  }
+  const [x, y] = shop.room.entry;
+  const a = shop.angle;
+  retailKey.position.copy(B(x + 2.65 * Math.cos(a) - .8 * Math.sin(a),
+    y + 2.65 * Math.sin(a) + .8 * Math.cos(a), shop.z + 3.76));
+  retailKey.target.position.copy(B(x + 3.55 * Math.cos(a), y + 3.55 * Math.sin(a), shop.z + .75));
+  retailKey.intensity = 45;
+  retailKey.castShadow = shadow;
+  scene.add(retailKey, retailKey.target);
+}
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 70 : 86);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -294,7 +325,10 @@ const baseLights = lightZone('base', LAY.lights.map(g => {
   return g;
 }));
 const wingLights = lightZone('west', WING.levels.map(({ z }) => ({ x0: -52.5, dx: 4, nx: 5, y0: -9, dy: 4, ny: 4, z: z + 4.22 })));
-const courtLights = lightZone('court', WING.levels.map(({ z }) => ({ x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24 })));
+const courtLights = lightZone('court', WING.levels.map(({ z }, i) => ({
+  x0: courtX - 10, dx: 4, nx: 6, y0: courtY - 10, dy: 4, ny: 6, z: z + 4.24,
+  tint: i === 0 ? [.85, .96, 1.2] : [1.18, .94, .72]
+})));
 const annexLights = lightZone('gallery', annexes.map(a => ({
   x0: a.center - 8, dx: 4, nx: 5, y0: (a.y0 + a.y1) / 2 - 10, dy: 4, ny: 6, z: 3.54,
   bounds: a,
@@ -2203,20 +2237,22 @@ function updateCovers() {
 // high graphics: ambient occlusion (GTAO), soft contact shadows in corners, under shelves and between books.
 // Glass and the cut-out product cards are left out of its depth pass (layer 1), or they would cast shadows of their own outline.
 camera.layers.enable(1);
-let composer = null, aoCam = null;
+let composer = null, aoCam = null, aoPass = null;
 function renderAO() {
   if (!composer) {
     const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt); aoCam = camera.clone(); aoCam.layers.set(0);
     composer.addPass(new RenderPass(scene, camera));
-    const ao = new GTAOPass(scene, aoCam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.27, distanceExponent: 1.6, thickness: 0.55, scale: 1.05, samples: 16 }); ao.blendIntensity = 0.63;
-    composer.addPass(ao); composer.addPass(new OutputPass());
+    aoPass = new GTAOPass(scene, aoCam, innerWidth, innerHeight);
+    aoPass.updateGtaoMaterial({ radius: 0.27, distanceExponent: 1.6, thickness: 0.55, scale: 1.05, samples: 16 });
+    composer.addPass(aoPass); composer.addPass(new OutputPass());
     for (const m of roomMeshes) if (m.material.transparent) m.layers.set(1);
     for (const m of prodMeshes) m.layers.set(1);
     addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
   }
   if (composer._pr !== renderer.getPixelRatio()) { composer._pr = renderer.getPixelRatio(); composer.setPixelRatio(composer._pr); composer.setSize(innerWidth, innerHeight); }
   aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld();
+  aoPass.blendIntensity = litRetail && gfxName === 'ultra' ? .88 : .63;
   composer.render();
 }
 function setGfx(name) {

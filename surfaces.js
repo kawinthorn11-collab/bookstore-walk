@@ -74,7 +74,7 @@ function makeTexture(kind) {
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   map.needsUpdate = true;
   textures.set(kind, map);
   return map;
@@ -123,7 +123,8 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
   const textured = !!mat.map;
   const uniform = { value: new THREE.Vector4(f.size, f.tone * (textured ? .64 : 1), f.relief * (mat.normalMap ? .24 : 1), f.rough) };
   const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => previousKey + '|surface-v1';
+  const smokedOak = /^smoked oak(?:\.\d+)?$/i.test(mat.name);
+  mat.customProgramCacheKey = () => previousKey + '|surface-v2-' + kind + (smokedOak ? '-oak' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     previous.call(mat, shader, renderer);
     shader.uniforms.uSurfaceMap = { value: makeTexture(kind) };
@@ -146,6 +147,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         vec2 surfaceUV = surfaceAxis.y >= max(surfaceAxis.x, surfaceAxis.z) ? vSurfaceWorld.xz :
             (surfaceAxis.x > surfaceAxis.z ? vSurfaceWorld.zy : vSurfaceWorld.xy);
         vec2 grainUV = surfaceUV / uSurfaceFinish.x;
+        ${kind === 'wood' ? 'grainUV.y *= 0.23;' : ''}
         vec3 finish = vec3(0.0);
         if (uSurfaceQuality > 0.0) {
           finish = texture2D(uSurfaceMap, grainUV).rgb - vec3(0.5);
@@ -153,8 +155,11 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         }
         if (uSurfaceQuality > 1.5) {
           vec2 fineUV = mat2(0.96, 0.28, -0.28, 0.96) * grainUV * 3.7;
+          ${kind === 'wood' ? 'fineUV = grainUV * vec2(3.7, 1.4);' : ''}
           vec3 fine = texture2D(uSurfaceMap, fineUV + vec2(0.31, 0.73)).rgb - vec3(0.5);
           finish += fine * vec3(0.72, 0.52, 0.75);
+          ${smokedOak ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .083, .039), .78);' : ''}
+          ${kind === 'stone' ? 'float vein = abs(fract(dot(grainUV, vec2(.52, .29)) + .085 * sin(grainUV.y * 4.9)) - .5); finish.rb -= (1.0 - smoothstep(.008, .043 + fwidth(vein), vein)) * vec2(.11, .10);' : ''}
         }
         float surfaceNear = 1.0 - smoothstep(7.0, 24.0, length(vViewPosition));
         diffuseColor.rgb *= 1.0 + finish.r * uSurfaceFinish.y;`)
