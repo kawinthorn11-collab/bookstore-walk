@@ -42,6 +42,29 @@ def garden(x,y,z):
                     m=3*(k-1)+b
                     f.extend([(m,m+1,m+4,m+3),(m+3,m+4,m+1,m)])
         quad(green if j%3 else leaf,v,f)
+def reading_stack(x,y,z,vertical,base):
+    # Dual-face book bays, centres shared with the browsing system.
+    def member(m,u,v,h,w,d,t):
+        if vertical:box(m,x+v,y+u,z+h,d,w,t)
+        else:box(m,x+u,y+v,z+h,w,d,t)
+    w,d=(.575,4.25) if vertical else (4.25,.575)
+    solids[level].append([x-w,y-d,x+w,y+d])
+    member(base,0,0,1.4,8.5,.055,2.8)
+    member(brass,0,0,2.81,8.57,1.18,.085)
+    for j in range(7):
+        member(oak,j*1.4-4.2,0,1.4,.041,1.16,2.8)
+        member(oak,0,0,.212+j*.35,8.48,1.16,.048)
+        for a in (-1,1):member(light,0,.548*a,.183+j*.35,8.45,.04,.012)
+def reading_ceiling(x,y,z,w,d):
+    box(stone,x,y,z-.12,w,d,.24)
+    box(chalk,x,y,z+5.1,w,d,.2)
+    for i in range(-4,5):
+        box(oak,x+w*i/10,y,z+4.92,.16,d,.16)
+        box(light,x+w*i/10,y,z+4.81,.048,d,.045)
+    for j in (0,1):
+        ring(brass,x,y,z+4.08-j*.24,2.02-j*.45,.14,.145,48)
+        ring(light,x,y,z+4-j*.24,2.01-j*.45,.111,.03,48)
+        for a in (-1,1):box(brass,x+a*(1.94-j*.45),y,z+4.51-.12*j,.026,.026,.92+j*.24)
 interiors={}
 for level in range(-4,3):
     rows=stores[level] if level>=0 else []
@@ -60,6 +83,7 @@ for level in range(-4,3):
         for j in range(5):
             box(light,120+side*16,-7+2*j,z+4.99,11.8,.065,.05)
         for j in range(9):
+            if level==-3 and side==-1 and abs(abs(-20+5*j)-18.7)<3.3:continue
             box(brass,120+side*21.94,-23+5*j,z+2.8,.18,.18,5.6)
         if level<2:
             for x,y,w,d in [(120,-3+side*5.08,20,.11),(120+side*10.08,-3,.11,6.22)]:
@@ -129,7 +153,20 @@ for level in range(-4,3):
         x=103.5+11*(i%4)
         def Y(t):return -3+s*t
         brand=mat('Facade '+str(id),linear(col[1:]),.34)
-        wall(brand,x,Y(26.6),z+2.5,11,.32,5)
+        if id in (101,102):
+            reading_ceiling(x,31.8,z,11,16.8)
+            for a in (-1,1):
+                wall(brand,x+4.13*a,Y(26.6),z+2.5,2.74,.32,5)
+                wall(brand,x+5.39*a,31.8,z+2.5,.22,16.8,5)
+                reading_stack(x+2.79*a,32,z,True,brand)
+                garden(x+a*4.3,38.6,z)
+                box(light,x+2.74*a,Y(26.4),z+1.92,.06,.06,3.84)
+            box(brand,x,Y(26.6),z+4.42,5.6,.32,1.16)
+            sign('BOOKS   /   READING ROOM',x,Y(26.38),z+4.36,.36,False)
+            wall(brand,x,40.09,z+2.5,11,.22,5)
+            wall(oak,x,38.4,z+.24,4.7,1,.48)
+            for j in range(19):box(oak,x+(j-9)*.43,39.88,z+2.45,.14,.2,4.9)
+        else:wall(brand,x,Y(26.6),z+2.5,11,.32,5)
         for a in [-1,1]:
             wall(stone,x+a*5.4,Y(18.8),z+2.5,.2,15.6,5)
             wall(glass,x+a*3.72,Y(11),z+1.72,3.32,.08,3.44)
@@ -218,7 +255,20 @@ for level in range(-4,3):
                     ring(m,120,Y(d),z+h,r,.055,.064,48,.69)
                 for a in (-1,1):box(brass,120,Y(d+a*1.45),z+4.79,.024,.024,.49)
             wall(base,120,Y(26.7),z+2.5,44,.36,5)
-            for edge in (98.2,141.8):wall(stone,edge,Y(18.7),z+2.5,.3,16.5,5)
+            wall(stone,141.8,Y(18.7),z+2.5,.3,16.5,5)
+            for edge in (13,24.4):wall(stone,98.2,Y(edge),z+2.5,.3,5.1,5)
+            reading_ceiling(88,Y(18.7),z,20,16.5)
+            wall(base,78.14,Y(18.7),z+2.5,.28,16.5,5)
+            for a in (-1,1):
+                wall(base,88,Y(18.7+8.11*a),z+2.5,20,.28,5)
+                reading_stack(88,Y(18.7+3.5*a),z,False,base)
+                garden(80,Y(18.7+6.2*a),z)
+                box(brass,98.2,Y(18.7+3.15*a),z+2.5,.55,.15,5)
+                box(light,98.52,Y(18.7+3.15*a),z+2.5,.04,.07,5)
+            wall(oak,79.7,Y(18.7),z+.25,1.18,5.8,.5)
+            box(base,98.2,Y(18.7),z+4.51,.4,6.3,.98)
+            sign('READING ROOM',98.45,Y(18.7),z+4.44,.44)
+            scene.objects[-1].rotation_euler.z=pi/2
             for side in (-1,1):
                 wall(glass,120+side*13,Y(11),z+1.7,17.8,.1,3.4)
                 x=120+side*6.8
@@ -320,7 +370,11 @@ for level in range(-4,3):
                         quad(m,v,[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
     flush()
 level=0
-box(sky,97.9,-3,8.4,.15,54,39.2)
+# West clerestory stops at the sixth-floor reading room portals.
+box(sky,97.9,-3,2.8,.15,54,28)
+box(sky,97.9,-3,25.2,.15,54,5.6)
+for lo,hi in [(-27,-21.85),(-15.55,15.55),(21.85,27)]:
+    box(sky,97.9,-3+(lo+hi)/2,19.6,.15,hi-lo,5.6)
 for sy in [-1,1]:box(sky,142.1,-3+sy*15,8.4,.15,24,39.2)
 box(sky,142.1,-3,16.8,.15,6,22.4)
 # Long glazed barrel vault

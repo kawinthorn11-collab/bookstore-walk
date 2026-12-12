@@ -28,7 +28,7 @@ export function library(scene) {
           const col=i%6,row=Math.floor(i/6),height=[1,3,6,9][row];
           const dims=[.218,.327,.047],sp=[72,60,54];
           const mx=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(...dims)).setPosition(x+(col-2.5)*.58,16.8+.442+height*.393,3-s*25.53);
-          const it={n:-1,z:'library',t,v,u,p:99,im:[img],c:-1,bd:sp,sp,local:'./open-editions/'+name,book:{key:'p'+(400000+rows.indexOf(entries[i])),title:t,image:img,url:u}};
+          const it={n:-1,z:'library',t,v,u,p:99,im:[img],c:-1,bd:sp,sp,local:'./open-editions/'+name,arcadeShop:s>0?'books':'annexab',book:{key:'p'+(400000+rows.indexOf(entries[i])),title:t,image:img,url:u}};
           slots.push({it,dims,m:mx,fo:true});mesh.setMatrixAt(i,mx);cells.push(col/6,1-(row+1)/4);
         });
         geo.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(cells),2));
@@ -174,4 +174,48 @@ export function arcadeBooks(scene){
     return h&&{mesh:h.object,i:h.instanceId,slot:h.object.userData.slots[h.instanceId]};
   }
   return {pick,update,bays};
+}
+
+// West reading rooms. Local coordinates match reading_stack() in gallery.py.
+export function readingRooms(scene,make){
+  const wings=[];
+  for(const k of [0,1]){
+    const id=k?'ab':'kino',s=k?-1:1;
+    for(const level of [3,6]){
+      const group=new T.Group();scene.add(group);
+      const x=level===3?-101.5+11*k:-117,y=level===3?32:-3+s*18.7;
+      group.position.set(x,level===6?16.8:0,-y);
+      const plan=[];
+      for(const side of [-1,1])for(const front of [-1,1]){
+        plan.push(level===3?[2.79*side+front*.28,0,front]:[0,3.5*side+front*.28,front>0?2:0]);
+      }
+      wings.push({level,group,id,x,y,plan});
+    }
+  }
+  function update(p,level,time,aniso){
+    for(const w of wings){
+      const d=level===w.level?Math.hypot(w.x-p.x,w.y+p.z):Infinity;
+      w.group.visible=d<28;
+      if(d<21&&!w.ready&&!w.busy&&!(w.retry>time)){
+        w.busy=true;
+        make(w).then(shelves=>{w.group.add(...shelves);w.ready=true})
+          .catch(error=>{w.retry=time+10;console.warn(error)}).finally(()=>{w.busy=false});
+      }
+      if(d>32&&w.ready){
+        for(const m of w.group.children){
+          m.userData.releasePrint();m.material.dispose();m.geometry.dispose();m.dispose()
+        }
+        w.group.clear();w.ready=false;
+      }
+      for(const m of w.group.children)m.userData.updatePrint(time,d<10,aniso);
+    }
+  }
+  function pick(ray){
+    for(const w of wings){
+      if(!w.group.visible||!w.ready)continue;
+      const h=ray.intersectObjects(w.group.children,false)[0];
+      if(h)return {mesh:h.object,i:h.instanceId,slot:h.object.userData.slots[h.instanceId]}
+    }
+  }
+  return {update,pick,wings};
 }

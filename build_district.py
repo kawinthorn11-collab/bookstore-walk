@@ -21,11 +21,12 @@ def beam(m,x,y,z,w,d,h,ang=0):
 def export(name):
     for m,(v,f) in batches.items():
         o=mesh(name+' '+m.name,v,f,m)
-        if m in (cedar,oak,green) and name=='front':
+        if m in (cedar,oak,green) and (name=='front' or name=='L6' and m in (cedar,oak)):
             mod=o.modifiers.new('Rounded edges','BEVEL');mod.width=.009;mod.segments=2
             o.modifiers.new('Cabinet normals','WEIGHTED_NORMAL')
     for ob in scene.collection.objects:ob.select_set(True)
-    bpy.ops.export_scene.gltf(use_selection=True,filepath=str(out/(name+'.glb')),export_format='GLB',export_apply=True,export_yup=True)
+    if name=='L6' or '--l6-only' not in sys.argv:
+        bpy.ops.export_scene.gltf(use_selection=True,filepath=str(out/(name+'.glb')),export_format='GLB',export_apply=True,export_yup=True)
     batches.clear()
     group=bpy.data.collections.new(name)
     scene.collection.children.link(group)
@@ -39,7 +40,8 @@ def slab(loops,z,m):
     quad(m,[tuple(pt) for row in vs for pt in row],faces)
 def bookshop(u,style):
     base=cedar if style=='kino' else green
-    if style=='kino':u['center']=[90,199.8]
+    u['center']=[90,199.8] if style=='kino' else [-17.46,63.89]
+    offset=6.7 if style=='kino' else 5.88
     X,Y=u['center']
     # Brass-edged lending island, two rows of face-out hardbacks
     x,y=(X,Y+8.35) if style=='ab' else (X,Y+8.66)
@@ -68,7 +70,7 @@ def bookshop(u,style):
     u['racks']=[]
     for row in [-1,0,1]:
         for side in [-1,1]:
-            x=X+side*5.24;y=Y+row*5.2
+            x=X+side*offset;y=Y+row*5.2
             u['racks'].append([round(x,2),round(y,2)])
             box(base,x,y,1.405,8.52,.08,2.81)
             box(brass,x,y,.092,8.5,1.14,.16)
@@ -92,7 +94,7 @@ def bookshop(u,style):
     for sign in [-1,1]:
         for d in [1.1,1.17]:
             box(brass,X+sign*d,Y,.011,.025,15,.009)
-    for dx in [-5.24,5.24]:
+    for dx in [-offset,offset]:
         x=X+dx;y=Y-8.29
         box(base,x,y,.48,4.4,1.05,.96)
         box(cream,x,y,.98,4.48,1.12,.09)

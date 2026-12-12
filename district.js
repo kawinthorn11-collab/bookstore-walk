@@ -71,7 +71,7 @@ function arrival(l,u){
 export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,flash,transact,sample,disposeFoodMesh,menu}){
  const dishes=new Map(),surfaces=new Set();
  let db,pending,active=null,root,request=0,target,books=[],localSigns=[],locationName='';
- const load=()=>pending??=fetch('./district/world.json?v=50').then(r=>r.json()).then(data=>db=prepare(data)).catch(e=>{pending=null;throw e});
+ const load=()=>pending??=fetch('./district/world.json?v=55').then(r=>r.json()).then(data=>db=prepare(data)).catch(e=>{pending=null;throw e});
  function clear(){
    request++;if(!root)return;
    for(const items of dishes.values())items.forEach(disposeFoodMesh);
@@ -97,7 +97,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
      if(!start)return flash('ยังหาทางเข้าที่เดินได้ไม่พบ');
      if(active!==l){
        flash('กำลังเปิดผัง '+f+' …');
-       const [g,racks]=await Promise.all([loader.loadAsync('./district/'+f+'.glb?v=50'),f==='L6'?prepareBooks(l.units.filter(o=>o.style),h):[]]);
+       const [g,racks]=await Promise.all([loader.loadAsync('./district/'+f+'.glb?v='+(f==='L6'?55:50)),f==='L6'?prepareBooks(l.units.filter(o=>o.style),h):[]]);
        if(ticket!==request)return;
        clear();
        root=g.scene;root.position.set(BASE,h,0);root.traverse(decorate);books=racks;
