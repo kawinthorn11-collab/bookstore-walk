@@ -1,6 +1,6 @@
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57,catalog as catalog57} from './retail57.js';
-import {life} from './life57.js?v=58';
+import {life} from './life57.js?v=59';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=58';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -297,7 +297,17 @@ function updateRetailLight(shop) {
 }
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 70 : 86);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// Touch WebKit can keep presenting a blank surface after reallocating the
+// WebGL buffer on orientation changes. Fit with CSS and the camera instead.
+const stableSurface59=TOUCH && /AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
+function resizeView59(){
+  const width=renderer.domElement.clientWidth || innerWidth,height=renderer.domElement.clientHeight || innerHeight;
+  if(!width||!height)return;
+  camera.aspect=width/height;camera.updateProjectionMatrix();
+  if(!stableSurface59)renderer.setSize(width,height,false);
+}
+addEventListener('resize',resizeView59);
+if('ResizeObserver' in window)new ResizeObserver(resizeView59).observe(renderer.domElement);
 
 // ---------- ceiling downlights and reflected light ----------
 // Each grid is regular, so a surface only sums its nearest 3x3 lights: no real-time light objects, steady 60 fps.
@@ -971,10 +981,17 @@ async function travelTo(n,shopIndex=-1){
   if(district.active)district.update(camera,clock.elapsedTime,Q.aniso);
   flash(n?'ชั้น '+n+' · '+gallery.floors[n-1]:'โซนร้านหนังสือ');showCtx();
 }
-function galleryMenu(dialog,list){
+function directoryGroup59(parent,label){
+  const g=document.createElement('details'),h=document.createElement('summary');
+  h.textContent=label;g.append(h);parent.append(g);g.name='area59';
+  return g;
+}
+function galleryMenu(dialog,root){
+  const central=directoryGroup59(root,'centralwOrld · ค้นหาร้าน B2–L8');
+  const list=directoryGroup59(root,'โถงกลาง 7 ชั้นและกล่องสุ่ม');
   const boulevard=document.createElement('details'),header=document.createElement('summary'),buttons=document.createElement('div');
   header.textContent='3F · ถนนหนังสือ 500 ม. / ร้านแบรนด์';buttons.className='volume-list';
-  boulevard.append(header,buttons);list.append(boulevard);
+  boulevard.append(header,buttons);root.append(boulevard);boulevard.name='area59';
   for(const u of avenue.shops){
     const b=document.createElement('button');b.textContent=u.name+'  ·  '+(u.x-60)+' ม.';
     b.onclick=async()=>{
@@ -984,14 +1001,14 @@ function galleryMenu(dialog,list){
       camera.position.set(u.x,curEye,3-u.side*2.5);face(u.side*Math.PI/2);showCtx();
     };buttons.append(b)
   }
-  const panel=document.createElement('section');list.append(panel);
-  if(!held&&!sit&&!ladder)district.directory(panel,dialog);
+  const panel=document.createElement('section');central.append(panel);
+  if(!held&&!sit&&!ladder)district.directory(panel,dialog);else panel.textContent='กรุณาลุก ลงบันได หรือคืนของที่ถือก่อนเดินทาง';
   const library=document.createElement('details'),heading2=document.createElement('summary'),all=document.createElement('div');
   heading2.textContent='อ่านเต็มเล่ม · วรรณกรรม 32 เรื่อง';all.className='volume-list';
   for(const [id,title] of Object.entries(titles)){
     const button=document.createElement('button');button.textContent=title;button.onclick=()=>{dialog.close();openFull(id)};all.append(button)
   }
-  library.append(heading2,all);list.append(library);
+  library.append(heading2,all);root.append(library);library.name='area59';
   const heading=document.createElement('h3');
   heading.textContent='โถงกลาง · แบบจำลอง 7 ชั้น · ผังโดยประมาณ';
   list.append(heading);
@@ -1354,7 +1371,7 @@ const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
 addEventListener('keydown', e => {
-  if (storeDialogOpen()) return;
+  if (storeDialogOpen() || $('start').style.display !== 'none') return;
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
@@ -1412,12 +1429,14 @@ const enterFull = lockAfter => {
     .catch(err => status('เข้าเต็มจอไม่ได้: ' + err.message + ' — ลองกด F11'));
 };
 const toggleFull = lock => { if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } else enterFull(lock); };
-$('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(true); });
+$('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
 $('start').addEventListener('click', e => {
-  if (e.target.closest('input, button, a, details')) return;
+  if (e.target !== $('start') || e.isTrusted) return;
+  document.body.classList.add('entered59');
+  $('skyEntry57').innerHTML='เดินต่อจากจุดเดิม <span aria-hidden="true">→</span>';
   if (TOUCH) startTouch();
   else if (wantFull && !document.fullscreenElement) enterFull(true);
   else lockForEntry();
@@ -1544,10 +1563,10 @@ function infoPanel() {
     <a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒 ${it.local||it.lookup?'ค้นชื่อที่':'ดู / สั่งซื้อที่'} ${shopName(it)}${touchOn ? '' : ' (กด B)'}</a>
     ${it.local?`<a href="${esc(safeURL(it.u))}" target="_blank" rel="noopener">Standard Ebooks</a>`:''}
     ${held.mesh.count>1?`<div class="tbar"><button data-a="adjacent" data-dir="-1">‹ เล่มก่อนหน้า [</button><button data-a="adjacent" data-dir="1">] เล่มถัดไป ›</button></div>`:''}
-    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${!edition(it.t)&&it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button>${it.n >= 0 ? `<button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button>` : ''}<button data-a="back">↩ วางคืน</button></div>
+    ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${!edition(it.t)&&it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button>${it.n >= 0 ? `<button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button>` : ''}<button data-a="back">วางคืน</button></div>
     <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
     : `<small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
-  $('info').style.display = 'block'; $('tPick').textContent = '↩ วาง';
+  $('info').style.display = 'block'; $('tPick').textContent = 'วาง';
 }
 function showImage(k) {
   const it = held.it, n = it.im.length; if (n < 2) return;
@@ -1556,7 +1575,7 @@ function showImage(k) {
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeURL = u => /^\.\/open-editions\/[a-f0-9]{15}\.jpg$/.test(u) || /^\.\/atelier\/(Fox|ToyCar)\.jpg$/.test(u) || atelier.isCover(u) || /^https:\/\//i.test(u) ? u : '#';   // links and photos only ever point at https shop/CDN pages
-function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').style.display = 'none'; $('tPick').textContent = '✋ หยิบ'; }
+function putBack() { if (held) { held.dir = -1; held.carry = false; } $('info').style.display = 'none'; $('tPick').textContent = 'หยิบ'; }
 document.addEventListener('mousedown', e => {
   if (!controls.isLocked || e.button !== 0) return;
   if (gacha.open) { closeGacha(); return; }
@@ -1776,7 +1795,7 @@ function rollHigh(L,t){
 // ---------- seats ----------
 function doSit(i) { const [x, y, a] = SEATS[i], p = camera.position; sit = { i, from: [p.x, p.z] }; p.x = x; p.z = -y; eyeH = 1.12; vel.set(0, 0, 0); face(a, -0.45); }
 function standUp() { const p = camera.position; [p.x, p.z] = sit.from; sit = null; eyeH = crouch ? 0.85 : 1.6; }
-function duck() { if (sit || ladder) return; crouch = !crouch; eyeH = crouch ? 0.85 : 1.6; $('tDuck').textContent = crouch ? '⬆ ยืน' : '⬇ ย่อ'; }
+function duck() { if (sit || ladder) return; crouch = !crouch; eyeH = crouch ? 0.85 : 1.6; $('tDuck').textContent = crouch ? 'ยืน' : 'ย่อ'; }
 
 // ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
 const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
@@ -1786,7 +1805,7 @@ let wallet = +(localStorage.getItem('wallet') ?? 1000), reserved = reservedFunds
 const availableWallet = () => wallet - reserved;
 // play money is earned by browsing: looking at a shelf up close or holding a book pays 20 baht a minute (1 baht every 3 s)
 let browseT = 0;
-const showWallet = (earning) => { $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${reserved ? ' · ใช้ได้ ฿' + availableWallet().toLocaleString() + ' · กันไว้ ฿' + reserved.toLocaleString() : ''}${earning ? ' · กำลังเลือกดู +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
+const showWallet = (earning) => { $('wal').dataset.balance='฿'+availableWallet().toLocaleString(); $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${reserved ? ' · ใช้ได้ ฿' + availableWallet().toLocaleString() + ' · กันไว้ ฿' + reserved.toLocaleString() : ''}${earning ? ' · กำลังเลือกดู +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
 function earn(dt, browsing) {
   if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; wallet += 1; localStorage.setItem('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการเลือกดูสินค้า'); } }
   showWallet(browsing);
@@ -2072,14 +2091,15 @@ function toggleCollection() {   // the bag (I / 🎒)
   if (controls.isLocked) toggleMouse();
   const keys = Object.keys(bag), total = keys.reduce((a, k) => a + bag[k][0], 0);
   const portion = loadJSON(COURT_PORTION, null);
-  el.innerHTML = `<b>🎒 กระเป๋าของฉัน</b> · ${keys.length} แบบ ${total} ชิ้น · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()} · เงินเหลือ ฿${wallet.toLocaleString()} <button data-g="colx">✕</button>
+  el.innerHTML = `<header><b>กระเป๋าของฉัน</b><span>${total} ชิ้น</span><button aria-label="ปิดกระเป๋า" data-g="colx">✕</button></header>
+    <div class="funds59">คงเหลือ ฿${availableWallet().toLocaleString()} · ใช้ไป ฿${(+localStorage.getItem('bbspent') || 0).toLocaleString()}</div>
     ${portion ? `<p>${esc(portion.name || 'อาหารที่เปิดแล้ว')} · เหลือ ${portion.bites}/5 <button data-g="courtmeal:${esc(portion.key)}">${courtMeal ? 'เก็บไว้กินต่อ' : 'หยิบมากินต่อ'}</button></p>` : ''}
     <div class="cgrid">${keys.length ? keys.map(k => { const [c, t, img] = bag[k]; const photo = /^c1[0-9]{6}$/.test(k)?courtProductPhoto(k):(img && safeURL(img)); return `<div title="${esc(t)}">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="bag-item-placeholder" aria-hidden="true">🛍</div>'}${c > 1 ? `<i>×${c}</i>` : ''}<span>${k[0] === 'b' ? '📖 ' : k[0] === 'x' ? '🎁 ' : ''}${esc(t.slice(0, 40))}</span>${cityLife.wearable(k)?'<button data-g="wear:'+esc(k)+'">ลองสวม</button>':''}${k[0] === 'x'
         ? `<button class="hold" data-g="open:${esc(k.slice(1))}">🎁 เปิดกล่อง</button>` : isCourtConsumable(k)
           ? `<button class="hold" data-g="courtmeal:${esc(k)}">🥡 หยิบกิน/ดื่ม</button>`
           : `<button class="hold${showing === k ? ' on' : ''}" data-g="show:${esc(k)}">${showing === k ? '✓ ถืออยู่ (กดเพื่อเก็บ)' : '✋ ถือโชว์'}</button>`}</div>`; }).join('')
-      : '<p>ยังว่าง · หยิบหนังสือหรือคลิกสินค้า กด 🧺 แล้วถือไปจ่ายที่เคาน์เตอร์ของร้าน</p>'}</div>
-    <small>ชำระด้วยเงินในเกมที่เคาน์เตอร์ · ร้านระบุราคาอ้างอิงหรือค่าประมาณไว้ในรายการสินค้า · เพื่อนในห้องเห็นของที่ถือ${touchOn ? '' : ' · H เก็บของที่ถือ'}</small>`;
+      : '<p class="empty59"><strong>ยังไม่มีของในกระเป๋า</strong>เลือกหนังสือหรือสินค้าแล้วชำระเงินที่เคาน์เตอร์<br>ของที่ซื้อจะมาอยู่ที่นี่</p>'}</div>
+    <small>${total ? 'เพื่อนในห้องเห็นของที่ถือ'+(touchOn ? '' : ' · H เพื่อเก็บ') : ''}</small>`;
   el.style.display = 'block';
 }
 // staff: face the shop, turn to a visitor who comes close, say hello once in a while; hidden on other floors
@@ -2339,7 +2359,7 @@ syncPins();
 // ---------- carry a book around (to a seat, to a friend) ----------
 function carry(on) {
   if (!held || held.dir < 0) return; held.carry = on;
-  $('info').style.display = on ? 'none' : 'block'; $('tPick').textContent = on ? '📖 ดู' : '↩ วาง';
+  $('info').style.display = on ? 'none' : 'block'; $('tPick').textContent = on ? '📖 ดู' : 'วาง';
   if (on) flash(`ถือ "${held.it.t.slice(0, 40)}" เดินได้แล้ว · ${touchOn ? 'แตะ 📖 ดู' : 'คลิก'} เพื่อเปิดดู`); else { camQ.copy(camera.quaternion); held.rx = held.ry = 0; }
 }
 
@@ -2735,13 +2755,11 @@ function directToService(h, i) {
 }
 
 function openDirectory() {
-  const dialog = $('directory'), rows = $('directory-rows');
-  rows.replaceChildren();
-  galleryMenu(dialog,rows);
+  const dialog = $('directory'), root = $('directory-rows');
+  root.replaceChildren();
+  galleryMenu(dialog,root);
   FLOORS.forEach((floor, i) => {
-    const header = document.createElement('h3');
-    header.textContent = 'ชั้น ' + floor.name;
-    rows.append(header);
+    const rows=directoryGroup59(root,'ชั้น '+floor.name+' · '+['หนังสือและศูนย์อาหาร','กีฬา แฟชั่น และกล่องสุ่ม','แฟชั่นและลานกิจกรรม'][i]);
     if (i === 0 && extension) for (const a of annexes) {
       const row = document.createElement('div'), title = document.createElement('span'), button = document.createElement('button');
       row.className = 'store-row'; title.textContent = a.title;
@@ -2790,7 +2808,7 @@ function openDirectory() {
       row.append(title,b);rows.append(row);
     }
   });
-  showStoreDialog(dialog);
+  showStoreDialog(dialog);dialog.scrollTop=0;
 }
 $('directory-button').onclick = openDirectory;
 
@@ -2874,10 +2892,12 @@ function renderAO() {
   aoPass.blendIntensity = gfxName === 'ultra' ? .94 : .78;
   composer.render();
 }
+const reloadForGfx59=nq=>nq.half!==Q.half ||
+  (stableSurface59 && Math.min(devicePixelRatio,nq.pr)!==renderer.getPixelRatio());
 function setGfx(name) {
   const nq = GFX[name]; localStorage.setItem('gfx', name);
-  if (nq.half !== Q.half) { location.reload(); return; }   // a different atlas size: start again with it
-  gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; renderer.setPixelRatio(pr);
+  if (reloadForGfx59(nq)) { location.reload(); return; }   // a different atlas size: start again with it
+  gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; if(!stableSurface59)renderer.setPixelRatio(pr);
   setSurfaceQuality(Q.surface ?? 1);
   renderer.shadowMap.enabled = gfxShadows(name);
   displayLights.forEach(light => {
@@ -2890,7 +2910,7 @@ function setGfx(name) {
 const gfxLabel = () => { $('gfx').textContent = `⚙ กราฟิก: ${Q.th}`; };
 const nextGfx = () => setGfx(gfxLevels[(gfxLevels.indexOf(gfxName) + 1) % gfxLevels.length]);
 $('gfx').addEventListener('click', e => { e.stopPropagation(); nextGfx(); });
-addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !readerOpen) nextGfx(); });
+addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !readerOpen && !storeDialogOpen()) nextGfx(); });
 gfxLabel();
 
 // ---------- background music: 42 music-box pieces; each store, mall floor, the food court, sports and fashion shops have their own playlist ----------
@@ -2902,6 +2922,7 @@ const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vect
 let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
 let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX;
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
+  if(stableSurface59)return;
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
   const minimum = Math.min(PR_MAX, gfxShadows(gfxName) ? .95 : .6);
   if (slowT > 1.0 && pr > minimum) { pr = Math.max(minimum, pr - (pr > 1.3 ? 0.25 : 0.1)); renderer.setPixelRatio(pr); slowT = 0; }
@@ -3251,7 +3272,7 @@ renderer.setAnimationLoop(() => {
       const hall = LAY.halls[ch], hn = hall?.name;
       const store = courtRoomAt(p.x, -p.z);
       const z = !district.active&&!fl&&p.x>=560?(cityLife.sky.names[cityLife.sky.room(p.x,-p.z)]||'Sky Avenue • '+((p.x-560)/1000).toFixed(2)+' กม.'):!district.active&&!fl&&p.x>=60&&!annexAt(p.x,-p.z)?(avenue.store(p.x,-p.z)?.name||"ถนนหนังสือ "+Math.round(p.x-60)+" / 500 ม."):gallery.active(p.x)?gallery.store(p.x,-p.z)?.name||'โถงกลาง':store?.name || (hn === 'west-wing' || hn === 'round-court' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)]);
-      $('zone').textContent = district.active?district.zone:(z ? 'ชั้น ' + (gallery.active(p.x)?gallery.level:FLOORS[fl].name) + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '') + (music.label ? '\n♪ ' + music.label : '');
+      $('zone').textContent = district.active?district.zone:(z ? 'ชั้น ' + (gallery.active(p.x)?gallery.level:FLOORS[fl].name) + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '');
       music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
     }
@@ -3434,6 +3455,7 @@ window.__market = market;
 const cityLife=window.__life57=life({
   scene,camera,loader:roomLoader,stock:MALL,finish:finishSurface,scan:galleryMap,quality:()=>gfxName,bag,flash,shops:avenue.shops,
   face,titles,readBook:openFull,canGo,settle:settleMarket,available:availableWallet,ground:()=>floorZ,
+  gfx59:{levels:gfxLevels.map(k=>[k,GFX[k].th]),get:()=>gfxName,set:setGfx,restart:k=>reloadForGfx59(GFX[k])},
   active:()=>!district.active&&!fl,
   escape(){if(controls.isLocked)toggleMouse();resetTouch();for(const k of Object.keys(keys))keys[k]=false},
   async travel(x,y,a,t){
@@ -3441,9 +3463,11 @@ const cityLife=window.__life57=life({
     await travelTo(0);camera.position.set(x,curEye,-y);face(a,t);cityLife.update();showCtx()
   }
 });
-$('enter57').onclick=()=>$('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
-$('skyEntry57').onclick=async()=>{
-  $('enter57').click();if(held||ladder||sit)return;
+const resume59=()=>$('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+$('enter57').onclick=()=>{resume59();if(!held&&!ladder&&!sit)travelTo(0)};
+$('skyEntry57').onclick=()=>document.body.classList.contains('entered59') ? resume59() : $('glass59').click();
+$('glass59').onclick=async()=>{
+  resume59();if(held||ladder||sit)return;
   await travelTo(0);camera.position.set(562,curEye,3);face(.116,.124);cityLife.update()
 };
 document.body.classList.add('ready57');

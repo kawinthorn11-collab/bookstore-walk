@@ -1,3 +1,4 @@
+import {navigation} from './ui59.js';
 import {catalog,photo} from './retail57.js';
 import {guest,normalizeLook,wardrobePreview} from './guest57.js?v=58';
 import {currentCall} from './call57.js';
@@ -22,29 +23,25 @@ export function life(options){
  function clear(){cleanup?.();cleanup=null;host.replaceChildren()}
  function show(page='home'){
    if(!phone.open){escape();phone.showModal()}
-   clear();screen=page;host.scrollTop=0;
+   clear();screen=page;host.scrollTop=0;nav.title(page);
    const action={home,closet,store,calls,library,city:()=>pocket(host,true),blocks:()=>pocket(host,false),play,studio,suite,travel:destinations,spin:()=>ride(host,true),wheel:()=>ride(host,false)}[page];
    cleanup=action?.();
  }
+ const nav=navigation({phone,host,node,button,show,gfx:options.gfx59,available});
  function home(){
-   node('small','BANGKOK   /   03     •     ฿'+available().toLocaleString());
-   node('h2','สวัสดี '+($('pname').value||'นักเดินทาง'));
-   const grid=node('div');grid.className='grid57';
-   for(const [k,title] of Object.entries({calls:'โทรหาเพื่อน',closet:'ห้องแต่งตัว',store:'ช้อปและส่ง',travel:'แผนที่ 10 กม.',library:'ห้องสมุด',blocks:'สวนบล็อก',city:'ขับรถส่งของ',play:'Harborland',studio:'คาราโอเกะ',suite:'Centara'})){
-     button(title,()=>show(k),grid);
-   }
-   const credit=node('a','ภาพกรุงเทพฯ โดย Bigcitydata · CC BY-SA 4.0 และเครดิตอื่น ๆ');credit.href='./life57/credits.html';credit.target='_blank';credit.rel='noopener';
+   nav.home();
    if(order)node('p','กำลังจัดส่ง '+stock.items[order.id][0]);
  }
  function go(x,y=-3,a=0,t=0){
    dismount();phone.close();travel(x,y,a,t)
  }
  function destinations(){
-   node('h2','Sky Avenue • ทางเดิน 10 กม.');
-   node('p','ทางขยายจำลองต่อจากปลายถนนหนังสือ เลือกหลักกิโลเมตรแล้วเดินต่อได้ทั้งสองทิศ');
+   node('h3','โถงและทางเดิน');
+   button('โถงเรือนกระจก',()=>go(562,-3,.116,.124));
    button('กลับโถงหนังสือ',()=>go(-5,-2));
    button('ถนนหนังสือ',()=>go(57));
-   for(let i=0;i<=10;i++)button(i+' กม.',()=>go(560+i*1000+(i===10?-2:1),-3,i===10?Math.PI:0));
+   const distance=node('details');node('summary','เลือกหลักกิโลเมตร',distance);
+   for(let i=0;i<=10;i++)button(i+' กม.',()=>go(560+i*1000+(i===10?-2:1),-3,i===10?Math.PI:0),distance);
    node('h3','ร้านและสถานที่ใกล้ที่สุด');
    sky.names.forEach((n,i)=>button(n,()=>visit(i)))
  }
@@ -53,8 +50,14 @@ export function life(options){
    go(sky.center(k*10+i),3.6,Math.PI/2)
  }
  function library(){
-   node('h2','อ่านฟรี • '+Object.keys(titles).length+' เรื่อง');
-   for(const [id,t] of Object.entries(titles))button(t,()=>{phone.close();readBook(id)})
+   const input=node('input');input.type='search';input.placeholder='ค้นหนังสืออ่านฟรี '+Object.keys(titles).length+' เรื่อง';input.setAttribute('aria-label','ค้นหนังสืออ่านฟรี');
+   const list=node('div');list.className='library59';
+   input.oninput=()=>{
+     list.replaceChildren();
+     for(const [id,t] of Object.entries(titles))if(t.toLowerCase().includes(input.value.trim().toLowerCase()))button(t,()=>{phone.close();readBook(id)},list);
+     if(!list.childElementCount)node('p','ไม่พบหนังสือที่ค้นหา',list)
+   };
+   input.oninput();
  }
  function calls(){
    const api=currentCall(),s=api?.state;

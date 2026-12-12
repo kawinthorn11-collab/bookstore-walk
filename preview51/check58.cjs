@@ -1,4 +1,5 @@
-require('fs').mkdirSync(__dirname+'/v58',{recursive:true});
+const output=__dirname+'/'+(process.env.REVIEW_DIR||'v58');
+require('fs').mkdirSync(output,{recursive:true});
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -12,7 +13,7 @@ const assert=require('node:assert/strict');
  await p.addInitScript(()=>{localStorage.setItem('gfx','medium');Object.defineProperty(window,'RTCPeerConnection',{value:undefined})});
  await p.goto(process.argv[3]||'http://127.0.0.1:8176/',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.__dbg?.renderer.info.render.calls>0,null,{timeout:90000});
- const shot=async name=>{await p.waitForTimeout(650);await p.screenshot({path:__dirname+'/v58/'+process.argv[2]+'-'+name+'.jpg',quality:87})};
+ const shot=async name=>{await p.waitForTimeout(650);await p.screenshot({path:output+'/'+process.argv[2]+'-'+name+'.jpg',quality:87})};
  await shot('welcome');
  await p.evaluate(()=>{window.d=__dbg;window.l=__life57;document.querySelector('#skyEntry57').click()});
  await p.waitForFunction(()=>d.camera.position.x>560&&!l.sky.blocked(563,-3),null,{timeout:30000});
@@ -25,7 +26,7 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{d.camera.position.set(566,1.6,3);d.face(.088,.13);l.update()});await shot('garden');
  if(!mobile){
    const hide=await p.addStyleTag({content:'body > :not(canvas){visibility:hidden!important}'});
-   await p.screenshot({path:__dirname+'/v58/foyer.jpg',quality:94});
+   await p.screenshot({path:output+'/foyer.jpg',quality:94});
    await hide.evaluate(e=>e.remove());
  }
  await p.evaluate(()=>{d.camera.position.set(570,1.6,3);d.face(.09,.27);l.update()});await shot('roof');
