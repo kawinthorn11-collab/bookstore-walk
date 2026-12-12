@@ -1,6 +1,6 @@
 import {cover as editionCover} from './atelier.js?v=48';
 import { PENDING, commitMarketJournal, receiptChange, recoverMarketJournal, tradeReceipt } from './market-ledger.js';
-import { courtProductPhoto, isCourtConsumable } from './court-products.js?v=53';
+import { courtProductPhoto, isCourtConsumable } from './court-products.js?v=54';
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem('market.' + key)) ?? fallback; }

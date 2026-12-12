@@ -214,6 +214,15 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
                 glow+=exp(-4.8*abs(r-2.505+.62*h))*(1.-smoothstep(19.,20.,abs(hit.x-10.)));
               }
               diffuseColor.rgb+=vec3(.28,.225,.16)*glow*fade*contact;
+              // Contact under the curved plinth, warm skirting and diffused sign reflections.
+              vec2 kiosk=abs(vec2(mod(floorP.x-10.,6.68)-3.34,abs(floorP.y+13.)-4.35));
+              float edgeDist=length(max(kiosk-vec2(1.82,.36),vec2(0.)))-.19;
+              diffuseColor.rgb*=.48+.52*smoothstep(-.04,.5,edgeDist);
+              float spill=exp(-2.7*abs(edgeDist-.19))*smoothstep(.015,.19,edgeDist);
+              vec2 reflected=floorP+viewSlope*2.66;
+              vec2 ds=abs(vec2(mod(reflected.x-10.,6.68)-3.34,abs(reflected.y+13.)-4.35));
+              float strip=exp(-3.2*ds.y)*(1.-smoothstep(1.5,2.25,ds.x));
+              diffuseColor.rgb+=vec3(.26,.156,.064)*(spill+.86*strip*fade)*contact;
             }
             float pool=exp(-.22*pow(length(vec2(mod(floorP.x,12.)-6.,floorP.y+3.)),2.));
             diffuseColor.rgb *= mix(vec3(.97),vec3(.96,1.,1.07)+vec3(.48,.38,.22)*pool,lane);

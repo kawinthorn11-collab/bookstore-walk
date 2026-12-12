@@ -1,4 +1,4 @@
-import {extendFood,remapFood,bazaar} from './promenade.js?v=53';
+import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=54';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles} from './reading.js?v=50';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=52';
@@ -21,11 +21,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
-import { createMarket } from './market.js?v=53';
+import { createMarket } from './market.js?v=54';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=53';
+import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=54';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=52';
-import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=53';
+import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=54';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
@@ -717,7 +717,7 @@ const [gltf, extension, promenade] = await Promise.all([
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
   roomLoader.loadAsync('./bookstore-extension.glb?v=47'),
-  roomLoader.loadAsync('./atelier/promenade.glb?v=53')
+  roomLoader.loadAsync('./atelier/promenade54.glb?v=54')
 ]);
 status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
@@ -1092,7 +1092,7 @@ function attachFit(fit){
     o.userData.level=level;
     o.visible=level===fl;
     o.receiveShadow=true;
-    lit(o.material);
+    lit(o.material,fit===promenade.scene?arcadeLighting:null);
     if(o.material.name==='Gallery glazing'){o.material.transparent=true;o.material.opacity=.22;o.material.depthWrite=false}
     finishSurface(o.material);
     if(/oak|limestone/i.test(o.material.name)&&!o.material.map){
@@ -2344,6 +2344,8 @@ async function openCourtShop(shop, selected) {
       label.textContent = [item.name, item.vendor || item.counter].filter(Boolean).join(' · ');
       meta.textContent = (item.verifiedPrice ? 'ราคาอ้างอิงที่ตรวจพบ' : 'ราคาในเกมโดยประมาณ') +
         (item.imageGenerated || item.imageIllustrative ? ' · ภาพประกอบ' : '');
+      if(shop.id===901)meta.textContent='ราคาเริ่มต้น Apple ไทย · ยังไม่ยืนยันสต็อกสาขา';
+      if(shop.id>=902&&shop.id<=912)meta.textContent='ราคาอ้างอิงจากเมนูเดลิเวอรีสาขา · ภาพประกอบ';
       if(item.simulated)meta.textContent='ของจำลองตามหมวด · ไม่ใช่รายการสต็อกจริง';
       source.href = item.source; source.target = '_blank'; source.rel = 'noopener'; source.textContent = item.simulated?'ผังร้าน':'แหล่งข้อมูล';
       buy.type = 'button';
