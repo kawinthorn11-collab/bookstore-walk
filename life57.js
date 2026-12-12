@@ -1,9 +1,9 @@
 import {catalog,photo} from './retail57.js';
-import {guest,normalizeLook,wardrobePreview} from './guest57.js';
+import {guest,normalizeLook,wardrobePreview} from './guest57.js?v=58';
 import {currentCall} from './call57.js';
 import {pocket,ride} from './pocket57.js';
 import wardrobe from './life57/wardrobe.js';
-import {skyline} from './sky57.js';
+import {skyline} from './sky57.js?v=58';
 import * as T from 'three';
 
 const $=id=>document.getElementById(id);

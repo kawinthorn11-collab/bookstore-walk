@@ -1,3 +1,4 @@
+import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import editions from './reading/editions.js';
 import * as T from 'three';
 const BASE=500,dist=Math.hypot;
@@ -77,7 +78,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
    for(const items of dishes.values())items.forEach(disposeFoodMesh);
    dishes.clear();
    surfaces.clear();scene.remove(root);
-   root.traverse(o=>{if(o.isMesh&&!o.userData.slots){o.geometry.dispose();if(!o.material.userData.baseColor)o.material.map?.dispose();o.material.dispose()}});
+   root.traverse(o=>{if(o.isMesh&&!o.userData.slots&&!o.userData.shared58){o.geometry.dispose();if(!o.material.userData.baseColor)o.material.map?.dispose();o.material.dispose()}});
    for(const b of books){b.userData.releasePrint?.();b.geometry.dispose();b.material.map?.dispose();b.material.dispose();b.dispose()}
    books=[];localSigns=[];root=active=target=null;
  }
@@ -113,6 +114,10 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
          localSigns.push({x,y,t:v.name,w:v.style?7:Math.min(5.8,Math.max(v.width,2.15)),a:v.angle});
        }
        for(const [x,y,e,to] of l.links)localSigns.push({x,y,t:(e?'↕  ':'LIFT  ')+to.join(' '),w:2.25,a:0,link:true});
+       const targetRoot=root;
+       loadFrame58(loader,'lintel',finish).then(frame=>{
+         if(targetRoot===root)targetRoot.userData.frame58=frame;
+       }).catch(console.warn);
        active=l;l.f=f;scene.add(root);root.updateMatrixWorld(true);
      }
      target=id;locate(BASE+start[0],start[1],h,start[2]??0);
@@ -149,6 +154,10 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
        m.position.set(o.x-.235*Math.cos(o.a),o.link?2.64:3.99,-o.y+.235*Math.sin(o.a));
        m.rotation.y=o.a-Math.PI/2;root.add(m);
      }
+     if(!o.link&&o.mesh&&d<18&&root.userData.frame58&&!o.arch){
+       o.arch=mount58(root.userData.frame58,root,o.mesh.position.x,0,o.mesh.position.z,Math.min(.86,o.w/8),.92,o.a-Math.PI/2);
+     }
+     if(o.arch)o.arch.visible=d<19;
      if(o.mesh){o.mesh.visible=d<37;if(o.link)o.mesh.quaternion.copy(camera.quaternion)}
    }
    for(const m of books){

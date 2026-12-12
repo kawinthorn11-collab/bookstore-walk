@@ -1,14 +1,15 @@
+import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57,catalog as catalog57} from './retail57.js';
-import {life} from './life57.js';
+import {life} from './life57.js?v=58';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
-import {createAvenue} from './avenue55.js?v=57';
+import {createAvenue} from './avenue55.js?v=58';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles,shelfTitles} from './reading.js?v=57';
-import {createDistrict,lendingShelf,projectScan} from './district.js?v=55';
+import {createDistrict,lendingShelf,projectScan} from './district.js?v=58';
 import {collectors} from './collectibles.js';
 import {library,rollingStacks,arcadeBooks,readingRooms} from './library.js?v=55';
-import {createGallery} from './gallery.js?v=56';
+import {createGallery} from './gallery.js?v=58';
 import * as atelier from './atelier.js?v=57';
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
@@ -920,7 +921,7 @@ const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
 const stacks=rollingStacks({scene,stock:bookJSON,makeCase:(id,books,number,x,y,turn)=>galleryBookcase({books,number,x,y,turn,printed:[],shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
 const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:courtShops,finish:finishSurface});
-const mist55=new THREE.Fog(0xc4bcb0,26,TOUCH?63:74),night55=scene.background.clone();
+const mist55=new THREE.Fog(0xb8cdd1,26,TOUCH?63:74),night55=scene.background.clone();
 const sets55={};
 async function getBooks55(id){
   return sets55[id]??=Promise.all([bookJSON('./supplement-'+id+'.json'),bookJSON('./store-covers/'+id+'.json')])
@@ -1921,7 +1922,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js';
+import {guest as staff57} from './guest57.js?v=58';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3443,15 +3444,21 @@ const cityLife=window.__life57=life({
 $('enter57').onclick=()=>$('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
 $('skyEntry57').onclick=async()=>{
   $('enter57').click();if(held||ladder||sit)return;
-  await travelTo(0);camera.position.set(562,curEye,3);face(.16,-.02);cityLife.update()
+  await travelTo(0);camera.position.set(562,curEye,3);face(.116,.124);cityLife.update()
 };
 document.body.classList.add('ready57');
 window.__dbg = { westRooms,avenue,annexes,loadAnnex,annexHit,tapPick,buyURL,get held(){return held},arcade53, arcade, tickets51, pickCourtProduct, collectibles,pickModel,prodAimed,openNextBox,closePay,stacks,skyBooks,gallery,canGo,travelTo,loadWing,district,openFull,SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
-status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
+status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการ บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
 
 bakeContacts(FLOORS,COURT,courtShops);
 galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn);
 roomLoader.loadAsync('./district/front.glb?v=50').then(({scene:front})=>{front.traverse(district.decorate);scene.add(front)}).catch(console.warn);
 attachFit(promenade.scene);
+loadFrame58(roomLoader,'bays',finishSurface).then(model=>{
+  for(const x of [-23.5,1.5,26.5,49.5]){
+    const g=mount58(model,scene,x,0,3,x===49.5 ? .84 : 1,.717);
+    g.scale.z=.774;g.userData.level=0;atriumParts.push(g);
+  }
+}).catch(console.warn);
 installAtrium().catch(()=>setTimeout(()=>installAtrium().catch(console.warn),5000));

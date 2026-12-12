@@ -1,5 +1,5 @@
 #start{
- z-index:40;background:linear-gradient(90deg,#071c20f7,#071c20c9 43%,#06151429 100%),url(./life57/atrium.jpg) center/cover;
+ z-index:40;background:linear-gradient(90deg,#071c20f7,#071c20c9 43%,#06151429 100%),url(./conservatory/foyer.jpg) center/cover;
  place-items:safe center start;text-align:left;color:#fff6de;font:15px/1.5 "Leelawadee UI",Tahoma,sans-serif;
 }
 #start>div{max-width:min(605px,97%);margin-left:5vw;animation:in57 .8s ease-out}

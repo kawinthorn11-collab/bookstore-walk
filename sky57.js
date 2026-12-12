@@ -1,4 +1,4 @@
-import {fitRoom} from './finish57.js';
+import {fitRoom} from './finish57.js?v=58';
 import * as T from 'three';
 const END=10560,first=560;
 const names=['Harborland','Centara','Studio Live','Sneakers','Running','Sport','Denim','Western','Casual','Lifestyle'];
@@ -9,8 +9,8 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
  const cache={},pieces=new Map(),rooms=new Map(),panels=new Map(),goods=[],maps=new Map();
  const root=new T.Group();scene.add(root);
  function asset(k){
-   return cache[k]??=loader.loadAsync('./life57/'+k+'.glb').then(({scene:g})=>{
-     fitRoom(g,k,finish,scan,quality);
+   return cache[k]??=loader.loadAsync(k==='ride'?'./life57/ride.glb':'./conservatory/'+(k==='arcade'?'garden':k)+'.glb').then(({scene:g})=>{
+     fitRoom(g,k.startsWith('boutique')?'shop':k==='studio'?'play':k,finish,scan,quality);
      return g;
    }).catch(e=>{delete cache[k];throw e});
  }
@@ -18,8 +18,9 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    let material=panels.get(text);
    if(!material){
      const c=document.createElement('canvas');c.width=768;c.height=128;
-     const ctx=c.getContext('2d');ctx.fillStyle='#112e30';ctx.fillRect(0,0,768,128);
-     ctx.font='500 73px Georgia, Tahoma';ctx.fillStyle=tint;ctx.textAlign='center';ctx.fillText(text,384,88,726);
+     const ctx=c.getContext('2d');ctx.fillStyle='#0b292a';ctx.fillRect(0,0,768,128);
+     ctx.font='500 68px Georgia, Tahoma';ctx.letterSpacing='4px';ctx.fillStyle=tint;ctx.textAlign='center';ctx.fillText(text.toUpperCase(),384,88,696);
+     ctx.lineWidth=2;ctx.strokeStyle='#bc985f';ctx.strokeRect(5,5,758,118);
      const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
      material=new T.MeshBasicMaterial({map});material.userData.panel=text;panels.set(text,material);
    }
@@ -134,11 +135,14 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    const ticket=new T.Group();pool.set(i,ticket);
    asset(type).then(model=>{
      if(pool.get(i)!==ticket)return;
-     const g=ticket;g.add(model.clone());
+     const g=ticket;
+     if(type==='arcade'){
+       for(let j=0;j<5;j++){const bay=model.clone();bay.position.x=j*20;g.add(bay)}
+     }else g.add(model.clone());
      if(type==='arcade'){
        g.position.set(first+100*i,0,3);
        names.forEach((n,k)=>{
-         label(g,n,k*10+5,5.56,-8.68,7.2,1.15);
+         label(g,n,k*10+5,5.34,-8.46,5.9,.96);
          for(const side of [-1,1]){
            const x=k*10+5+side*3.46;
            label(g,n,x,3.39,-8.56,1.56,.35);
@@ -160,8 +164,8 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
          if(pool.get(i)!==ticket)return;
          const ride=model.clone();ride.position.z=-7;g.add(ride);g.userData.ride=ride
        }).catch(console.warn);
-       if(type==='play')label(g,i%10===0?'PLAY   /   HARBORLAND':'STUDIO   /   KARAOKE',0,2.51,-12.62,5.6,1);
-       if(type==='shop'){populate(g,i);label(g,names[i%10],0,2.7,-12.7,6,1)}
+       if(type==='play'||type==='studio')label(g,i%10===0?'PLAY   /   HARBORLAND':'STUDIO   /   KARAOKE',0,2.51,-12.62,5.6,1);
+       if(type.startsWith('boutique')){populate(g,i);label(g,names[i%10],0,2.7,-12.7,6,1)}
      }
      root.add(g);g.userData.ready=true;
    }).catch(e=>{console.warn(e);remove(pool,i);retry=performance.now()+4000;flash('กำลังเชื่อมต่อโถงใหม่')})
@@ -173,9 +177,12 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    for(const i of pieces.keys())if(!root.visible||Math.abs(j-i)>1)remove(pieces,i);
    for(const i of rooms.keys())if(!root.visible||Math.abs(k-i)>3)remove(rooms,i);
    if(!root.visible)return;
+   for(const [n,g] of pieces){
+     for(const model of g.children)if(model.isGroup||model.isScene)model.visible=Math.abs(first+100*n+model.position.x+10-x)<84;
+   }
    for(const g of rooms.values())if(g.userData.ride)g.userData.ride.rotation.y=angle();
    for(let i=Math.max(0,j-1);i<=Math.min(99,j+1);i++)load(pieces,i,'arcade');
-   for(let i=Math.max(0,k-2);i<=Math.min(999,k+2);i++)load(rooms,i,['play','suite','play'][i%10]||'shop');
+   for(let i=Math.max(0,k-2);i<=Math.min(999,k+2);i++)load(rooms,i,['play','suite','studio'][i%10]||'boutique'+(i%10%3));
  }
  function blocked(x,y){
    const i=bay(x),dx=x-center(i),d=y-6;
@@ -183,14 +190,15 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    if(x>END-.36||!pieces.get(Math.floor(i/10))?.userData.ready||y< -11.58||d>12.46||x<560.35&&Math.abs(y+3)>5.68)return true;
    if(d<-.48){
      const u=(x-first)%20-10,h=Math.abs(y+3);
-     return Math.abs(h-4.38)<.87&&u> -2.74&&u<2.1||h>8.07&&Math.abs(u)<.85
+     return Math.abs(h-4.38)<.87&&u> -2.74&&u<2.1||h>8.06&&Math.abs((x-first+2.5)%5-2.5)<.68&&(y<0||Math.abs((x-first+5)%10-5)<.68)
    }
    if(Math.abs(dx)>4.5||!rooms.get(i)?.userData.ready||d<.48&&Math.abs(dx)>1.72)return true;
    switch(i%10){
      case 1:return dx<-.97&&d>3.54&&d<10.02||dx>3.4&&d>4&&d<10||dx>.85&&d>9.75&&d<11.95;
      case 0:if(Math.hypot(dx,d-7)<2.26)return true;
      case 2:return Math.abs(dx)>2.53&&d>1.78&&d<10.6;
-     default:return Math.abs(dx)>3.56||Math.abs(dx)<2.36&&Math.abs(d-10.95)<1;
+     default:return Math.abs(dx)>3.56||Math.abs(dx)>2.47&&d>10.8||
+       Math.abs(Math.abs(dx)-1.68)<.67&&Math.abs(d-4.75-Math.sign(dx)*(i%10%3)*1.27)<1.23||Math.abs(dx)<2.36&&Math.abs(d-10.95)<1;
    }
  }
  function pick(ray){

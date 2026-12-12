@@ -9,11 +9,12 @@ export function normalizeLook(a){
 export function guest(){
  const root=new T.Group(),swing=[];
  let look,model,old;
- const ready=(asset??=new GLTFLoader().loadAsync('./life57/guest.glb').catch(e=>{asset=null;throw e})).then(g=>{
+ const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest.glb').catch(e=>{asset=null;throw e})).then(g=>{
    model=g.scene.clone();root.add(model);
    model.traverse(o=>{
      if(!o.isMesh)return;
      o.material=o.material.clone();
+     if(o.material.name==='Hair'){o.material.side=T.DoubleSide;o.material.roughness=.66}
      if(o.name==='Portrait'){
        o.geometry=o.geometry.clone();
        o.userData.rest=o.geometry.attributes.position.array.slice();
@@ -48,13 +49,8 @@ export function guest(){
      }
      if(o.name==='Bun')o.visible=[2,5,8].includes(variant);
      if(o.name==='Long'){o.visible=[1,3,6,7,9].includes(variant);o.scale.y=[.18,.13,.18,.18,.18,.18,.24,.16,.18,.205][variant]}
-     if(o.name.startsWith('Fringe')){
-       const j=Number(o.name.split('_')[1]||0);
-       o.visible=variant!==0&&variant!==2&&(variant!==7||j<7);
-       o.rotation.z=(variant%2?1:-1)*(.25+variant*.085);
-       o.position.y=1.716-.032*((j-6)/6)**2-(variant%3)*.009;
-     }
-     if(o.name==='Crown')o.scale.y=.061+.005*(variant%5);
+     if(o.name.startsWith('Sweep'))o.visible=o.name==='Sweep'+variant;
+     if(o.name==='Crown')o.scale.y=.076+.003*(variant%5);
    });
  }
  function walk(t,speed,hold=false){

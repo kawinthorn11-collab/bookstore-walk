@@ -1,4 +1,5 @@
-import {projectScan} from './district.js?v=55';
+import {frame as loadFrame58,mount as mount58} from './conservatory.js';
+import {projectScan} from './district.js?v=58';
 import {galleryLight} from './retail-light.js?v=56';
 import * as THREE from 'three';
 import plan from './atelier/walls55.js';
@@ -49,6 +50,9 @@ export function createGallery({loader,scene,finish,shops,scan}) {
   function load(){
     if(!request) request=loader.loadAsync('./atelier/gallery-55.glb').then(g=>{
       model=g.scene;model.position.x=-205;prepare(model);
+      loadFrame58(loader,'balcony',finish).then(g=>{
+        for(let n=1;n<=7;n++)mount58(g,model,120,(n-3)*5.6,3)
+      }).catch(console.warn);
       model.visible=false;
       scene.add(model);
     }).catch(e=>{request=null;model=null;throw e});

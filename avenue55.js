@@ -1,6 +1,7 @@
+import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import * as T from 'three';
 import units from './atelier/avenue55.js';
-import {projectScan} from './district.js?v=55';
+import {projectScan} from './district.js?v=58';
 
 // Coordinates are metres in the Blender floor plan. North is -Z in the browser.
 export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCase,quality}){
@@ -134,6 +135,8 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
        header.position.set(0,3.74,-20.59);m.add(header);
        root.add(m);
      }
+     loadFrame58(loader,'bays',finish).then(g=>{for(const b of bayModels)mount58(g,b,0,0,0)}).catch(console.warn);
+     loadFrame58(loader,'lintel',finish).then(g=>{for(const u of shops)mount58(g,u.group,0,0,.09)}).catch(console.warn);
      ready=true;
    }).catch(e=>{request=null;retry=performance.now()+4500;console.warn(e)});
    return request
