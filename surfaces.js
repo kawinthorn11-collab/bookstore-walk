@@ -1,3 +1,4 @@
+import {floorLight} from './lighting56.js';
 import galleryPlan from './atelier/walls.js?v=52';
 import * as THREE from 'three';
 
@@ -126,7 +127,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
   const uniform = { value: new THREE.Vector4(f.size, f.tone * (textured ? .64 : 1), f.relief * (mat.normalMap ? .24 : 1), f.rough) };
   const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey();
   const smokedOak = !mat.map && /^smoked oak(?:\.\d+)?$/i.test(mat.name);
-  mat.customProgramCacheKey = () => previousKey + '|surface-v2-' + kind + (smokedOak ? '-oak' : '') + (tiled ? '-contact' : '');
+  mat.customProgramCacheKey = () => previousKey + '|surface-v56-' + kind + (smokedOak ? '-oak' : '') + (tiled ? '-contact' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     previous.call(mat, shader, renderer);
     if (tiled) {
@@ -176,14 +177,14 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         float floorH = abs(vSurfaceWorld.y+storey*5.6);
         if(floorH<.11 && surfaceAxis.y>max(surfaceAxis.x,surfaceAxis.z)){
           vec2 address=(floorP+vec2(96.,30.+80.*storey))/vec2(256.,240.);
-          if(floorP.x>98. && floorP.x<160.){
+          if(storey!=0. && floorP.x>98. && floorP.x<160.){
             address=(vec2(1792.,135.+270.*(storey+4.))+6.*vec2(floorP.x-120.,floorP.y+3.))/vec2(2048.,1920.);
             vec2 p=abs(floorP-vec2(120.,-3.));
             float sky=1.-smoothstep(0.,10.,length(max(p-vec2(10.,5.),0.)));
             float shop=exp(-.36*pow(abs(p.y-11.),2.));
             diffuseColor.rgb *= vec3(.48,.44,.4)+sky*vec3(.74,.84,1.)+shop*vec3(.92,.71,.46);
           }
-          float contact=(floorP.y< -29.9||floorP.x< -62.||floorP.x>160.)?1.:texture2D(uFootprints,address).r;
+          float contact=((storey==0.&&floorP.x>=60.)||floorP.y< -29.9||floorP.x< -62.||floorP.x>160.)?1.:texture2D(uFootprints,address).r;
           diffuseColor.rgb *= mix(.93,1.,contact)*contact;
           if(uSurfaceQuality>.0){
             vec2 tile=floorP/1.6;
@@ -213,7 +214,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
                 float r=length(vec2((mod(hit.x-2.5,15.)-7.5)/1.46,hit.y+13.));
                 glow+=exp(-4.8*abs(r-2.505+.62*h))*(1.-smoothstep(19.,20.,abs(hit.x-10.)));
               }
-              diffuseColor.rgb+=vec3(.28,.225,.16)*glow*fade*contact;
+              diffuseColor.rgb+=vec3(.28,.225,.16)*glow*fade*contact*(1.-uPolish);
               // Contact under the curved plinth, warm skirting and diffused sign reflections.
               vec2 kiosk=abs(vec2(mod(floorP.x-10.,6.68)-3.34,abs(floorP.y+13.)-4.35));
               float edgeDist=length(max(kiosk-vec2(1.82,.36),vec2(0.)))-.19;
@@ -222,7 +223,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
               vec2 reflected=floorP+viewSlope*2.66;
               vec2 ds=abs(vec2(mod(reflected.x-10.,6.68)-3.34,abs(reflected.y+13.)-4.35));
               float strip=exp(-3.2*ds.y)*(1.-smoothstep(1.5,2.25,ds.x));
-              diffuseColor.rgb+=vec3(.26,.156,.064)*(spill+.86*strip*fade)*contact;
+              diffuseColor.rgb+=vec3(.26,.156,.064)*(spill+.86*strip*fade*(1.-uPolish))*contact;
             }
             float pool=exp(-.22*pow(length(vec2(mod(floorP.x,12.)-6.,floorP.y+3.)),2.));
             diffuseColor.rgb *= mix(vec3(.97),vec3(.96,1.,1.07)+vec3(.48,.38,.22)*pool,lane);
@@ -239,6 +240,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         float surfaceHeight = finish.g * uSurfaceFinish.z * surfaceNear;
         vec3 surfaceGrad = sign(surfaceDet) * (dFdx(surfaceHeight) * surfaceU + dFdy(surfaceHeight) * surfaceV);
         normal = normalize(max(abs(surfaceDet), 1.e-8) * normal - surfaceGrad);`);
+    if(tiled || kind==='wood' || kind==='stone')floorLight(shader,kind==='wood');
   };
   return mat;
 }

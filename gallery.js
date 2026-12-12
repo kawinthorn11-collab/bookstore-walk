@@ -1,5 +1,5 @@
 import {projectScan} from './district.js?v=55';
-import {galleryLight} from './retail-light.js?v=52';
+import {galleryLight} from './retail-light.js?v=56';
 import * as THREE from 'three';
 import plan from './atelier/walls55.js';
 export function createGallery({loader,scene,finish,shops,scan}) {

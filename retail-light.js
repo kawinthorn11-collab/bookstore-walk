@@ -1,5 +1,5 @@
 import * as T from 'three';
-import plan from './atelier/walls.js?v=51';
+import plan from './atelier/walls55.js';
 
 // Each storey gets a 512 px tile covering the same 64 m square as the collision map.
 function contacts(){
@@ -36,7 +36,7 @@ export function galleryLight(){
        float storey=clamp(floor(arcade.y/5.6+2.045),0.,6.);
        float height=arcade.y-(storey-2.)*5.6;
        vec2 addr=(a/64.+.5+vec2(mod(storey,4.),floor(storey/4.)))/vec2(4.,2.);
-       float occ=texture2D(mallAO,addr).r;
+       float occ=max(abs(a.x),abs(a.y))<31.95?texture2D(mallAO,addr).r:1.;
        float atrium=1.-smoothstep(4.,12.,abs(a.y));
        vec2 cell=vec2(mod(a.x+2.,4.)-2.,mod(abs(a.y)+2.25,4.)-2.);
        float pool=exp(-.57*dot(cell,cell));

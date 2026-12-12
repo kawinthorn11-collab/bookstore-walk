@@ -1,11 +1,12 @@
-import {createAvenue} from './avenue55.js';
+import {createFloorLighting,softenHighlights} from './lighting56.js';
+import {createAvenue} from './avenue55.js?v=56';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=54';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles} from './reading.js?v=50';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=55';
 import {collectors} from './collectibles.js';
 import {library,rollingStacks,arcadeBooks,readingRooms} from './library.js?v=55';
-import {createGallery} from './gallery.js?v=55';
+import {createGallery} from './gallery.js?v=56';
 import * as atelier from './atelier.js?v=52';
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
@@ -24,7 +25,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
 import { createMarket } from './market.js?v=54';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=54';
+import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=56';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=55';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=54';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
@@ -261,7 +262,7 @@ const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.03;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
@@ -775,24 +776,6 @@ function streamGallery(a) {
     });
   }
 }
-// Project the roof grid and soften contact along the plinths, including on phones without AO.
-function galleryFloor(sh) {
-  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-    vec2 pos = vec2(vWP.x,-vWP.z);
-    vec2 local = pos - (pos.x<0.0 ? vec2(-49.,41.) : vec2(78.,20.));
-    vec2 room = abs(local);
-    float wallDist = min((pos.x<0.?12.22:17.22)-room.x,19.12-room.y);
-    float aisleDist = length(max(vec2(room.x-4.2,abs(room.y-8.)-.57),vec2(0.)));
-    float clearance = max(0.,min(wallDist,aisleDist));
-    float bounce = .96-.48*exp(-clearance*3.5)-.27*exp(-clearance*.51);
-    vec2 sun = local - vec2(2.6,1.5);
-    vec2 pane = abs(mod(sun+1.,2.)-1.);
-    vec2 aperture = smoothstep(vec2(.01),vec2(.30),pane);
-    float sky = 1.-smoothstep(.81,1.,length(sun/vec2(7.,9.8)));
-    float light = aperture.x*aperture.y*sky*smoothstep(.0,1.1,aisleDist);
-    outgoingLight *= bounce * (vec3(.75,.78,.83)+light*vec3(.90,.78,.55));
-    #include <opaque_fragment>`);
-}
 function galleryJoinery(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
     float level = mod(vWP.y,3.12);
@@ -806,7 +789,7 @@ if (extension) {
   extension.scene.traverse(o => {
     if (!o.isMesh) return;
     const mat = o.material;
-    const extra = /terrazzo/i.test(mat.name) ? galleryFloor : /diffuser|lettering/i.test(mat.name) ? undefined : galleryJoinery;
+    const extra = /terrazzo|diffuser|lettering/i.test(mat.name) ? undefined : galleryJoinery;
     lit(mat, extra, false, annexLights);
     finishSurface(mat, mat.name === 'Light oak' ? 'wood' : undefined);
     if (o.geometry.attributes.uv) {
@@ -835,6 +818,17 @@ gltf.scene.traverse(mesh => {
     if (portalNames.has(name)) portal = true;
   }
   const { material, geometry, matrixWorld } = mesh;
+  // The original tile strips crossed just 0.2 mm apart. Give the upper
+  // inlays a stable order even in the depth-only occlusion pass.
+  if(/^(Walkway|WalkC|WalkD|CafeFloor)$/.test(mesh.name)){
+    const pos=geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const h=pos.getY(i);
+      const top=mesh.name==='CafeFloor'?.012:h>.0021?.008:.004;
+      pos.setY(i,h>.001?top:-.003);
+    }
+    geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  }
   const key = portal + ':' + material.id + ':' + geometry.id;
   if (!roomBatches.has(key)) roomBatches.set(key, { material, geometry, portal, transforms: [] });
   roomBatches.get(key).transforms.push(matrixWorld);
@@ -914,7 +908,7 @@ const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
 const stacks=rollingStacks({scene,stock:bookJSON,makeCase:(id,books,number,x,y,turn)=>galleryBookcase({books,number,x,y,turn,printed:[],shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
 const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:courtShops,finish:finishSurface});
-const mist55=new THREE.Fog(0xd2c3b2,26,TOUCH?63:74),night55=scene.background;
+const mist55=new THREE.Fog(0xc4bcb0,26,TOUCH?63:74),night55=scene.background.clone();
 const sets55={};
 async function getBooks55(id){
   return sets55[id]??=Promise.all([bookJSON('./supplement-'+id+'.json'),bookJSON('./store-covers/'+id+'.json')])
@@ -2831,15 +2825,19 @@ function renderAO() {
     composer = new EffectComposer(renderer, rt); aoCam = camera.clone(); aoCam.layers.set(0);
     composer.addPass(new RenderPass(scene, camera));
     aoPass = new GTAOPass(scene, aoCam, innerWidth, innerHeight);
-    aoPass.updateGtaoMaterial({ radius: 0.27, distanceExponent: 1.6, thickness: 0.55, scale: 1.05, samples: 16 });
-    composer.addPass(aoPass); composer.addPass(new OutputPass());
+    aoPass.updateGtaoMaterial({ radius: 0.39, distanceExponent: 1.8, thickness: 0.43, scale: 1.18, samples: 16 });
+    composer.addPass(aoPass);
+    const output=new OutputPass();
+    softenHighlights(output.material);
+    composer.addPass(output);
     for (const m of roomMeshes) if (m.material.transparent) m.layers.set(1);
     for (const m of prodMeshes) m.layers.set(1);
     addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
   }
   if (composer._pr !== renderer.getPixelRatio()) { composer._pr = renderer.getPixelRatio(); composer.setPixelRatio(composer._pr); composer.setSize(innerWidth, innerHeight); }
+  aoCam.projectionMatrix.copy(camera.projectionMatrix); aoCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
   aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld();
-  aoPass.blendIntensity = litRetail && gfxName === 'ultra' ? .88 : .63;
+  aoPass.blendIntensity = gfxName === 'ultra' ? .94 : .78;
   composer.render();
 }
 function setGfx(name) {
@@ -2987,6 +2985,7 @@ addEventListener('keydown', e => { if (e.code === 'Slash' && !e.repeat && !reade
 // the beacon: a soft glow over the item and a light column above it, seen through shelves and walls
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(120,240,255,.9)'); gr.addColorStop(1, 'rgba(60,200,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const updateFloorLight = createFloorLighting(renderer,scene,camera,TOUCH);
 const beacon = new THREE.Group(); beacon.visible = false; scene.add(beacon);
 const bGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, depthTest: false, transparent: true, blending: THREE.AdditiveBlending }));
 const bBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 3, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x66e6ff, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -3109,8 +3108,11 @@ renderer.setAnimationLoop(() => {
   for(const part of atriumParts) part.visible=inEast&&part.userData.level===fl;
   if(inEast)for(const m of atriumScans)if(!(m.userData.retry>performance.now()))districtScan(m);
   arcade53.update(camera.position,inEast&&fl===0);
-  const longHall=inEast&&!fl&&camera.position.x>38;
-  scene.fog=longHall?mist55:null;scene.background=longHall?mist55.color:night55;
+  const haze=inEast&&!fl?THREE.MathUtils.smoothstep(camera.position.x,22,57):0;
+  mist55.near=THREE.MathUtils.lerp(camera.far+1,26,haze);
+  mist55.far=THREE.MathUtils.lerp(camera.far+20,TOUCH?63:74,haze);
+  scene.fog=haze>0?mist55:null;
+  scene.background.copy(night55).lerp(mist55.color,haze);
   avenue.update(camera.position,inEast&&!fl,clock.elapsedTime);
   tickets51.update(camera.position,gallery.active(camera.position.x)?gallery.level:0);
   collectibles.update(camera.position,fl===1&&!district.active);
@@ -3118,19 +3120,24 @@ renderer.setAnimationLoop(() => {
     editionBoxes.visible=fl===1&&Math.abs(camera.position.x-10)<40&&!district.active;
     if (fl===1) editionBoxes.userData.load?.();
   }
-  if (extension && fl === 0) {
-    const a = annexes.find(room => camera.position.x >= room.x0 - 4 && camera.position.x <= room.x1 + 4 &&
-      -camera.position.z >= room.y0 - 1 && -camera.position.z <= room.y1 + 1);
-    if (a) streamGallery(a);
-    if (a && !a.load && performance.now() >= (a.retryAt || 0)) loadAnnex(a).catch(console.error);
-  }
-  for(const a of annexes)for(const L of a.rails)L.m.visible=!fl&&!district.active&&annexAt(camera.position.x,-camera.position.z)===a;
-  if (extension) for (const a of annexes) for (const shelf of a.halls) {
-    const center = shelf.boundingSphere.center;
-    const d = Math.hypot(center.x-camera.position.x,center.z-camera.position.z);
-    shelf.visible = fl === 0 && (annexAt(camera.position.x,-camera.position.z) === a || d < (TOUCH ? 18 : 25));
-    for (const upper of shelf.userData.archive || []) upper.visible = shelf.visible;
-    if ((coverT + dt) > .2) shelf.userData.updatePrint(clock.elapsedTime, shelf.visible && d < (TOUCH ? 7.5 : 10.5), Q.aniso);
+  if(extension)for(const a of annexes){
+    const gap=Math.hypot(Math.max(a.x0-camera.position.x,0,camera.position.x-a.x1),
+      Math.max(a.y0+camera.position.z,0,-camera.position.z-a.y1));
+    // Keep both sides of the doorway resident while crossing or turning back.
+    const nearby=!fl&&!district.active&&gap<(a.nearby?13:9);
+    a.nearby=nearby;
+    if(nearby){
+      streamGallery(a);
+      if(!a.load&&performance.now()>=(a.retryAt||0))loadAnnex(a).catch(console.error);
+    }
+    for(const L of a.rails)L.m.visible=nearby;
+    for(const shelf of a.halls){
+      const center=shelf.boundingSphere.center;
+      const d=Math.hypot(center.x-camera.position.x,center.z-camera.position.z);
+      shelf.visible=!fl&&!district.active&&(nearby||d<(TOUCH?18:25));
+      for(const upper of shelf.userData.archive||[])upper.visible=shelf.visible;
+      if(coverT+dt>.2)shelf.userData.updatePrint(clock.elapsedTime,shelf.visible&&d<(TOUCH?7.5:10.5),Q.aniso);
+    }
   }
   const illuminateMarket = camera.position.x < -28 && Math.abs(floorZ) < 2;
   for (const light of displayLights) light.visible = illuminateMarket;
@@ -3138,9 +3145,17 @@ renderer.setAnimationLoop(() => {
   frames++; if ((fpsT += dt) > 0.5) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
   const p = camera.position;
   const ch = hallAt(p.x, -p.z);
+  // Fade the streaming distance across the threshold, instead of dropping a whole
+  // row on the frame the eye crosses a room boundary.
+  const bookRange = LAY.halls.map((h,i)=>{
+    if(i===ch)return Q.far[0];
+    if(fl||h.fz||h.name==='round-court')return Q.far[1];
+    const gap=Math.hypot(Math.max(0,h.x0-p.x,p.x-h.x1),Math.max(0,h.y0+p.z,-p.z-h.y1));
+    return THREE.MathUtils.lerp(Q.far[0],Q.far[1],THREE.MathUtils.smoothstep(gap,0,10));
+  });
   for (const m of bookMeshes) {   // same hall: up to 22 m (further shelves cost frame spikes for a few pixels); another hall (seen through a door or shop window): 12 m; 3 m bands stop blinking at the edge
     // books are all on floor 3: from inside a lower-floor shop they are behind its ceiling, so drawing them only costs frame time (and resolution drops)
-    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = fl && ch >= 0 ? -9 : Q.far[m.userData.hall === ch ? 0 : 1];
+    const d = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius, far = fl && ch >= 0 ? -9 : (bookRange[m.userData.hall]??Q.far[1]);
     if (m.visible && d > far) m.visible = false; else if (!m.visible && d < far - 3) m.visible = true;
     if (d < far + 4) { for (const sh of m.material.userData.sheets) if (sh) wantSheet(sh, clock.elapsedTime); for (const z of m.userData.zones) ensureInfo(z); }   // fetch a little before it comes into view
   }
@@ -3232,6 +3247,7 @@ renderer.setAnimationLoop(() => {
       if(nextSlot55){const next=nextSlot55;nextSlot55=null;pickUp(next)}
     }
   }
+  updateFloorLight(gfxName,curFZ,[camera,held?.obj,beacon,courtMeal?.g]);
   if (Q.ao) renderAO(); else renderer.render(scene, camera);
 });
 if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }

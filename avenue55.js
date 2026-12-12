@@ -60,28 +60,16 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
      float roofL3=1.-smoothstep(2.5,5.6,boulevard.y);
      float bounceL3=.68+.24*smoothstep(.0,1.,vWP.y)+.45*roofL3+.22*washL3;
      vec3 sunLight=vec3(1.,.82,.62)*washL3*.32;
-     if(vWP.y<.02){
-       vec2 p=vec2(boulevard.x, vWP.z-3.);
-       vec2 v=p+6.*(vWP.xz-cameraPosition.xz)/max(.6,cameraPosition.y);
-       float r=length(v*vec2(.4167,1.));
-       float halo=exp(-3.7*abs(r-3.2))+.55*exp(-5.*abs(r-2.84));
-       sunLight+=vec3(.34,.27,.19)*halo;
-       float pane=abs(mod(p.x+.22,2.5)-1.25);
-       sunLight+=vec3(.27,.24,.17)*roofL3*(1.-smoothstep(0.98,1.25,pane));
-       bounceL3-=.22*exp(-distanceL3*4.);
-       vec2 planter=vec2((p.x-8.75)*.59,abs(p.y)-4.45);
-       bounceL3*=.38+.62*smoothstep(.51,1.04,length(planter));
-       if(boulevard.y>6.){
-         vec2 aisle=vec2(abs(p.x),boulevard.y-6.);
-         float back=1.-smoothstep(.35,1.52,abs(aisle.y-20.45));
-         float side=1.-smoothstep(.15,1.46,abs(aisle.x-12.));
-         bounceL3*=1.-.59*max(back,side);
-         vec2 fixture=vec2(p.x*(p.y>0.?-1.:1.),aisle.y);
-         float till=length(max(abs(fixture-vec2(7.,4.))-vec2(1.62,.45),0.));
-         bounceL3*=.4+.6*smoothstep(0.,.68,till);
-         if(vWP.x>260.&&p.y<0.)bounceL3*=.36+.64*smoothstep(.0,.74,length(max(abs(fixture-vec2(0.,10.5))-vec2(4.25,.6),0.)));
-         sunLight+=vec3(.12,.09,.06)*exp(-2.*abs(length((aisle-vec2(0.,10.4))*vec2(.704,1.))-1.72));
-       }
+     if(vWP.y>.025){
+       float high=exp(-1.8*abs(vWP.y-5.46));
+       float under=1.-smoothstep(.02,.75,vWP.y);
+       float flank=exp(-.56*abs(abs(boulevard.x)-11.92));
+       float cone=exp(-.54*pow(abs(mod(boulevard.y-6.,4.2)-2.1),2.));
+       float facing=exp(-.6*abs(boulevard.y-26.5));
+       float rim=exp(-2.1*abs(vWP.y-4.4));
+       bounceL3*=.76+.32*roofL3-.28*under;
+       sunLight+=vec3(1.,.73,.43)*(.65*high+.72*flank*cone+.86*facing*rim);
+       sunLight+=vec3(.52,.72,1.)*.41*roofL3;
      }
      outgoingLight=totalEmissiveRadiance+(outgoingLight-totalEmissiveRadiance)*bounceL3+diffuseColor.rgb*sunLight;
      #include <opaque_fragment>`);
@@ -116,7 +104,15 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
      block(103,0,14,.14,5.65);block(110,1.5,.16,3,5.65);
      block(410,13.5,.15,21,5.6);block(560,13.5,.15,21,5.6);
      for(let i=0;i<20;i++){
-       const m=parts.Walk.clone();m.position.set(72.5+25*i,0,3);root.add(m);bayModels.push(m);
+       const m=parts.Walk.clone();m.position.set(72.5+25*i,0,3);// The northern 3 m of the first two floor slabs used to overlap Asia Books.
+       if(i<2)for(const part of m.children){
+         if(!/limestone/i.test(part.material.name))continue;
+         part.geometry=part.geometry.clone();
+         const pos=part.geometry.attributes.position;
+         for(let v=0;v<pos.count;v++)if(pos.getZ(v)<-3)pos.setZ(v,-3);
+         part.geometry.computeBoundingBox();part.geometry.computeBoundingSphere();
+       }
+       root.add(m);bayModels.push(m);
        if(i%2===0){
          for(const z of [-2,2]){
            const rod=new T.Mesh(new T.BoxGeometry(.038,2.46,.038),edge);
