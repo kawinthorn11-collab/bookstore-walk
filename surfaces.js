@@ -1,4 +1,4 @@
-import galleryPlan from './atelier/walls.js?v=48';
+import galleryPlan from './atelier/walls.js?v=52';
 import * as THREE from 'three';
 
 const finishes = {
@@ -172,18 +172,18 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         }
         ${tiled ? `
         vec2 floorP = vec2(vSurfaceWorld.x,-vSurfaceWorld.z);
-        float storey = clamp(floor(.5-vSurfaceWorld.y/5.6),floorP.x>98.?-4.:0.,2.);
+        float storey = clamp(floor(.5-vSurfaceWorld.y/5.6),(floorP.x>98.||floorP.x< -62.)?-4.:0.,2.);
         float floorH = abs(vSurfaceWorld.y+storey*5.6);
         if(floorH<.11 && surfaceAxis.y>max(surfaceAxis.x,surfaceAxis.z)){
           vec2 address=(floorP+vec2(96.,30.+80.*storey))/vec2(256.,240.);
-          if(floorP.x>98.){
+          if(floorP.x>98. && floorP.x<160.){
             address=(vec2(1792.,135.+270.*(storey+4.))+6.*vec2(floorP.x-120.,floorP.y+3.))/vec2(2048.,1920.);
             vec2 p=abs(floorP-vec2(120.,-3.));
             float sky=1.-smoothstep(0.,10.,length(max(p-vec2(10.,5.),0.)));
             float shop=exp(-.36*pow(abs(p.y-11.),2.));
             diffuseColor.rgb *= vec3(.48,.44,.4)+sky*vec3(.74,.84,1.)+shop*vec3(.92,.71,.46);
           }
-          float contact=texture2D(uFootprints,address).r;
+          float contact=(floorP.x< -62.||floorP.x>160.)?1.:texture2D(uFootprints,address).r;
           diffuseColor.rgb *= mix(.93,1.,contact)*contact;
           if(uSurfaceQuality>.0){
             vec2 tile=floorP/1.6;

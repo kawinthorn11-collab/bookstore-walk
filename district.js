@@ -122,7 +122,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
  function update(camera,now,aniso){
    if(!active)return;
    const x=camera.position.x-BASE,y=-camera.position.z;
-   if(active.units.some(u=>u.style&&dist(x-u.center[0],y-u.center[1])<25)){
+   if(active.units.some(u=>dist(x-u.center[0],y-u.center[1])<25+u.radius)){
      for(const mat of surfaces)if(!(mat.userData.retry>performance.now()))scan(mat);
    }
    for(const u of active.units){
@@ -279,7 +279,7 @@ function dressHall(root,u){
 }
 
 
-function projectScan(o){
+export function projectScan(o){
  const geo=o.geometry,{position:p,normal:n}=geo.attributes;
  if(!n)return;
  const wood=/oak/i.test(o.material.name);

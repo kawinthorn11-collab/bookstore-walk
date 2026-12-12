@@ -124,12 +124,13 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
     const sp = [body >> 16, (body >> 8) & 255, body & 255];
     const it = { n: -1, c: -1, z: shop.id === 'ab' ? 'ab_gallery' : 'kino_gallery', t: book.title, v: book.publisher,
       i: book.isbn, u: book.url, im: [book.image], p: book.price, sp, bd: sp, book, gallery: shop,
-      photo: print < 0 ? null : { page, index: print } };
+      spineOnly: !printed.length, photo: print < 0 ? null : { page, index: print } };
     slots.push({ it, dims: [width,height,thickness], m: m.clone(), fo: print >= 0 });
   }
   // Three face-out displays per case. Keep the atlas index tied to each ISBN.
   const counts=Array(places).fill(1);
-  for(let b=0;b<plan.bays;b+=2){
+  if(!printed.length)counts.fill(0);
+  else for(let b=0;b<plan.bays;b+=2){
     const bay=(b+number)%plan.bays;
     counts[bay+(2+b/2)*plan.bays]=5;
     for(const row of [0,1,5,6])counts[bay+row*plan.bays]=0;
@@ -169,7 +170,7 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
   };
   mesh.userData.updatePrint = (time, near, aniso) => {
     if (near) {
-      page.load(time, aniso);
+      if(printed.length)page.load(time, aniso);
       spine.last = time;
       if (!spine.enabled.value) { spine.sampler.value = writeSpineTexture(slots, aniso); spine.enabled.value = 1; }
     } else if (spine.enabled.value && time - spine.last > 9) {

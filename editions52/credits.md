@@ -1,0 +1,97 @@
+# Photo credits
+
+Wikimedia Commons. Images shown scaled to fit the display. The licenses below apply to the individual photographs.
+
+- [adidas Superstar](https://commons.wikimedia.org/wiki/File:Adidas_Superstar_shoes_pair.jpg) — Yahoo! Blog from Sunnyvale, California, USA · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [adidas Stan Smith White Black](https://commons.wikimedia.org/wiki/File:Adidas_Stan_Smith_wht-blk.jpg) — Blunt. · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [adidas Stan Smith 80s](https://commons.wikimedia.org/wiki/File:Adidas_Stan_Smith_80s.jpg) — Tohlsson · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [adidas Samba](https://commons.wikimedia.org/wiki/File:Adidas_Samba_shoes.png) — Sroc · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [adidas Gazelle](https://commons.wikimedia.org/wiki/File:Adidas_Gazelle.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [adidas Gazelle Indoor](https://commons.wikimedia.org/wiki/File:Adidas_Gazelle_Indoor.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [adidas Samba OG](https://commons.wikimedia.org/wiki/File:Adidas_Samba_OG.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Air Jordan X Steel](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_X_Steel.jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan V](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_V_.jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan IX](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_IX.jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan XIII](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_XIII_(cropped).jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan XVII](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_XVII_(cropped).jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan XX](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_XX_(cropped).jpg) — 2Pacalyp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Air Jordan IV](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_IV.jpg) — Osyffar · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Air Jordan XII](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_XII.jpg) — Osyffar · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Air Jordan I](https://commons.wikimedia.org/wiki/File:Nike_Air_Jordan_I.jpg) — Osyffar · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Puma Suede](https://commons.wikimedia.org/wiki/File:Puma_Suede.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Nike Air Max 1](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_1.png) — Footshop · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max 180](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_180.jpg) — Jimmka89 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max 93](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_93.png) — Jimmka89 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max 720 Northern Lights](https://commons.wikimedia.org/wiki/File:La_Nike_Air_Max_720_%22Northern_Lights%22_Night.jpg) — HI 622 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Off-White Air Force 1 MCA](https://commons.wikimedia.org/wiki/File:Off-White_x_Nike_Air_Force_1_%22MCA%22.png) — Puppyc · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Force 1 White](https://commons.wikimedia.org/wiki/File:Nike_air_Force_1_white_on_white.jpg) — HI 622 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Force 1 Hi Just Don](https://commons.wikimedia.org/wiki/File:Nike_Air_Force_1_Hi_Just_Don.jpg) — HI 622 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Dunk](https://commons.wikimedia.org/wiki/File:Nike_dunk.jpg) — William Mucci · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Nike Air Force 1 Shadow](https://commons.wikimedia.org/wiki/File:Nike_Air_Force_1_Shadow.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Dunk Low Retro Varsity Green](https://commons.wikimedia.org/wiki/File:Nike_Dunk_Low_Retro_%22Varsity_Green%22.jpg) — Doge24190 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Force 1 Low Flax](https://commons.wikimedia.org/wiki/File:Nike_Air_Force_1_Low_Flax_2019.jpg) — Mfagoaguna1 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max 90](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_90.jpg) — Mfagoaguna1 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Dunk SB Low Staple NYC Pigeon](https://commons.wikimedia.org/wiki/File:Nike_dunk_SB_low_Staple_NYC_pigeon.jpg) — Gabgab-26 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max 97 Black](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_97_Black.jpg) — Lulu45 005 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max LTD 3](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_LTD3.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Air Max Dn](https://commons.wikimedia.org/wiki/File:Nike_Air_Max_Dn_02.jpg) — Pangalau · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nike Cortez](https://commons.wikimedia.org/wiki/File:Nike_Cortez.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Nike Dunk Panda](https://commons.wikimedia.org/wiki/File:Panda_Nike_Dunk.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Nike Air Force 1 07 LV8](https://commons.wikimedia.org/wiki/File:Nike_Air_Force_1_%2707_LV8_(53783096186).png) — 38142119@N00 · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [HOKA Clifton 3](https://commons.wikimedia.org/wiki/File:Hoka_clifton_3_(1).jpg) — Apkurt · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [HOKA Clifton 7](https://commons.wikimedia.org/wiki/File:Hoka_Clifton_7_shoes.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [HOKA Clifton Edge](https://commons.wikimedia.org/wiki/File:Hoka_Clifton_Edge.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [HOKA Bondi 8 Chalk Violet](https://commons.wikimedia.org/wiki/File:Hoka_Bondi_8_-_chalk_violet.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [HOKA Bondi 8 Cherries Jubilee](https://commons.wikimedia.org/wiki/File:Hoka_Bondi_8_-_Cherries_Jubilee.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Kayano 15](https://commons.wikimedia.org/wiki/File:Asics_Gel_Kayano_15_I.jpg) — Fotonovela · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [ASICS Onitsuka Tiger Mexico 66](https://commons.wikimedia.org/wiki/File:ASICS.Onitsuka_Tiger.Mexico_66._Yellow.jpg) — Glen Bowman · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [ASICS Onitsuka Tiger Mexico Mid Runner](https://commons.wikimedia.org/wiki/File:ASICS.Onitsuka_Tiger.Mexico_Mid_Runner.White.JPG) — FRED · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [ASICS Gel Solution Speed III](https://commons.wikimedia.org/wiki/File:Asics_Gel_Solution_Speed_lll_(femme).jpg) — Warinhari · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Pulse 11](https://commons.wikimedia.org/wiki/File:Asics_Gel-Pulse_11.jpg) — Petar Milošević · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
+- [ASICS Gel Lyte III Made in Japan](https://commons.wikimedia.org/wiki/File:ASICS_Gel_Lyte_III_%27Made_in_Japan%27.jpg) — Nhus8908 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Cumulus 22](https://commons.wikimedia.org/wiki/File:Asics_Gel-Cumulus_22.jpg) — Petar Milošević · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Trabuco 9](https://commons.wikimedia.org/wiki/File:Asics_Gel-Trabuco_9.jpg) — Ssu · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Sonoma 6 GTX](https://commons.wikimedia.org/wiki/File:Asics_GEL-SONOMA_6_GTX_(men%27s_trail_shoes).jpg) — Petar Milošević · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel Kayano 26](https://commons.wikimedia.org/wiki/File:ASICS_Gel-Kayano_26_(womens).jpg) — Petar Milošević · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [ASICS Gel 1130](https://commons.wikimedia.org/wiki/File:Asics_Gel-1130.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [ASICS Gel NYC](https://commons.wikimedia.org/wiki/File:Asics_Gel-NYC.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [New Balance 574 Kids](https://commons.wikimedia.org/wiki/File:New_Balance_574_enfants.jpg) — Petar Milošević · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
+- [New Balance 574 Classic](https://commons.wikimedia.org/wiki/File:New_Balance_574_Classic._(16643317234).jpg) — MIKI Yoshihito from Sapporo City,Hokkaido., JAPAN · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [New Balance 574](https://commons.wikimedia.org/wiki/File:New_Balance_574.jpg) — LeDroider · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Sony Walkman WM-D6C](https://commons.wikimedia.org/wiki/File:Sony_Walkman_WM-D6C.jpg) — edvvc · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [Sony Walkman NWZ-S765](https://commons.wikimedia.org/wiki/File:2015_Sony_Walkman_NWZ-S765.JPG) — Jacek Halicki · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Sony Walkman WM-28](https://commons.wikimedia.org/wiki/File:Sony_Walkman_WM-28_(3).jpg) — Retired electrician · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- [Sony Walkman NWZ-S636F](https://commons.wikimedia.org/wiki/File:Sony_Walkman_NWZ-S636F_Lime_Green.jpg) — shinnygogo · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [Sony Walkman NW-E3](https://commons.wikimedia.org/wiki/File:SONY_WALKMAN_NW-E3_cropped.jpg) — rud.dk · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- [Sony Walkman NWZ-B135F](https://commons.wikimedia.org/wiki/File:Sony_Walkman_NWZ-B135F_P.jpg) — krashkraft · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [Sony Walkman WM-F404](https://commons.wikimedia.org/wiki/File:Sony_Walkman_WM-F404_(cropped_and_turned_image).jpg) — ocean yamaha · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- [Sony Walkman WM-2013](https://commons.wikimedia.org/wiki/File:Sony_Walkman_WM-2013.jpg) — Accurimbono · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Kindle Paperwhite 2](https://commons.wikimedia.org/wiki/File:Amazon_Kindle_Paperwhite_(2nd_Generation).jpg) — Katie Chan · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- [Kindle Paperwhite 3](https://commons.wikimedia.org/wiki/File:Amazon_Kindle_Paperwhite_3.jpg) — Wandelopa · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Nintendo Switch 2](https://commons.wikimedia.org/wiki/File:Nintendo_Switch_2_in_Handheld_Mode.jpg) — Crisco 1492 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- [Cinnabon Classic](https://commons.wikimedia.org/wiki/File:Classic_roll.jpg) — Btotanes · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+Book covers and metadata from [Standard Ebooks](https://standardebooks.org/about), CC0 contributions, see open-editions/catalog.json and gallery.json for individual links. Retail illustrations in fashion, design and dining tiles and court-products rows flagged imageGenerated are synthetic. Prices in the simulation are virtual.
+
+## Historical comic strips · public domain scans
+
+- [Krazy Kat 1916-05-14](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1916-05-14.jpg) — George Herriman
+- [Krazy Kat 1916-07-09](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1916-07-09.jpg) — George Herriman
+- [Krazy Kat 1918-05-05](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1918-05-05.jpg) — George Herriman
+- [Krazy Kat 1918-09-07](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1918-09-07.png) — George Herriman
+- [Little Nemo in Slumberland (1908-07-26)](https://commons.wikimedia.org/wiki/File:Little_Nemo_in_Slumberland_(1908-07-26).jpg) — Winsor McCay
+- [Little Nemo in Slumberland (1905-10-22)](https://commons.wikimedia.org/wiki/File:Little_Nemo_in_Slumberland_(1905-10-22).jpeg) — Winsor McCay
+- [Krazy Kat 1916-08-06 original](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1916-08-06_original.jpg) — George Herriman
+- [Krazy Kat 1920-10-15 original](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1920-10-15_original.jpg) — George Herriman
+- [Krazy Kat 1921-11-20 original](https://commons.wikimedia.org/wiki/File:Krazy_Kat_1921-11-20_original.jpg) — George Herriman
+- [Little Sammy Sneeze 1905-09-24](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-09-24.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1907-10-02](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1907-10-02.gif) — Winsor McCay
+- [Little Sammy Sneeze 1905-05-28](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-05-28.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1905-06-04](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-06-04.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1905-06-11](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-06-11.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1904-12-11](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1904-12-11.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1905-04-16](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-04-16.jpg) — Winsor McCay
+- [Little Sammy Sneeze 1905-05-14](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_1905-05-14.jpg) — Winsor McCay
+- [Little Sammy Sneeze Denver Republican 2 Oct 1904](https://commons.wikimedia.org/wiki/File:Little_Sammy_Sneeze_Denver_Republican_2_Oct_1904.jpg) — Winsor McCay / Staff of the Denver Republican
+- [Little Nemo in slumberland. Ha! Ha! I see smugglers in the distance! - Winsor McCay. LCCN2003675426](https://commons.wikimedia.org/wiki/File:Little_Nemo_in_slumberland._Ha!_Ha!_I_see_smugglers_in_the_distance!_-_Winsor_McCay._LCCN2003675426.tif) — McCay, Winsor, artist
+- [Little Nemo in Slumberland. I'm going home and leave you fellows, if you don't go soon! - Winsor McCay. LCCN2004672673](https://commons.wikimedia.org/wiki/File:Little_Nemo_in_Slumberland._I%27m_going_home_and_leave_you_fellows,_if_you_don%27t_go_soon!_-_Winsor_McCay._LCCN2004672673.jpg) — McCay, Winsor, artist

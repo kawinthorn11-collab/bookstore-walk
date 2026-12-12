@@ -57,13 +57,13 @@ export function replaced(name) {
 export function stock(scene,products,lit) {
   const units=[];
   function add(code,x,y,z,w,h,d,front) {
-    const selected=code%8===7 ? code-4 : code;
+    const selected=Math.floor(code/8)*8;
     units.push({idx:first+selected,code,x,y,z,w,h,d,a:front?Math.PI/2:-Math.PI/2});
   }
   plan.tables.forEach(([x,y],i)=>{
     for(let j=0;j<8;j++)add(8*i+j,x+(j%4-1.5)*1.05,y+(j<4?.425:-.425),-4.33,.492,.615,.381,j<4);
   });
-  for(const [x,y,code] of plan.giants)add(code,x,y,-3.89,1.98,2.475,1.32,true);
+
   const [x,y,count,dx,base,dy]=plan.wall;
   for(let k=0;k<6;k++)for(let j=0;j<count;j++)
     add(Math.floor(j*6/count)*8+(j+k)%7,x+j*dx,y-.095,-5.6+base+dy*k+.151,.24,.30,.19,true);
@@ -92,21 +92,29 @@ export function stock(scene,products,lit) {
   boxes.userData.load=()=>{
     boxes.userData.load=null;
     plan.series.forEach(([brand,name,id,price,names,colors],i)=>{
-      for(const set of [false,true]){
-        const image=new Image();
-        image.onload=()=>{
-          for(let j=set?7:0;j<(set?8:7);j++){
-            const x=j*192,y=i*240;
-            ctx.drawImage(image,x,y,192,192);
-            ctx.fillStyle='#'+(colors[j]||'d9bd7c');ctx.fillRect(x,y+192,192,8);
-            ctx.fillStyle='#12262a';ctx.fillRect(x,y+200,192,40);
-            ctx.fillStyle='white';ctx.font='bold 20px sans-serif';ctx.textAlign='center';
-            ctx.fillText(names[j]||'BLIND BOX',x+96,y+227,178);
-          }
-          map.needsUpdate=true;
-        };
-        image.src=cover(8*i+(set?7:0));
+      const artwork=new Image();
+      artwork.onload=()=>{
+        for(let j=0;j<8;j++){
+          const x=j*192,y=i*240;
+          ctx.drawImage(artwork,x+9,y+9,174,174);
+          ctx.fillStyle='#112320';ctx.fillRect(x+9,y+176,174,55);
+          ctx.textAlign='center';ctx.fillStyle='#f9d692';ctx.font='bold 18px Arial';ctx.fillText(name,x+96,y+199,164);
+          ctx.fillStyle='#fdf3d8';ctx.font='12px Arial';ctx.fillText('BLIND BOX   /   0'+(i+1),x+96,y+220);
+        }
+        map.needsUpdate=true;
+      };
+      artwork.src='./editions52/design'+(i+3)+'.webp';
+      for(let j=0;j<8;j++){
+        const x=j*192,y=i*240;
+        ctx.fillStyle='#'+colors[0];ctx.fillRect(x,y,192,240);
+        ctx.fillStyle='#102a2c';ctx.fillRect(x+9,y+9,174,222);
+        ctx.fillStyle='#ffda99';ctx.textAlign='center';ctx.font='bold 17px Arial';
+        ctx.fillText('SERIES 0'+(i+1),x+96,y+40);
+        ctx.font='bold 70px Georgia';ctx.fillText('?',x+96,y+120);
+        ctx.font='bold 19px Arial';ctx.fillStyle='#fff';ctx.fillText(name,x+96,y+165,165);
+        ctx.font='15px Arial';ctx.fillText('BLIND BOX',x+96,y+204);
       }
+      map.needsUpdate=true;
     });
   };
   boxes.receiveShadow=true;

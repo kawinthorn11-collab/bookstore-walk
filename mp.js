@@ -3,7 +3,7 @@
 // Each visitor shows as a figure with a name tag (visible through shelves), on the map, with the book they hold, whether they
 // sit or eat, and their starred products.
 import * as THREE from 'three';
-import { courtProductPhoto, courtProductShop, isCourtConsumable, resolveCourtProduct } from './court-products.js';
+import { courtProductPhoto, courtProductShop, isCourtConsumable, resolveCourtProduct } from './court-products.js?v=52';
 const $ = id => document.getElementById(id);
 const SEND_HZ = 10, CAP = 20;
 const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -163,6 +163,7 @@ window.__mpPeers = () => [...peers.values()].map(p => ({ x: p.obj.position.x, y:
 
 let joinRoom = null, roles = null;
 async function join(n) {
+  if(typeof RTCPeerConnection!=='function'){toast('อุปกรณ์นี้ไม่รองรับการเชื่อมต่อผู้เล่นอื่น · เดินคนเดียวได้');return}
   if (!joinRoom) ({ joinRoom, roles } = await import('./vendor/rtc-0.27.0.js'));
   const kicked = +localStorage.getItem('kickedUntil') || 0;
   if (kicked > Date.now()) { toast('แอดมินเชิญออกจากห้องออนไลน์ชั่วคราว — เดินเล่นคนเดียวได้ตามปกติ'); return; }
