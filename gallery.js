@@ -81,6 +81,10 @@ export function createGallery({loader,scene,finish,shops}) {
     g.fillStyle='#e5dac1';g.fillRect(98,-22,44,38);
     g.fillStyle='#5c4837';
     for(const [a,b,c,d] of plan.walls[(10-level)%7])g.fillRect(a,b,c-a,d-b);
+    for(const peer of window.__mpPeers?.()||[]){
+      if(peer.x<98||Math.abs(peer.fy-(level-3)*5.6)>1.5)continue;
+      g.fillStyle=peer.col;g.beginPath();g.arc(peer.x,peer.y,.61,0,2*Math.PI);g.fill();
+    }
     g.translate(x,y);g.rotate(yaw);g.fillStyle='#ce263b';g.beginPath();g.moveTo(0,1.6);g.lineTo(-.9,-1);g.lineTo(.9,-1);g.fill();g.restore();
     g.fillStyle='#fff';g.font='14px sans-serif';g.textAlign='center';
     g.fillText(level+'F   ·   '+floors[level-1],210,294);

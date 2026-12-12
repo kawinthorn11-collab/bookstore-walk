@@ -121,7 +121,7 @@ function clean(s) {
   const menuItem = Array.isArray(d) && window.__dbg.foodMenuItem(d[0], d[1]);
   const dish = menuItem && Number.isInteger(d[2]) && d[2] >= 1 && d[2] <= 5
     ? [d[0], d[1], d[2], Number.isInteger(d[3]) ? d[3] : -1] : null;
-  return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 20), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
+  return { x: num(s.x, -200, 200), z: num(s.z, -200, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 32), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
     held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : s.food, 30), dish, courtDish, sh: showCourt || /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
     marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
 }
@@ -163,7 +163,7 @@ window.__mpPeers = () => [...peers.values()].map(p => ({ x: p.obj.position.x, y:
 
 let joinRoom = null, roles = null;
 async function join(n) {
-  if (!joinRoom) ({ joinRoom, roles } = await import('https://esm.run/trystero@0.27.0'));
+  if (!joinRoom) ({ joinRoom, roles } = await import('./vendor/rtc-0.27.0.js'));
   const kicked = +localStorage.getItem('kickedUntil') || 0;
   if (kicked > Date.now()) { toast('แอดมินเชิญออกจากห้องออนไลน์ชั่วคราว — เดินเล่นคนเดียวได้ตามปกติ'); return; }
   roomNo = n; room = joinRoom({ appId: APP, use: [roles({ admins: ADMINS })] }, 'lobby-' + n);

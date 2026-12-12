@@ -1,4 +1,4 @@
-import {createGallery} from './gallery.js?v=48';
+import {createGallery} from './gallery.js?v=49';
 import * as atelier from './atelier.js?v=48';
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
