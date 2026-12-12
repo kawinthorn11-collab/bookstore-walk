@@ -215,7 +215,11 @@ export function life(options){
  function sit(mode){
    const i=sky.bay(camera.position.x);
    if(mode==='ride'&&!sky.hasRide(i)){flash('รอเครื่องเล่นสักครู่');return}
-   seat={mode,i,until:performance.now()+(mode==='ride'?18500:90000)};
+   const angle=sky.angle();
+   if(mode==='ride')options.face(angle+Math.PI/2,-.09);
+   $('hover').textContent='';
+   $('zone').textContent='ชั้น 3 · '+sky.names[i%10];
+   seat={mode,i,angle,until:performance.now()+(mode==='ride'?18500:90000)};
    phone.close()
  }
  function dismount(){
@@ -228,8 +232,11 @@ export function life(options){
    const {mode,i}=seat;
    if(performance.now()>seat.until||!options.active()||sky.bay(camera.position.x)!==i){dismount();return}
    const a=sky.angle();
-   if(mode==='ride')camera.position.set(sky.center(i)+1.13*Math.cos(a),1.85,-13-1.13*Math.sin(a));
-   else camera.position.set(sky.center(i)-2.35,1.59,-13)
+   if(mode==='ride'){
+     camera.rotateOnWorldAxis(T.Object3D.DEFAULT_UP,a-seat.angle);
+     seat.angle=a;
+     camera.position.set(sky.center(i)+1.26*Math.cos(a),1.67,-13-1.26*Math.sin(a));
+   }else camera.position.set(sky.center(i)-2.35,1.59,-13)
  }
  return {sky,seated,get sitting(){return !!seat},wearable:k=>k.startsWith("p")&&!!wardrobe[k.slice(1)],wear(k){const [slot,tone]=wardrobe[k.slice(1)];look[slot]=tone;show("closet");host.querySelector(".fitting57 button").click()},get look(){return look},show,context,update(){
    sky.update(options.active());deliver();

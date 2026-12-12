@@ -33,9 +33,13 @@ const assert=require('node:assert/strict');
    for(let y=-3;y<=15;y+=.1)if(!d.canGo(595,y,595,y-.1))throw Error('door '+y)
  });
  await p.evaluate(()=>{d.camera.position.set(565,1.6,-7);d.face(Math.PI/2);l.update()});
- await p.waitForFunction(()=>l.sky.hasRide(0));await shot('park');
+ await p.waitForFunction(()=>l.sky.hasRide(0)&&document.querySelector('#zone').textContent.includes('Harborland'));await shot('park');
  await p.evaluate(()=>{l.show('play');document.querySelector('#apps57 button').click();if(!l.sitting)throw Error('ride')});
- await p.waitForTimeout(600);
+ await p.waitForTimeout(600);await shot('onboard');
+ assert.equal(await p.locator('#hover').innerText(),'');
+ const angle=await p.evaluate(()=>{const a=l.sky.angle();return [Math.hypot(d.camera.position.x-565,d.camera.position.z+13),d.camera.quaternion.toArray()]});
+ assert(Math.abs(angle[0]-1.26)<.02);
+ await p.waitForTimeout(300);assert.notDeepEqual(await p.evaluate(()=>d.camera.quaternion.toArray()),angle[1]);
  await p.evaluate(()=>{l.show('play');document.querySelector('#apps57 button').click();if(l.sitting)throw Error('ride stop')});
  await p.evaluate(()=>{d.camera.position.set(575,1.6,-7);d.face(Math.PI/2,-.14);l.update()});
  await shot('suite');
