@@ -1,3 +1,4 @@
+import galleryPlan from './atelier/walls.js?v=48';
 import * as THREE from 'three';
 
 const finishes = {
@@ -120,13 +121,18 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
     mat.roughness = Math.min(mat.roughness, .30);
     mat.envMapIntensity = 1.18;
   }
+  const tiled = /floor|tile|terrazzo|marble|mall_pattern|pearl limestone|ivory stone/i.test(mat.name);
   const textured = !!mat.map;
   const uniform = { value: new THREE.Vector4(f.size, f.tone * (textured ? .64 : 1), f.relief * (mat.normalMap ? .24 : 1), f.rough) };
   const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey();
   const smokedOak = !mat.map && /^smoked oak(?:\.\d+)?$/i.test(mat.name);
-  mat.customProgramCacheKey = () => previousKey + '|surface-v2-' + kind + (smokedOak ? '-oak' : '');
+  mat.customProgramCacheKey = () => previousKey + '|surface-v2-' + kind + (smokedOak ? '-oak' : '') + (tiled ? '-contact' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     previous.call(mat, shader, renderer);
+    if (tiled) {
+      shader.uniforms.uFootprints=contactMap;
+      shader.uniforms.uStoneScan=stoneScan;
+    }
     shader.uniforms.uSurfaceMap = { value: makeTexture(kind) };
     shader.uniforms.uSurfaceFinish = uniform;
     shader.uniforms.uSurfaceQuality = surfaceQuality;
@@ -139,6 +145,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
         vSurfaceWorld = (modelMatrix * surfacePosition).xyz;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vSurfaceWorld;
+      ${tiled ? 'uniform sampler2D uFootprints, uStoneScan;' : ''}
       uniform sampler2D uSurfaceMap;
       uniform float uSurfaceQuality;
       uniform vec4 uSurfaceFinish;`)
@@ -163,6 +170,35 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
           #endif
           ${kind === 'stone' ? 'float vein = abs(fract(dot(grainUV, vec2(.52, .29)) + .085 * sin(grainUV.y * 4.9)) - .5); finish.rb -= (1.0 - smoothstep(.008, .043 + fwidth(vein), vein)) * vec2(.11, .10);' : ''}
         }
+        ${tiled ? `
+        vec2 floorP = vec2(vSurfaceWorld.x,-vSurfaceWorld.z);
+        float storey = clamp(floor(.5-vSurfaceWorld.y/5.6),floorP.x>98.?-4.:0.,2.);
+        float floorH = abs(vSurfaceWorld.y+storey*5.6);
+        if(floorH<.11 && surfaceAxis.y>max(surfaceAxis.x,surfaceAxis.z)){
+          vec2 address=(floorP+vec2(96.,30.+80.*storey))/vec2(256.,240.);
+          if(floorP.x>98.){
+            address=(vec2(1792.,135.+270.*(storey+4.))+6.*vec2(floorP.x-120.,floorP.y+3.))/vec2(2048.,1920.);
+            vec2 p=abs(floorP-vec2(120.,-3.));
+            float sky=1.-smoothstep(0.,10.,length(max(p-vec2(10.,5.),0.)));
+            float shop=exp(-.36*pow(abs(p.y-11.),2.));
+            diffuseColor.rgb *= vec3(.48,.44,.4)+sky*vec3(.74,.84,1.)+shop*vec3(.92,.71,.46);
+          }
+          float contact=texture2D(uFootprints,address).r;
+          diffuseColor.rgb *= mix(.93,1.,contact)*contact;
+          if(uSurfaceQuality>.0){
+            vec2 tile=floorP/1.6;
+            vec2 line=abs(fract(tile+.5)-.5);
+            vec2 footprint=max(fwidth(tile),vec2(.002));
+            vec2 seam=(1.-smoothstep(vec2(0.),footprint+.003,line))*.003/footprint;
+            float joint=clamp(max(seam.x,seam.y),0.,1.);
+            float stone=texture2D(uStoneScan,floorP/4.8).r;
+            diffuseColor.rgb *= (1.-.31*joint)*(.82+.40*stone);
+            finish.b+=.35*joint;
+            float lane=1.-smoothstep(2.1,3.,abs(floorP.y+3.));
+            float pool=exp(-.22*pow(length(vec2(mod(floorP.x,12.)-6.,floorP.y+3.)),2.));
+            diffuseColor.rgb *= mix(vec3(.97),vec3(.96,1.,1.07)+vec3(.48,.38,.22)*pool,lane);
+          }
+        }` : ''}
         float surfaceNear = 1.0 - smoothstep(7.0, 24.0, length(vViewPosition));
         diffuseColor.rgb *= 1.0 + finish.r * uSurfaceFinish.y;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -177,3 +213,42 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
   };
   return mat;
 }
+
+// One shared contact map for all three floors. Rotate each boutique's local
+// footprints into mall coordinates before painting the penumbra.
+const contactMap = { value:null };
+export function bakeContacts(floors, court, shops) {
+  const canvas = contactMap.value?.image || document.createElement('canvas');
+  canvas.width=2048; canvas.height=1920;
+  const g=canvas.getContext('2d');
+  g.fillStyle='#fff'; g.fillRect(0,0,2048,1920);
+  function shadow([x,y,r,t]) {
+    if (Math.min(r-x,t-y)>4) return;
+    for(const [spread,alpha] of [[.65,.045],[.39,.08],[.2,.15],[.08,.24],[0,.32]]){
+      g.fillStyle='rgba(0,0,0,'+alpha+')';
+      g.beginPath();
+      (g.roundRect||g.rect).call(g,x-spread,y-spread,r-x+2*spread,t-y+2*spread,spread);
+      g.fill();
+    }
+  }
+  floors.forEach(({solids},i)=>{
+    g.setTransform(8,0,0,8,768,240+640*i);
+    solids.forEach(shadow);
+    for(const shop of shops[i]){
+      if (!shop.room) continue;
+      g.save();g.translate(...court.center);g.rotate(shop.angle);
+      shop.room.solids.forEach(shadow);g.restore();
+    }
+  });
+  for(let level=-4;level<=2;level++){
+    g.setTransform(6,0,0,6,1792-720,153+270*(level+4));
+    galleryPlan.walls[(level+7)%7].forEach(shadow);
+  }
+  if (!contactMap.value) {
+    contactMap.value=new THREE.CanvasTexture(canvas);
+    contactMap.value.flipY=false;
+  }
+  contactMap.value.needsUpdate=true;
+}
+const stoneScan = { value:null };
+export function floorFinish(map) {stoneScan.value=map;}

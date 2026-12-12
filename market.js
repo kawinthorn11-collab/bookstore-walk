@@ -1,3 +1,4 @@
+import {cover as editionCover} from './atelier.js?v=48';
 import { PENDING, commitMarketJournal, receiptChange, recoverMarketJournal, tradeReceipt } from './market-ledger.js';
 import { courtProductPhoto, isCourtConsumable } from './court-products.js';
 
@@ -14,6 +15,7 @@ const photoHosts = new Set(['cdn.shopify.com', 'media.asiabooks.com', 'www.super
   'www.wrangler.co.th', 'www.greyhound.co.th', 'www.jaspal.com', 'japan-figure.com', 'zillymonkey.com',
   'superanimestore.com', 'galactictoys.com', 'giantrobot.com']);
 const cleanImage = (url, key) => {
+  if (/^p60(?:[0-3][0-9]|4[0-7])$/.test(key)) return editionCover(Number(key.slice(1))-6000);
   const local = courtProductPhoto(key);
   if (local) return local;
   if (typeof url !== 'string' || url.length >= 1200) return '';
