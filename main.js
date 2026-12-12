@@ -1,4 +1,5 @@
-import {tickets} from './stock-tickets.js?v=52';
+import {extendFood,remapFood,bazaar} from './promenade.js?v=53';
+import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles} from './reading.js?v=50';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=52';
 import {collectors} from './collectibles.js';
@@ -20,11 +21,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Music } from './music.js?v=41';
-import { createMarket } from './market.js?v=48';
+import { createMarket } from './market.js?v=53';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
-import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=52';
+import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=53';
 import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=52';
-import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=52';
+import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=53';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
@@ -43,6 +44,7 @@ const [LAY, DATA, WING, COURT_CATALOGUE, bookPlan] = await Promise.all([
   fetch('./court-shops.json').then(r => r.json()),
   fetch('./bookstore-extension.json?v=46').then(r => r.json())
 ]);
+extendFood(LAY);
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
 const marketEntrance = B(...WING.marketRoute.arrival);
 const COURT = WING.court, [courtX, courtY] = COURT.center;
@@ -159,6 +161,7 @@ function courtRoomAt(x, y, floor = fl) {
 }
 
 function courtAtCounter(shop, p = camera.position) {
+  if(shop.island)return !district.active&&!fl&&Math.abs(p.x-shop.x)<5.5&&Math.abs(p.z-shop.z)<4;
   if(shop.side&&shop.id>=400)return gallery.active(p.x)&&gallery.level===3-shop.floor&&Math.abs(p.x+85)<3.1&&Math.abs(p.z-3+shop.side*16)<2.6;
   if(shop.district)return shop.remote||!!district.active;
   if(gallery.active(p.x)&&gallery.level===6)return false;
@@ -171,6 +174,10 @@ function aimedCourtProduct(ndc = { x: 0, y: 0 }) {
   if(gallery.active(camera.position.x)){
     courtRay.layers.set(0);courtRay.setFromCamera(ndc,camera);
     return tickets51.pick(courtRay);
+  }
+  if(!fl&&!district.active&&camera.position.z>4){
+    courtRay.layers.set(0);courtRay.setFromCamera(ndc,camera);
+    const h=arcade53.pick(courtRay);if(h)return h;
   }
   const shop = courtRoomAt(camera.position.x, -camera.position.z);
   if (!shop?.display) return null;
@@ -704,12 +711,13 @@ roomLoader.register(parser => {
   parser.textureLoader = new THREE.TextureLoader(parser.options.manager);
   return { name: 'RoomImageDecoder' };
 });
-const [gltf, extension] = await Promise.all([
+const [gltf, extension, promenade] = await Promise.all([
   roomLoader.loadAsync('./room-entry.glb', e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
   }),
-  roomLoader.loadAsync('./bookstore-extension.glb?v=47')
+  roomLoader.loadAsync('./bookstore-extension.glb?v=47'),
+  roomLoader.loadAsync('./atelier/promenade.glb?v=53')
 ]);
 status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
@@ -814,6 +822,7 @@ let showcase = null, wingRequest = null, wingRetryAt = 0;
 gltf.scene.updateMatrixWorld(true);
 gltf.scene.traverse(mesh => {
   if (!mesh.isMesh) return;
+  if(!remapFood(mesh))return;
   let portal = false;
   for (let node = mesh; node; node = node.parent) {
     const name = node.name.replace('.', '');
@@ -895,6 +904,7 @@ uniform vec3 uBoard;`)
 }
 
 // Load the Blender fit-out outside the entrance critical path.
+const arcade53=bazaar(scene,loadCourtProducts);
 const tickets51=tickets(scene,loadCourtProducts,courtShops);
 const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
@@ -956,6 +966,12 @@ function galleryMenu(dialog,list){
     back.onclick=()=>{dialog.close();travelTo(0)};list.append(back);
   }
 }
+$('promenade-entry').onclick=()=>{
+  $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  if(sit||ladder||held)return;
+  travelTo(0);
+  camera.position.set(-6,curEye,2.45);face(-.19,.045);showCtx();
+};
 $('gallery-entry').onclick=async()=>{
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   const ticket=++travel;
@@ -1067,7 +1083,9 @@ function districtShop([name,category],id,u){
 }
 const atriumParts = [],atriumScans=new Set();
 async function installAtrium() {
-  const {scene: fit} = await roomLoader.loadAsync('./atelier/atrium.glb?v=48');
+  attachFit((await roomLoader.loadAsync('./atelier/atrium53.glb')).scene);
+}
+function attachFit(fit){
   fit.traverse(o=>{
     if(!o.isMesh) return;
     const level=Number(o.name[1]);
@@ -1075,6 +1093,7 @@ async function installAtrium() {
     o.visible=level===fl;
     o.receiveShadow=true;
     lit(o.material);
+    if(o.material.name==='Gallery glazing'){o.material.transparent=true;o.material.opacity=.22;o.material.depthWrite=false}
     finishSurface(o.material);
     if(/oak|limestone/i.test(o.material.name)&&!o.material.map){
       projectScan(o);o.material.userData.baseColor=o.material.color.clone();atriumScans.add(o.material);
@@ -1580,7 +1599,8 @@ function drawMap(px, py, yaw) {
     mctx.fillStyle='#d6b880';mctx.fillText('1-7F',MX(-63),MY(-3));
     mctx.fillStyle='#2a2018';
   }
-  if (fl) mctx.fillRect(MX(-36), MY(0), MX(60) - MX(-36), MY(-6) - MY(0));
+  if(!fl)mctx.fillRect(MX(-10),MY(-6),MX(30)-MX(-10),MY(-20)-MY(-6));
+  mctx.fillRect(MX(-36), MY(0), MX(60) - MX(-36), MY(-6) - MY(0));
   mctx.fillStyle = '#ffcf70'; mctx.font = '600 13px "Leelawadee UI",sans-serif'; mctx.textAlign = 'left'; mctx.fillText('ชั้น ' + FLOORS[fl].name, 14, 18);
   mctx.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fl].solids) mctx.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
   const star = (x, y, col) => { mctx.fillStyle = col; mctx.font = '13px sans-serif'; mctx.textAlign = 'center'; mctx.fillText('★', MX(x), MY(y) + 5); };
@@ -1632,6 +1652,7 @@ function duck() { if (sit || ladder) return; crouch = !crouch; eyeH = crouch ? 0
 
 // ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
 const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
+for(const [stall,menu] of Object.entries(FOOD))menu.forEach((row,i)=>{row.img='./editions53/food/'+stall+'-'+i+'.jpg'});
 recoverMarketJournal(localStorage);
 let wallet = +(localStorage.getItem('wallet') ?? 1000), reserved = reservedFunds(localStorage);
 const availableWallet = () => wallet - reserved;
@@ -1970,6 +1991,14 @@ const STALL_TH = { fc0: 'ข้าวมันไก่', fc1: 'ก๋วยเ�
 // backlit menu boards over each food-court stall: every dish with its photo and price (drawn once into a canvas)
 async function menuBoard(st) {
   const list = FOOD[st.name] || []; if (!list.length || st.name === 'cafe') return;
+  const title=document.createElement('canvas');title.width=1024;title.height=128;
+  const pen=title.getContext('2d');
+  pen.fillStyle='#17322c';pen.fillRect(0,0,1024,128);
+  pen.fillStyle='#ffe4ad';pen.textAlign='center';pen.font='bold 64px Tahoma';
+  pen.fillText('0'+(+st.name.slice(-1)+1)+'   /   '+STALL_TH[st.name],512,84,940);
+  const heading=new THREE.CanvasTexture(title);heading.colorSpace=THREE.SRGBColorSpace;
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.14,.515),new THREE.MeshBasicMaterial({map:heading}));
+  panel.position.set((st.x0+st.x1)/2,3.4,37.065);panel.rotation.y=Math.PI;scene.add(panel);
   const W = 2048, H = 486, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const F = '"Leelawadee UI","Segoe UI",sans-serif';
   g.fillStyle = '#fbf4e6'; g.fillRect(0, 0, W, H); g.fillStyle = '#7a2a16'; g.fillRect(0, 0, W, 64);
@@ -2185,6 +2214,10 @@ function findCtx(x, y) {
   if(district.active){
     if(cart.length)return {k:'pay',C:COUNTERS.find(c=>c.shop===cart[0].shop),t:'ชำระสินค้าที่ถือ · '+cart.length+' ชิ้น'};
     return district.context(x,y);
+  }
+  if(!fl&&y< -5&&y> -21){
+    const near=arcade53.shops.find(a=>Math.abs(x-a.x)<2.47&&Math.abs(y+a.z)<2.1);
+    if(near?.products)return {k:'court-shop',shop:near,t:near.name+' / 3F'};
   }
   if(gallery.active(x)){
     if(Math.abs(y+3)<3.25&&x< -102)return {k:'skyLift',t:'ลิฟต์ · เลือกชั้น'};
@@ -2844,7 +2877,7 @@ function guideToPoint(label, p, f, kind) { if(gallery.active(camera.position.x))
 function endGuide() { guide = null; beacon.visible = false; $('guide').style.display = 'none'; }
 $('gx').addEventListener('click', e => { e.stopPropagation(); endGuide(); });
 function bookstorePath(from, to) {
-  const step = .5, left = -80, bottom = -26, width = 330, height = 148;
+  const step = .5, left = -80, bottom = -40, width = 330, height = 176;
   const px = id => left + (id % width) * step;
   const py = id => bottom + Math.floor(id / width) * step;
   const cell = (x, y) => Math.round((x-left)/step) + Math.round((y-bottom)/step) * width;
@@ -2944,6 +2977,7 @@ renderer.setAnimationLoop(() => {
   const inEast=!district.active&&camera.position.x> -60;
   for(const part of atriumParts) part.visible=inEast&&part.userData.level===fl;
   if(inEast)for(const m of atriumScans)if(!(m.userData.retry>performance.now()))districtScan(m);
+  arcade53.update(camera.position,inEast&&fl===0);
   tickets51.update(camera.position,gallery.active(camera.position.x)?gallery.level:0);
   collectibles.update(camera.position,fl===1&&!district.active);
   if (editionBoxes) {
@@ -3207,11 +3241,12 @@ const market = createMarket({
   }
 });
 window.__market = market;
-window.__dbg = { arcade, tickets51, pickCourtProduct, collectibles,pickModel,prodAimed,openNextBox,closePay,stacks,skyBooks,gallery,canGo,travelTo,loadWing,district,openFull,SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
+window.__dbg = { arcade53, arcade, tickets51, pickCourtProduct, collectibles,pickModel,prodAimed,openNextBox,closePay,stacks,skyBooks,gallery,canGo,travelTo,loadWing,district,openFull,SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการจริง บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
 
 bakeContacts(FLOORS,COURT,courtShops);
 galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn);
 roomLoader.loadAsync('./district/front.glb?v=50').then(({scene:front})=>{front.traverse(district.decorate);scene.add(front)}).catch(console.warn);
+attachFit(promenade.scene);
 installAtrium().catch(()=>setTimeout(()=>installAtrium().catch(console.warn),5000));

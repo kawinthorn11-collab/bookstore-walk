@@ -1,10 +1,13 @@
-import additions from './editions52/catalog.js';
+import curated from './editions53/collection.js';
+import original from './editions52/catalog.js';
+const additions={...original};
+for(const [id,rows] of Object.entries(curated))additions[id]=[...(original[id]||[]),...rows];
 const fashion=['301/1','301/2','301/3','302/1','302/2','302/3','303/1','303/2','303/3','304/2','305/2','306/1','306/2','307/1','307/2','307/3'];
 function licensedRows(shop){
   return (additions[shop]||[]).filter(a=>a.id>24).map(a=>({...a,shop,key:courtKey(shop,a.id),display:a.image}));
 }
 const consumableShops = new Set([104, 105, 106, 107, 108, 208, 308, 501,502,701,702]);
-const shopIds = new Set([
+const shopIds = new Set([...Object.keys(curated).map(Number),
   101, 102, 103, 104, 105, 106, 107, 108,
   201, 202, 203, 204, 205, 206, 207, 208,
   301, 302, 303, 304, 305, 306, 307, 308, 401,402,501,502,701,702

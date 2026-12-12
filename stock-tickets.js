@@ -15,9 +15,9 @@ export function tickets(scene,load,shops){
    const rows=await load(shop.id);
    if(active.get(shop)!==group)return;
    const sign=i<4?1:-1,base=-101.5+11*(i%4);
-   const items=[...rows].sort((a,b)=>Number(!!b.display)-Number(!!a.display));
+   const items=[...rows].sort((a,b)=>Number(!!b.credit)-Number(!!a.credit)||Number(!!b.display)-Number(!!a.display));
    for(const [j,item] of items.entries()){
-     if(j>=24)break;
+     if(j>=(shop.id===402?26:24))break;
      const side=j<12?-1:1,slot=j%3;
      const c=document.createElement('canvas');c.width=384;c.height=320;
      const g=c.getContext('2d');g.fillStyle='#28241e';g.fillRect(0,0,384,320);
@@ -43,12 +43,17 @@ export function tickets(scene,load,shops){
      const m=new T.Mesh(new T.BoxGeometry(.69,.575,.148),new T.MeshStandardMaterial({map,roughness:.51}));
      m.position.set(base+side*4.78,shop.z+.833+Math.floor((j%12)/3)*.69,3-sign*(14.33+1.53*slot));
      m.rotation.y=-side*Math.PI/2;
-     if(shop.id>=500){
+     if(shop.id>=500&&j>=4){
+       const k=j-4;
+       m.position.set([-101,-93,-77,-69][k>>1]+(k%2?2:-2),shop.z+1.17,3-shop.side*14.7);
+       m.rotation.y=shop.side===1?0:Math.PI;
+     }else if(shop.id>=500){
        m.position.set(-85+(j-1.5)*1.05,shop.z+1.415,3-shop.side*15.65);
        m.rotation.y=shop.side===1?0:Math.PI;
      }else if(shop.id===401||shop.id===402){
-       const x=shop.id===401?110+j*.54:[104,112,128,136][Math.floor(j/4)]+(j%4<2?-2:2)+(j%2?1:-1)*.54;
-       m.position.set(x-205,6.77,3-14.7*shop.side);m.rotation.y=shop.side===1?0:Math.PI;
+       const x=j>=16?118.4+((j-16)%5)*.8:shop.id===401?118.8+j*1.2:[104,112,128,136][Math.floor(j/4)]+(j%4<2?-2:2)+(j%2?1:-1)*.54;
+       const center=j>=16||shop.id===401;
+       m.position.set(x-205,center?6.96+(j>=21?.47:0):6.77,3-(center?16:14.7)*shop.side);m.rotation.y=shop.side===1?0:Math.PI;
        m.scale.setScalar(.8);
      }
      m.userData.choice={shop,item};group.add(m);

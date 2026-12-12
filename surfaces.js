@@ -183,7 +183,7 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
             float shop=exp(-.36*pow(abs(p.y-11.),2.));
             diffuseColor.rgb *= vec3(.48,.44,.4)+sky*vec3(.74,.84,1.)+shop*vec3(.92,.71,.46);
           }
-          float contact=(floorP.x< -62.||floorP.x>160.)?1.:texture2D(uFootprints,address).r;
+          float contact=(floorP.y< -29.9||floorP.x< -62.||floorP.x>160.)?1.:texture2D(uFootprints,address).r;
           diffuseColor.rgb *= mix(.93,1.,contact)*contact;
           if(uSurfaceQuality>.0){
             vec2 tile=floorP/1.6;
@@ -195,6 +195,26 @@ export function finishSurface(mat, kind = materialFinish(mat.name)) {
             diffuseColor.rgb *= (1.-.31*joint)*(.82+.40*stone);
             finish.b+=.35*joint;
             float lane=1.-smoothstep(2.1,3.,abs(floorP.y+3.));
+            if(storey==0.&&floorP.y < -6. && floorP.y > -20. && abs(floorP.x-10.)<20.){
+              vec2 delta=vec2(mod(floorP.x-2.5,15.)-7.5,floorP.y+13.);
+              float halo=length(delta*vec2(.685,1.));
+              diffuseColor.rgb*=vec3(.82,.78,.73)+vec3(.44,.38,.31)*exp(-.21*halo*halo)+vec3(.13,.12,.1)*exp(-5.*abs(halo-2.4));
+            }
+            // Project the actual suspended rings onto polished stone along the mirror ray.
+            if(storey==0. && abs(floorP.x-10.)<20. && floorP.y<0. && floorP.y> -20.){
+              vec2 viewSlope=(floorP-vec2(cameraPosition.x,-cameraPosition.z))/max(.35,cameraPosition.y);
+              float fade=1.-smoothstep(3.,9.,length(viewSlope));
+              vec2 skyHit=floorP+viewSlope*4.24;
+              float skyRadius=length(vec2((mod(skyHit.x+2.,8.)-4.)/1.75,skyHit.y+3.));
+              float glow=exp(-4.2*abs(skyRadius-2.01))*(1.-smoothstep(19.,20.,abs(skyHit.x-10.)));
+              for(int layer=0;layer<3;layer++){
+                float h=float(layer);
+                vec2 hit=floorP+viewSlope*(4.74-.42*h);
+                float r=length(vec2((mod(hit.x-2.5,15.)-7.5)/1.46,hit.y+13.));
+                glow+=exp(-4.8*abs(r-2.505+.62*h))*(1.-smoothstep(19.,20.,abs(hit.x-10.)));
+              }
+              diffuseColor.rgb+=vec3(.28,.225,.16)*glow*fade*contact;
+            }
             float pool=exp(-.22*pow(length(vec2(mod(floorP.x,12.)-6.,floorP.y+3.)),2.));
             diffuseColor.rgb *= mix(vec3(.97),vec3(.96,1.,1.07)+vec3(.48,.38,.22)*pool,lane);
           }

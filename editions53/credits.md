@@ -1,0 +1,484 @@
+# V53 · Photo sources
+
+Collectible prints of museum objects and simulation menu photographs. No claim of branch inventory or endorsement. Images scaled for display.
+
+- 501 · [ข้าวซอยเนื้อ](https://commons.wikimedia.org/wiki/File:Khao_soi_nuea.jpg) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 501 · [ไส้อั่ว](https://commons.wikimedia.org/wiki/File:Sai_ua.JPG) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 501 · [ขนมจีนน้ำเงี้ยว](https://commons.wikimedia.org/wiki/File:Khanom_chin_nam_ngiao.jpg) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 501 · [ลาบ](https://commons.wikimedia.org/wiki/File:Larb_Thai_food_.JPG) — Tris_T7 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 501 · [ยำขนมจีน](https://commons.wikimedia.org/wiki/File:Yum_Khanom_Chin.jpg) — KINGSMEs · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 501 · [ส้มตำ](https://commons.wikimedia.org/wiki/File:Som_tam.jpg) — lazy fri13th · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 501 · [ผัดกะเพราหมู](https://commons.wikimedia.org/wiki/File:Pad_Krapow_Moo_(5338909764).jpg) — Ryan Snyder · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 501 · [ข้าวเหนียวมะม่วง](https://commons.wikimedia.org/wiki/File:Mango_sticky_rice.jpg) — Muzirian · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 502 · [หอยทอด](https://commons.wikimedia.org/wiki/File:Fried_oysters_(45934218432).jpg) — pelican from Tokyo, Japan · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 502 · [กุ้งย่าง](https://commons.wikimedia.org/wiki/File:Grilled_Prawns.jpg) — Iwuala Lucy · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 502 · [ปลานึ่ง](https://commons.wikimedia.org/wiki/File:Steamed_fish_in_dinner.jpg) — Apeach316 · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 502 · [หมึกทอด](https://commons.wikimedia.org/wiki/File:Fried_Squid_Rings.jpg) — Timothy Tsui · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 502 · [ปูผัดพริก](https://commons.wikimedia.org/wiki/File:Chilli_Crab.JPG) — Terence Ong · [CC BY 2.5](https://creativecommons.org/licenses/by/2.5)
+- 502 · [ข้าวผัดปู](https://commons.wikimedia.org/wiki/File:Crab_fried_rice.jpg) — Suiren2022 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 502 · [ทอดมันปลา](https://commons.wikimedia.org/wiki/File:Thai_Fish_Cakes_-_Poppy_Thai.jpg) — avlxyz · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 502 · [ต้มยำกุ้ง](https://commons.wikimedia.org/wiki/File:Tom_yum_goong-01.jpg) — kisocci · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 701 · [ข้าวแกงเขียวหวาน](https://commons.wikimedia.org/wiki/File:Green_curry_and_rice,_Mai_Do,_Montparnasse,_Paris_001.jpg) — Guilhem Vellut from Paris, France · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 701 · [มัสมั่นเนื้อ](https://commons.wikimedia.org/wiki/File:Beef_massaman_curry,_Saveurs_d%27Asie,_Rue_de_Vouill%C3%A9,_Paris_003.jpg) — Guilhem Vellut from Paris, France · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 701 · [ข้าวแกงเผ็ดเป็ด](https://commons.wikimedia.org/wiki/File:Red_Curry_Duck_Rice.jpg) — Ceeseven · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 701 · [พะแนง](https://commons.wikimedia.org/wiki/File:Panang_Curry_(3250505131).jpg) — Ryan Snyder · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 701 · [ต้มข่าไก่](https://commons.wikimedia.org/wiki/File:Tom_kha_kai.jpg) — Vysotsky · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 701 · [ข้าวเหนียวมะม่วงข้าวเหนียวดำ](https://commons.wikimedia.org/wiki/File:Purple_Mango_Sticky_rice.jpg) — Kenamparo · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 701 · [ขนมเบื้อง](https://commons.wikimedia.org/wiki/File:Khanom_bueang_01.jpg) — Ilya Plekhanov · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 701 · [ขนมครก](https://commons.wikimedia.org/wiki/File:Khanom_Krok.jpg) — Boonlert · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 702 · [ข้าวผัดหมู](https://commons.wikimedia.org/wiki/File:Khao_phat_mu.jpg) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 702 · [ผัดซีอิ๊ว](https://commons.wikimedia.org/wiki/File:Pad_See_Ew.jpg) — Jose Nicdao · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 702 · [ก๋วยเตี๋ยวเรือ](https://commons.wikimedia.org/wiki/File:Bowl_of_boat_noodles.jpg) — Emppowering · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 702 · [ข้าวหมูแดง](https://commons.wikimedia.org/wiki/File:Khao_mu_daeng.jpg) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 702 · [ข้าวหมกไก่](https://commons.wikimedia.org/wiki/File:Khao_mok_kai.JPG) — Takeaway · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 702 · [โรตี](https://commons.wikimedia.org/wiki/File:Roti_canai.jpg) — The original uploader was Johnleemk at English Wikipedia . · [CC BY 2.5](https://creativecommons.org/licenses/by/2.5)
+- 702 · [บิบิมบับ](https://commons.wikimedia.org/wiki/File:Korean_Bibimbap.jpg) — Shene81 · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- 702 · [ข้าวผัดกิมจิ](https://commons.wikimedia.org/wiki/File:Kimchi_fried_rice.jpg) — Sharon Ang · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 208 · [ชาไทยเย็น](https://commons.wikimedia.org/wiki/File:Thai_iced_tea_(5741022036).jpg) — Neil Conway from Oakland, USA · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 208 · [ชานมไข่มุก](https://commons.wikimedia.org/wiki/File:Bubble_tea_on_a_hot_day.jpg) — Jane023 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 208 · [ชานมเย็น](https://commons.wikimedia.org/wiki/File:Ice_milk_tea.JPG) — Mk2010 · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 208 · [มัทฉะลาเต้](https://commons.wikimedia.org/wiki/File:Matcha_latte.jpg) — Noriko YAMAMOTO · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 104 · [ชามะนาวร้อน](https://commons.wikimedia.org/wiki/File:Hot_Lemon_Tea.jpg) — Gaurav Dhwaj Khadka · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 104 · [ชามะลิส้ม](https://commons.wikimedia.org/wiki/File:Orange_and_jasmine_tea_(2).jpg) — Fumikas Sagisavas · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 104 · [มัทฉะลาเต้อาร์ต](https://commons.wikimedia.org/wiki/File:Matcha_Latte_Art.jpg) — Aqilla Rahmi · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
+- 105 · [ไก่ทอดเกาหลี](https://commons.wikimedia.org/wiki/File:Korean_fried_chicken_2.jpg) — Jumi Kang · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 105 · [จับแช](https://commons.wikimedia.org/wiki/File:Korean.food-Japchae-03.jpg) — by snak (a flickr user) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 105 · [ชุดบิบิมบับ](https://commons.wikimedia.org/wiki/File:Bibimbap_Set.JPG) — (WT-en) Jpatokal at English Wikivoyage · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 105 · [ต๊อกโบกี](https://commons.wikimedia.org/wiki/File:Garaetteok_Tteokbokki.jpg) — Kimseoeun2023079825 · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 105 · [ข้าวผัดกิมจิ](https://commons.wikimedia.org/wiki/File:Kimchi_Fried_Rice.jpg) — Korea.net / Korean Culture and Information Service · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 108 · [โฮมเมดซินนามอนโรล](https://commons.wikimedia.org/wiki/File:Home_made_Cinnamon_Roll.jpg) — Mervat Salman · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 108 · [กาแฟเย็น](https://commons.wikimedia.org/wiki/File:Iced_coffee.jpg) — Kim Dae Jeung · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 108 · [ลาเต้เย็น](https://commons.wikimedia.org/wiki/File:Iced_Latte.jpg) — Dredre Lovee · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 108 · [คาปูชิโน](https://commons.wikimedia.org/wiki/File:Cappuccino.jpg) — Brian Snelson · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 108 · [มอคค่า](https://commons.wikimedia.org/wiki/File:Mocha_coffee.jpg) — Ernst Vikne · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 108 · [อเมริกาโนเย็น](https://commons.wikimedia.org/wiki/File:Iced_americano.jpg) — Debbie Tingzon · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 304 · [Levi’s 501](https://commons.wikimedia.org/wiki/File:Levis_501_rear_detail.jpg) — Blake Burkhart · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
+- 402 · [Sony Cyber-shot W800](https://commons.wikimedia.org/wiki/File:Sony_Cyber-Shot_W800.jpg) — AndLikeThings · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 402 · [Canon EOS R5](https://commons.wikimedia.org/wiki/File:Canon_EOS_R5.jpg) — Harrison Jones · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Canon EOS 400D](https://commons.wikimedia.org/wiki/File:Canon_EOS_400D.jpg) — Thomas Wolf ( Der Wolf im Wald ) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 402 · [Fujifilm X-M5](https://commons.wikimedia.org/wiki/File:Fujifilm_X-M5_-_2.jpg) — Kyu3a · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Apple Watch 8](https://commons.wikimedia.org/wiki/File:Apple_Watch_8.jpg) — RT2231 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Apple Watch Ultra 3 Ti Ocean Band](https://commons.wikimedia.org/wiki/File:Apple_Watch_Ultra_3_Ti_Ocean_Band_(2026)_07.jpg) — Gpkp · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Leica M Typ 262](https://commons.wikimedia.org/wiki/File:Leica_M_(Typ_262)_front_with_a_Leitz_28mm_Elmarit_lens.jpg) — Matthew T Rader · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Leica M-E](https://commons.wikimedia.org/wiki/File:Leica_M-E.jpg) — BUTTON74 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Sony PlayStation Portable](https://commons.wikimedia.org/wiki/File:PlayStation_Portable_plugged_in.jpg) — Sensibilität Sensibilité · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
+- 402 · [Olympus OM-D E-M1](https://commons.wikimedia.org/wiki/File:Olympus_OM-D_E-M1-_20131118.jpg) — Kreuzschnabel · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 402 · [Olympus OM-D E-M1 Mark II](https://commons.wikimedia.org/wiki/File:Olympus_OM-D_E-M1_Mark_II_Geh%C3%A4use-20240116-RM-122742.jpg) — Reinhold Möller Ermell · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Sony Alpha 380](https://commons.wikimedia.org/wiki/File:Sony_Alpha_380_--_2014_--_0055A.jpg) — Anıl Öztaş · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Sony Alpha 99](https://commons.wikimedia.org/wiki/File:Sony_Alpha_99_--_2023_--_8063-78.jpg) — Anil Öztas · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+- 402 · [Pentax K-01](https://commons.wikimedia.org/wiki/File:Pentax_K-01_5370.jpg) — user:joergens.mi · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+- 402 · [Pentax K-S2](https://commons.wikimedia.org/wiki/File:Pentax_K-S2_01_crop.jpg) — TAKA@P.P.R.S · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
+- 801 · [Dress MET 40.45ab](https://commons.wikimedia.org/wiki/File:Dress_MET_40.45ab_F.jpg) — Creator:Mon. Vignon · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET 2006.408](https://commons.wikimedia.org/wiki/File:Dress_MET_2006.408_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET 1986.304ab](https://commons.wikimedia.org/wiki/File:Dress_MET_1986.304ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Morning dress MET 1978.392.1](https://commons.wikimedia.org/wiki/File:Morning_dress_MET_1978.392.1_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Afternoon dress MET 1978.477.4ab](https://commons.wikimedia.org/wiki/File:Afternoon_dress_MET_1978.477.4ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET DT5703](https://commons.wikimedia.org/wiki/File:Dress_MET_DT5703.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET CI64.14bck](https://commons.wikimedia.org/wiki/File:Dress_MET_CI64.14bck.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dinner dress MET DT9317](https://commons.wikimedia.org/wiki/File:Dinner_dress_MET_DT9317.jpg) — Alice M. Dunstan · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dinner dress MET DT9316](https://commons.wikimedia.org/wiki/File:Dinner_dress_MET_DT9316.jpg) — Alice M. Dunstan · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dinner dress MET DT9315](https://commons.wikimedia.org/wiki/File:Dinner_dress_MET_DT9315.jpg) — Alice M. Dunstan · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET CI68.53.9dig2](https://commons.wikimedia.org/wiki/File:Dress_MET_CI68.53.9dig2.jpg) — Liberty · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET 20E DP137228R2](https://commons.wikimedia.org/wiki/File:Dress_MET_20E_DP137228R2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Dress MET CP821 side CP4](https://commons.wikimedia.org/wiki/File:Dress_MET_CP821_side_CP4.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET CI57.57.10](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_CI57.57.10_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET 1973.199.2b](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_1973.199.2b_F.jpg) — Lanvin / Jeanne Lanvin · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET DT414](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_DT414.jpg) — Callot Soeurs · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET CI61.7ab](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_CI61.7ab_S.jpg) — Francevramant · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET CI51.113](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_CI51.113_S.jpg) — Callot Soeurs · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET 1977.303.2 D3](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_1977.303.2_D3.jpg) — Callot Soeurs · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET 1982.528.7b](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_1982.528.7b_F.jpeg) — Jeanne Lanvin / Lanvin · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET 1974.194.5 TQL](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_1974.194.5_TQL.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening dress MET 63.226.5a-b threequarter front CP4](https://commons.wikimedia.org/wiki/File:Evening_dress_MET_63.226.5a-b_threequarter_front_CP4.jpg) — Rouff · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Cocktail dress MET 1979.424.4](https://commons.wikimedia.org/wiki/File:Cocktail_dress_MET_1979.424.4_F.jpg) — Ceil Chapman · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Cocktail dress MET 1979.424.1](https://commons.wikimedia.org/wiki/File:Cocktail_dress_MET_1979.424.1_F.jpg) — Ceil Chapman · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Cocktail dress MET 2000.366.1a](https://commons.wikimedia.org/wiki/File:Cocktail_dress_MET_2000.366.1a_F.jpg) — Ceil Chapman · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Coat MET 1988.300](https://commons.wikimedia.org/wiki/File:Coat_MET_1988.300_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Coat MET CI66.1.1](https://commons.wikimedia.org/wiki/File:Coat_MET_CI66.1.1_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Coat MET 1986.73.3](https://commons.wikimedia.org/wiki/File:Coat_MET_1986.73.3_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Evening coat MET 1979.116.1](https://commons.wikimedia.org/wiki/File:Evening_coat_MET_1979.116.1_F.jpg) — Vitaldi Babani · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 801 · [Coat MET 31158](https://commons.wikimedia.org/wiki/File:Coat_MET_31158.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET DP142081](https://commons.wikimedia.org/wiki/File:Coat_MET_DP142081.jpg) — Paul Poiret · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET DP142104](https://commons.wikimedia.org/wiki/File:Coat_MET_DP142104.jpg) — Paul Poiret · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET sf12-127a](https://commons.wikimedia.org/wiki/File:Coat_MET_sf12-127a.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET CI55.48](https://commons.wikimedia.org/wiki/File:Coat_MET_CI55.48_S.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET CI1988.300](https://commons.wikimedia.org/wiki/File:Coat_MET_CI1988.300.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET 1988.300alt](https://commons.wikimedia.org/wiki/File:Coat_MET_1988.300alt.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET wb-56.118c](https://commons.wikimedia.org/wiki/File:Coat_MET_wb-56.118c.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Coat MET wb-15.95.141](https://commons.wikimedia.org/wiki/File:Coat_MET_wb-15.95.141.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET CI69.9.1](https://commons.wikimedia.org/wiki/File:Jacket_MET_CI69.9.1_F.jpg) — Révillon Frères · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET 2010.342](https://commons.wikimedia.org/wiki/File:Jacket_MET_2010.342_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET C.I.59.36](https://commons.wikimedia.org/wiki/File:Jacket_MET_C.I.59.36_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET C.I.54.4.3](https://commons.wikimedia.org/wiki/File:Jacket_MET_C.I.54.4.3_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET C.I.46.9.90](https://commons.wikimedia.org/wiki/File:Jacket_MET_C.I.46.9.90_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET C.I.69.33.15ab](https://commons.wikimedia.org/wiki/File:Jacket_MET_C.I.69.33.15ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Dressing jacket MET CI41.118.3](https://commons.wikimedia.org/wiki/File:Dressing_jacket_MET_CI41.118.3_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET 53836](https://commons.wikimedia.org/wiki/File:Jacket_MET_53836.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET 155716](https://commons.wikimedia.org/wiki/File:Jacket_MET_155716.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET DP159816](https://commons.wikimedia.org/wiki/File:Jacket_MET_DP159816.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET DP145103](https://commons.wikimedia.org/wiki/File:Jacket_MET_DP145103.jpg) — Paul Poiret · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET DP159815](https://commons.wikimedia.org/wiki/File:Jacket_MET_DP159815.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Jacket MET DP159814](https://commons.wikimedia.org/wiki/File:Jacket_MET_DP159814.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET 1996.392](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_1996.392_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET 1980.72.9](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_1980.72.9_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET 1979.34.1](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_1979.34.1_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET CI58.61.2](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_CI58.61.2_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET CI60.22.54](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_CI60.22.54_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET 1979.346.33](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_1979.346.33_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Riding waistcoat MET 1981.14.2](https://commons.wikimedia.org/wiki/File:Riding_waistcoat_MET_1981.14.2_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET MM22855](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_MM22855.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 802 · [Waistcoat MET DT253786](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_DT253786.jpg) — Anna Maria Garthwaite / Peter Lekeux · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Waistcoat MET CI60.22.51](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_CI60.22.51.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Waistcoat MET 85.4.7 CP2](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_85.4.7_CP2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Waistcoat MET 43.130.8](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_43.130.8_S1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Waistcoat MET 21.136.4](https://commons.wikimedia.org/wiki/File:Waistcoat_MET_21.136.4_S2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 38.32ab](https://commons.wikimedia.org/wiki/File:Suit_MET_38.32ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 2013.516b](https://commons.wikimedia.org/wiki/File:Suit_MET_2013.516b_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 13.49.10ab](https://commons.wikimedia.org/wiki/File:Suit_MET_13.49.10ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 122820](https://commons.wikimedia.org/wiki/File:Suit_MET_122820.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DT4249](https://commons.wikimedia.org/wiki/File:Suit_MET_DT4249.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DP325949](https://commons.wikimedia.org/wiki/File:Suit_MET_DP325949.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DT253860](https://commons.wikimedia.org/wiki/File:Suit_MET_DT253860.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 1997.509c](https://commons.wikimedia.org/wiki/File:Suit_MET_1997.509c.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DP-1030-002](https://commons.wikimedia.org/wiki/File:Suit_MET_DP-1030-002.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DP-1030-003](https://commons.wikimedia.org/wiki/File:Suit_MET_DP-1030-003.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET DP-1030-001](https://commons.wikimedia.org/wiki/File:Suit_MET_DP-1030-001.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Suit MET 2011.104b](https://commons.wikimedia.org/wiki/File:Suit_MET_2011.104b_F.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Gym Suit MET 34.1150b CP2](https://commons.wikimedia.org/wiki/File:Gym_Suit_MET_34.1150b_CP2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET 1980.447](https://commons.wikimedia.org/wiki/File:Shirt_MET_1980.447_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET C.I.58.20](https://commons.wikimedia.org/wiki/File:Shirt_MET_C.I.58.20_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET CI37.45.60](https://commons.wikimedia.org/wiki/File:Shirt_MET_CI37.45.60_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET C.I.46.82.10](https://commons.wikimedia.org/wiki/File:Shirt_MET_C.I.46.82.10_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET C.I.45.68.147](https://commons.wikimedia.org/wiki/File:Shirt_MET_C.I.45.68.147_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET 25.91](https://commons.wikimedia.org/wiki/File:Shirt_MET_25.91.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Shirt MET 1976.60.3](https://commons.wikimedia.org/wiki/File:Shirt_MET_1976.60.3.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Mail Shirt MET DP124292](https://commons.wikimedia.org/wiki/File:Mail_Shirt_MET_DP124292.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Mail Shirt MET DP147173](https://commons.wikimedia.org/wiki/File:Mail_Shirt_MET_DP147173.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Man's Shirt MET DP152112](https://commons.wikimedia.org/wiki/File:Man%27s_Shirt_MET_DP152112.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Talismanic Shirt MET 269166](https://commons.wikimedia.org/wiki/File:Talismanic_Shirt_MET_269166.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Mail Shirt MET 2016.2 006AA2016](https://commons.wikimedia.org/wiki/File:Mail_Shirt_MET_2016.2_006AA2016.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 803 · [Mail Shirt MET sfeah14-25-1540BTS1D2b](https://commons.wikimedia.org/wiki/File:Mail_Shirt_MET_sfeah14-25-1540BTS1D2b.jpeg) — Bechler · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 17.26.8](https://commons.wikimedia.org/wiki/File:Skirt_MET_17.26.8_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 35.98.3](https://commons.wikimedia.org/wiki/File:Skirt_MET_35.98.3_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 5548](https://commons.wikimedia.org/wiki/File:Skirt_MET_5548.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 101477](https://commons.wikimedia.org/wiki/File:Skirt_MET_101477.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 200193](https://commons.wikimedia.org/wiki/File:Skirt_MET_200193.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET AR1291](https://commons.wikimedia.org/wiki/File:Skirt_MET_AR1291.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET AR1292](https://commons.wikimedia.org/wiki/File:Skirt_MET_AR1292.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET CI53.74.1](https://commons.wikimedia.org/wiki/File:Skirt_MET_CI53.74.1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 86.2.2 CP2](https://commons.wikimedia.org/wiki/File:Skirt_MET_86.2.2_CP2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET CI39.13.224](https://commons.wikimedia.org/wiki/File:Skirt_MET_CI39.13.224.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 2010.156](https://commons.wikimedia.org/wiki/File:Skirt_MET_2010.156_F.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET CI39.13.168](https://commons.wikimedia.org/wiki/File:Skirt_MET_CI39.13.168.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Skirt MET 55.26.86 CP4](https://commons.wikimedia.org/wiki/File:Skirt_MET_55.26.86_CP4.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET CI46.64a](https://commons.wikimedia.org/wiki/File:Ensemble_MET_CI46.64a_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET 49.3.32abe](https://commons.wikimedia.org/wiki/File:Ensemble_MET_49.3.32abe_F.jpg) — Redfern · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET 49.3.32abce](https://commons.wikimedia.org/wiki/File:Ensemble_MET_49.3.32abce_F.jpg) — Redfern · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET C.I.51.23.1ab](https://commons.wikimedia.org/wiki/File:Ensemble_MET_C.I.51.23.1ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET C.I.42.76.3a–e](https://commons.wikimedia.org/wiki/File:Ensemble_MET_C.I.42.76.3a%E2%80%93e_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Evening ensemble MET 1985.140.3a](https://commons.wikimedia.org/wiki/File:Evening_ensemble_MET_1985.140.3a_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Wedding ensemble MET C.I.52.10.1ab](https://commons.wikimedia.org/wiki/File:Wedding_ensemble_MET_C.I.52.10.1ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Wedding ensemble MET C.I.44.48.3ab](https://commons.wikimedia.org/wiki/File:Wedding_ensemble_MET_C.I.44.48.3ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Mourning ensemble MET C.I.41.21.4a](https://commons.wikimedia.org/wiki/File:Mourning_ensemble_MET_C.I.41.21.4a_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Christening ensemble MET CI43.7.44ac](https://commons.wikimedia.org/wiki/File:Christening_ensemble_MET_CI43.7.44ac_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET DT3757](https://commons.wikimedia.org/wiki/File:Ensemble_MET_DT3757.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET 40.403a-c bw](https://commons.wikimedia.org/wiki/File:Ensemble_MET_40.403a-c_bw.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Ensemble MET 1976.208.1ab](https://commons.wikimedia.org/wiki/File:Ensemble_MET_1976.208.1ab_S.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Scarf MET 1991.187.8](https://commons.wikimedia.org/wiki/File:Scarf_MET_1991.187.8_F.jpg) — Maria Monaci Gallenga · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Scarf MET 63136](https://commons.wikimedia.org/wiki/File:Scarf_MET_63136.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Scarf MET 63147](https://commons.wikimedia.org/wiki/File:Scarf_MET_63147.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 804 · [Scarf MET 63150](https://commons.wikimedia.org/wiki/File:Scarf_MET_63150.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET 81759](https://commons.wikimedia.org/wiki/File:Scarf_MET_81759.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET DP5479](https://commons.wikimedia.org/wiki/File:Scarf_MET_DP5479.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET 134945](https://commons.wikimedia.org/wiki/File:Scarf_MET_134945.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET 183874](https://commons.wikimedia.org/wiki/File:Scarf_MET_183874.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET 130029](https://commons.wikimedia.org/wiki/File:Scarf_MET_130029.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET DP5387](https://commons.wikimedia.org/wiki/File:Scarf_MET_DP5387.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET CI64.26.6](https://commons.wikimedia.org/wiki/File:Scarf_MET_CI64.26.6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Scarf MET CI44.64.65](https://commons.wikimedia.org/wiki/File:Scarf_MET_CI44.64.65.jpg) — Callot Soeurs · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI53.39ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI53.39ab_F.jpg) — Creator:Alfred J. Cammeyer · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI40.175.2](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI40.175.2_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET 1983.386ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_1983.386ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI38.47.6ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI38.47.6ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI69.24.5ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI69.24.5ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET 29.158.886ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_29.158.886ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI45.36.17ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI45.36.17ab_F.jpg) — Creator:F. Pinet, Paris · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET 2002.537.1ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_2002.537.1ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI42.67.25ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI42.67.25ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET 1973.114.3ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_1973.114.3ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI 60.22.21ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI_60.22.21ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET CI38.23.152ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_CI38.23.152ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Shoes MET 1979.346.215ab](https://commons.wikimedia.org/wiki/File:Shoes_MET_1979.346.215ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET 43.129.8](https://commons.wikimedia.org/wiki/File:Boots_MET_43.129.8_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET 43.129.7](https://commons.wikimedia.org/wiki/File:Boots_MET_43.129.7_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET 37.144.23](https://commons.wikimedia.org/wiki/File:Boots_MET_37.144.23_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET 37.144.24](https://commons.wikimedia.org/wiki/File:Boots_MET_37.144.24_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET 13.49.37ab](https://commons.wikimedia.org/wiki/File:Boots_MET_13.49.37ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET CI59.48.2ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI59.48.2ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET CI54.44.8ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI54.44.8ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET CI38.23.165ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI38.23.165ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 805 · [Boots MET CI38.23.163ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI38.23.163ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Wedding boots MET CI40.163ab](https://commons.wikimedia.org/wiki/File:Wedding_boots_MET_CI40.163ab_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Boots MET CI40.40ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI40.40ab.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Boots MET CI41.24.4ab](https://commons.wikimedia.org/wiki/File:Boots_MET_CI41.24.4ab.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Boots MET C.I.62.15.5a, b](https://commons.wikimedia.org/wiki/File:Boots_MET_C.I.62.15.5a,_b.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET CI42.172](https://commons.wikimedia.org/wiki/File:Hat_MET_CI42.172_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET 2006.30bcd](https://commons.wikimedia.org/wiki/File:Hat_MET_2006.30bcd_F.jpg) — Creator:John N. Genin · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET 1974.243.18](https://commons.wikimedia.org/wiki/File:Hat_MET_1974.243.18_F.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET AR857](https://commons.wikimedia.org/wiki/File:Hat_MET_AR857.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET 15046](https://commons.wikimedia.org/wiki/File:Hat_MET_15046.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET AR733](https://commons.wikimedia.org/wiki/File:Hat_MET_AR733.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET AR105](https://commons.wikimedia.org/wiki/File:Hat_MET_AR105.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET AR736](https://commons.wikimedia.org/wiki/File:Hat_MET_AR736.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET 15.91](https://commons.wikimedia.org/wiki/File:Hat_MET_15.91.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET DP18740](https://commons.wikimedia.org/wiki/File:Hat_MET_DP18740.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET CI54.59](https://commons.wikimedia.org/wiki/File:Hat_MET_CI54.59.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Hat MET DP18717](https://commons.wikimedia.org/wiki/File:Hat_MET_DP18717.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET 182058](https://commons.wikimedia.org/wiki/File:Vase_MET_182058.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP262502](https://commons.wikimedia.org/wiki/File:Vase_MET_DP262502.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP244083](https://commons.wikimedia.org/wiki/File:Vase_MET_DP244083.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP243722](https://commons.wikimedia.org/wiki/File:Vase_MET_DP243722.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP268035](https://commons.wikimedia.org/wiki/File:Vase_MET_DP268035.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP239102](https://commons.wikimedia.org/wiki/File:Vase_MET_DP239102.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP244076](https://commons.wikimedia.org/wiki/File:Vase_MET_DP244076.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP229750](https://commons.wikimedia.org/wiki/File:Vase_MET_DP229750.jpg) — Creator:Gates Potteries (Teco Pottery) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP243793](https://commons.wikimedia.org/wiki/File:Vase_MET_DP243793.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET DP208088](https://commons.wikimedia.org/wiki/File:Vase_MET_DP208088.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET cop0223s2](https://commons.wikimedia.org/wiki/File:Vase_MET_cop0223s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Vase MET sf24-159-2s2](https://commons.wikimedia.org/wiki/File:Vase_MET_sf24-159-2s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Bottle MET 7310](https://commons.wikimedia.org/wiki/File:Bottle_MET_7310.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 806 · [Bottle MET 123809](https://commons.wikimedia.org/wiki/File:Bottle_MET_123809.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET 176881](https://commons.wikimedia.org/wiki/File:Bottle_MET_176881.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET DP122922](https://commons.wikimedia.org/wiki/File:Bottle_MET_DP122922.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET wb-66.4.9](https://commons.wikimedia.org/wiki/File:Bottle_MET_wb-66.4.9.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET vs36 30 58](https://commons.wikimedia.org/wiki/File:Bottle_MET_vs36_30_58.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET sf65-52-1a](https://commons.wikimedia.org/wiki/File:Bottle_MET_sf65-52-1a.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET sf59-22-3s2](https://commons.wikimedia.org/wiki/File:Bottle_MET_sf59-22-3s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET 40.170.449](https://commons.wikimedia.org/wiki/File:Bottle_MET_40.170.449.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET sf30-40-14a](https://commons.wikimedia.org/wiki/File:Bottle_MET_sf30-40-14a.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Bottle MET sf30-40-13a](https://commons.wikimedia.org/wiki/File:Bottle_MET_sf30-40-13a.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Figured bottle MET 8138](https://commons.wikimedia.org/wiki/File:Figured_bottle_MET_8138.jpg) — Creator:Isabella Glass Works/ New Brooklyn Glass Works · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf08-268as6](https://commons.wikimedia.org/wiki/File:Jar_MET_sf08-268as6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Oil Jar MET cop0001s1](https://commons.wikimedia.org/wiki/File:Oil_Jar_MET_cop0001s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2187s5](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2187s5.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-1735s6](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-1735s6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2199s1](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2199s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2188s1](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2188s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2185s6](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2185s6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2189s1](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2189s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Jar MET sf17-194-2184s6](https://commons.wikimedia.org/wiki/File:Jar_MET_sf17-194-2184s6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 51811](https://commons.wikimedia.org/wiki/File:Pitcher_MET_51811.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 15038](https://commons.wikimedia.org/wiki/File:Pitcher_MET_15038.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 45243](https://commons.wikimedia.org/wiki/File:Pitcher_MET_45243.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 115328](https://commons.wikimedia.org/wiki/File:Pitcher_MET_115328.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 141768](https://commons.wikimedia.org/wiki/File:Pitcher_MET_141768.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 246899](https://commons.wikimedia.org/wiki/File:Pitcher_MET_246899.jpg) — Union Porcelain Works · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 239095](https://commons.wikimedia.org/wiki/File:Pitcher_MET_239095.jpg) — Creator:Cook Pottery Company · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 254564](https://commons.wikimedia.org/wiki/File:Pitcher_MET_254564.jpg) — Creator:Ott and Brewer · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 200051](https://commons.wikimedia.org/wiki/File:Pitcher_MET_200051.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET 201416](https://commons.wikimedia.org/wiki/File:Pitcher_MET_201416.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 807 · [Pitcher MET ADA5048](https://commons.wikimedia.org/wiki/File:Pitcher_MET_ADA5048.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Pitcher MET DP123797](https://commons.wikimedia.org/wiki/File:Pitcher_MET_DP123797.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Pitcher MET DP256291](https://commons.wikimedia.org/wiki/File:Pitcher_MET_DP256291.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET 177142](https://commons.wikimedia.org/wiki/File:Bowl_MET_177142.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET DP248432](https://commons.wikimedia.org/wiki/File:Bowl_MET_DP248432.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET cop0405s2](https://commons.wikimedia.org/wiki/File:Bowl_MET_cop0405s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET cop0409s1](https://commons.wikimedia.org/wiki/File:Bowl_MET_cop0409s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET cop0394s2](https://commons.wikimedia.org/wiki/File:Bowl_MET_cop0394s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET cop0408s2](https://commons.wikimedia.org/wiki/File:Bowl_MET_cop0408s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET sfx-119s3](https://commons.wikimedia.org/wiki/File:Bowl_MET_sfx-119s3.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET cop0406s1](https://commons.wikimedia.org/wiki/File:Bowl_MET_cop0406s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET wb-34.151](https://commons.wikimedia.org/wiki/File:Bowl_MET_wb-34.151.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET sf30-95-7s5](https://commons.wikimedia.org/wiki/File:Bowl_MET_sf30-95-7s5.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Bowl MET sf12-45-3s8](https://commons.wikimedia.org/wiki/File:Bowl_MET_sf12-45-3s8.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Punch Bowl MET ADA81](https://commons.wikimedia.org/wiki/File:Punch_Bowl_MET_ADA81.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 92125](https://commons.wikimedia.org/wiki/File:Teapot_MET_92125.jpg) — Royal Copenhagen · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 99713](https://commons.wikimedia.org/wiki/File:Teapot_MET_99713.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 92679](https://commons.wikimedia.org/wiki/File:Teapot_MET_92679.jpg) — Meissen Manufactory · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 97318](https://commons.wikimedia.org/wiki/File:Teapot_MET_97318.jpg) — Creator:Gottfried Aust · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 133424](https://commons.wikimedia.org/wiki/File:Teapot_MET_133424.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 143064](https://commons.wikimedia.org/wiki/File:Teapot_MET_143064.jpg) — Creator:Barthélemy Decourchelle · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 193743](https://commons.wikimedia.org/wiki/File:Teapot_MET_193743.jpg) — Creator:David Willaume I · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 111090](https://commons.wikimedia.org/wiki/File:Teapot_MET_111090.jpg) — Creator:Loosdrecht · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 133357](https://commons.wikimedia.org/wiki/File:Teapot_MET_133357.jpg) — Creator:Ball, Tompkins and Black Creator:Charters, Cann & Dunn · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 124318](https://commons.wikimedia.org/wiki/File:Teapot_MET_124318.jpg) — Meissen Manufactory · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 260344](https://commons.wikimedia.org/wiki/File:Teapot_MET_260344.jpg) — Veilsdorf porcelain · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET L36001](https://commons.wikimedia.org/wiki/File:Teapot_MET_L36001.jpg) — Creator:Wood and Hughes · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Teapot MET 125552](https://commons.wikimedia.org/wiki/File:Teapot_MET_125552.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Cup MET cop0193s1](https://commons.wikimedia.org/wiki/File:Cup_MET_cop0193s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Cup MET cop0192s1](https://commons.wikimedia.org/wiki/File:Cup_MET_cop0192s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 808 · [Cup MET sf17-194-2206s6](https://commons.wikimedia.org/wiki/File:Cup_MET_sf17-194-2206s6.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Cup MET sf17-194-2203s5](https://commons.wikimedia.org/wiki/File:Cup_MET_sf17-194-2203s5.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Cup MET sf17-194-2204s4](https://commons.wikimedia.org/wiki/File:Cup_MET_sf17-194-2204s4.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Palm Cup MET sf17-193-406s2](https://commons.wikimedia.org/wiki/File:Palm_Cup_MET_sf17-193-406s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Terracotta cup MET DP252094](https://commons.wikimedia.org/wiki/File:Terracotta_cup_MET_DP252094.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Palm Cup MET sf17-193-401s1](https://commons.wikimedia.org/wiki/File:Palm_Cup_MET_sf17-193-401s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Palm Cup MET sf17-193-405s1](https://commons.wikimedia.org/wiki/File:Palm_Cup_MET_sf17-193-405s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET DP239267](https://commons.wikimedia.org/wiki/File:Plate_MET_DP239267.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf30-53-2s1](https://commons.wikimedia.org/wiki/File:Plate_MET_sf30-53-2s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf12-124-1s3](https://commons.wikimedia.org/wiki/File:Plate_MET_sf12-124-1s3.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Belt Plate MET x209-8s1](https://commons.wikimedia.org/wiki/File:Belt_Plate_MET_x209-8s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf64-101-1513](https://commons.wikimedia.org/wiki/File:Plate_MET_sf64-101-1513.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf41-100-232d2](https://commons.wikimedia.org/wiki/File:Plate_MET_sf41-100-232d2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Belt Plate MET x209-22s2](https://commons.wikimedia.org/wiki/File:Belt_Plate_MET_x209-22s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf41-100-232s2](https://commons.wikimedia.org/wiki/File:Plate_MET_sf41-100-232s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf64-101-1506s4](https://commons.wikimedia.org/wiki/File:Plate_MET_sf64-101-1506s4.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf64-101-1512s2](https://commons.wikimedia.org/wiki/File:Plate_MET_sf64-101-1512s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Plate MET sf64-101-1507s1](https://commons.wikimedia.org/wiki/File:Plate_MET_sf64-101-1507s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf88464](https://commons.wikimedia.org/wiki/File:Dish_MET_sf88464.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET DT261549](https://commons.wikimedia.org/wiki/File:Dish_MET_DT261549.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-16](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-16.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-36](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-36.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-38](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-38.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-3s2](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-3s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-2s1](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-2s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET cdi32-64-10](https://commons.wikimedia.org/wiki/File:Dish_MET_cdi32-64-10.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf21-25-6s2](https://commons.wikimedia.org/wiki/File:Dish_MET_sf21-25-6s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-8s1](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-8s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf46-85-3s2](https://commons.wikimedia.org/wiki/File:Dish_MET_sf46-85-3s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-5s1](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-5s1.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 809 · [Dish MET sf32-64-6s2](https://commons.wikimedia.org/wiki/File:Dish_MET_sf32-64-6s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Chair MET cds165826](https://commons.wikimedia.org/wiki/File:Chair_MET_cds165826.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side Chair MET AR277](https://commons.wikimedia.org/wiki/File:Side_Chair_MET_AR277.jpg) — Creator:Samuel Dunlap · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side Chair MET TP578](https://commons.wikimedia.org/wiki/File:Side_Chair_MET_TP578.jpg) — Creator:Samuel Dunlap · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Easy Chair MET 182775](https://commons.wikimedia.org/wiki/File:Easy_Chair_MET_182775.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side Chair MET 217188](https://commons.wikimedia.org/wiki/File:Side_Chair_MET_217188.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side Chair MET 214174](https://commons.wikimedia.org/wiki/File:Side_Chair_MET_214174.jpg) — Creator:Samuel Dunlap · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side chair MET ADA120](https://commons.wikimedia.org/wiki/File:Side_chair_MET_ADA120.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Easy chair MET 258725](https://commons.wikimedia.org/wiki/File:Easy_chair_MET_258725.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side chair MET 194575](https://commons.wikimedia.org/wiki/File:Side_chair_MET_194575.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Easy Chair MET 178349](https://commons.wikimedia.org/wiki/File:Easy_Chair_MET_178349.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Easy Chair MET 218710](https://commons.wikimedia.org/wiki/File:Easy_Chair_MET_218710.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Side chair MET 182919](https://commons.wikimedia.org/wiki/File:Side_chair_MET_182919.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Easy Chair MET 210817](https://commons.wikimedia.org/wiki/File:Easy_Chair_MET_210817.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET 203227](https://commons.wikimedia.org/wiki/File:Lamp_MET_203227.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET 210034](https://commons.wikimedia.org/wiki/File:Lamp_MET_210034.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf14-6-75](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf14-6-75.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf27-94-38](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf27-94-38.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf27-94-31](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf27-94-31.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf27-94-17](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf27-94-17.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf27-94-29](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf27-94-29.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf41-23-8b](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf41-23-8b.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET sf91-1-1612](https://commons.wikimedia.org/wiki/File:Lamp_MET_sf91-1-1612.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET 40.170.175-D](https://commons.wikimedia.org/wiki/File:Lamp_MET_40.170.175-D.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Lamp MET wb-19.57.2f](https://commons.wikimedia.org/wiki/File:Lamp_MET_wb-19.57.2f.jpeg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Oil Lamp MET cop0445s2](https://commons.wikimedia.org/wiki/File:Oil_Lamp_MET_cop0445s2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Cushion MET 72978](https://commons.wikimedia.org/wiki/File:Cushion_MET_72978.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Cushion MET 72988](https://commons.wikimedia.org/wiki/File:Cushion_MET_72988.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Cushion MET 182953](https://commons.wikimedia.org/wiki/File:Cushion_MET_182953.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Cushion MET 202853B](https://commons.wikimedia.org/wiki/File:Cushion_MET_202853B.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 810 · [Cushion MET SF-1975-1-1817](https://commons.wikimedia.org/wiki/File:Cushion_MET_SF-1975-1-1817.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Cushion MET SF-1975-1-1816](https://commons.wikimedia.org/wiki/File:Cushion_MET_SF-1975-1-1816.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Pin cushion MET SF2005 364 37](https://commons.wikimedia.org/wiki/File:Pin_cushion_MET_SF2005_364_37.jpg) — Creator:Johann Jakob Schoap I · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Cushion MET sf-rlc-1975.1.1868](https://commons.wikimedia.org/wiki/File:Cushion_MET_sf-rlc-1975.1.1868.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Chair seat cushion MET DP319448](https://commons.wikimedia.org/wiki/File:Chair_seat_cushion_MET_DP319448.jpg) — anonymous · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Chair Seat Cushion MET DP319444](https://commons.wikimedia.org/wiki/File:Chair_Seat_Cushion_MET_DP319444.jpg) — anonymous · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Chair Seat Cushion MET SF-1975-1-2436](https://commons.wikimedia.org/wiki/File:Chair_Seat_Cushion_MET_SF-1975-1-2436.jpg) — anonymous · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Chair seat cushion MET SF-1975-1-2437](https://commons.wikimedia.org/wiki/File:Chair_seat_cushion_MET_SF-1975-1-2437.jpg) — anonymous · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Padded cushion MET DP17540 1974.28.19B](https://commons.wikimedia.org/wiki/File:Padded_cushion_MET_DP17540_1974.28.19B.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP260321](https://commons.wikimedia.org/wiki/File:Textile_MET_DP260321.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP258005](https://commons.wikimedia.org/wiki/File:Textile_MET_DP258005.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP260323](https://commons.wikimedia.org/wiki/File:Textile_MET_DP260323.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP260324](https://commons.wikimedia.org/wiki/File:Textile_MET_DP260324.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf137248](https://commons.wikimedia.org/wiki/File:Textile_MET_sf137248.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP169969](https://commons.wikimedia.org/wiki/File:Textile_MET_DP169969.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET DP258003](https://commons.wikimedia.org/wiki/File:Textile_MET_DP258003.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf44-129-2](https://commons.wikimedia.org/wiki/File:Textile_MET_sf44-129-2.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf46-156-49](https://commons.wikimedia.org/wiki/File:Textile_MET_sf46-156-49.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf46-156-55](https://commons.wikimedia.org/wiki/File:Textile_MET_sf46-156-55.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf46-156-48](https://commons.wikimedia.org/wiki/File:Textile_MET_sf46-156-48.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf09-50-977](https://commons.wikimedia.org/wiki/File:Textile_MET_sf09-50-977.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+- 811 · [Textile MET sf46-156-50](https://commons.wikimedia.org/wiki/File:Textile_MET_sf46-156-50.jpg) — Metropolitan Museum of Art · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
+
+## Original food hall and cafe menu images
+
+- fc0-0 · [ข้าวมันไก่ต้ม](https://commons.wikimedia.org/wiki/File:Speical_hainanese_chicken_rice_in_hk.jpg) — Peachyeung316 · CC BY-SA 4.0
+- fc0-1 · [ข้าวผัดไก่](https://commons.wikimedia.org/wiki/File:Siam_Fried_Rice_with_Chicken_by_Papaya,_Hove.jpg) — Andy Li · CC0
+- fc0-2 · [ข้าวมันไก่ผสม](https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice_(in_Macau).jpg) — Pauloleong2002 · CC BY-SA 4.0
+- fc0-3 · [ข้าวมันไก่ชุดใหญ่](https://commons.wikimedia.org/wiki/File:Hainan_Chicken,_garlic_rice,_pickles,_ginger_scallion_sauce,_seasoned_soy,_chili_sauce_(31740963840).jpg) — T.Tseng · CC BY 2.0
+- fc0-4 · [ข้าวมันไก่ตอน](https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice_in_Singapore.jpg) — Pauloleong2002 · CC BY-SA 4.0
+- fc0-5 · [ซุปฟักไก่](https://commons.wikimedia.org/wiki/File:Winter_melon_soup_in_home.jpg) — Peachyeung316 · CC BY-SA 4.0
+- fc0-6 · [ตับไก่ต้ม](https://commons.wikimedia.org/wiki/File:Boiled_chicken_liver_and_gizzard_in_Kouhu-style_(8174657595).jpg) — pelican from Tokyo, Japan · CC BY-SA 2.0
+- fc0-7 · [ข้าวมันไก่น่อง](https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice_at_Thai_Ten.jpg) — Peachyeung316 · CC BY-SA 4.0
+- fc0-8 · [ไก่ทอดหาดใหญ่](https://commons.wikimedia.org/wiki/File:Thai_Fried_Chicken_2026-10-20_honey_glazed.jpg) — P1898 · CC BY 4.0
+- fc0-9 · [ข้าวมันไก่ราดซอส](https://commons.wikimedia.org/wiki/File:Chicken,_Rice_%26_Peanut_Sauce_at_Nong%27s_Khao_Man_Gai,_Portland,_Oregon,_2025.jpg) — Another Believer · CC BY-SA 4.0
+- fc1-0 · [ก๋วยเตี๋ยวเรือ](https://commons.wikimedia.org/wiki/File:Boat_noodles.jpg) — Flickr user Alpha · CC BY-SA 2.0
+- fc1-1 · [เย็นตาโฟ](https://commons.wikimedia.org/wiki/File:Yen_ta_fo_noodles.jpg) — surtr · CC BY-SA 2.0
+- fc1-2 · [ก๋วยเตี๋ยวต้มยำ](https://commons.wikimedia.org/wiki/File:Tom_Yum_Goong_Noodle_Soup_-_Nok_Nok_Kitchen_at_The_Cow_2024-03-28.jpg) — Andy Li · CC0
+- fc1-3 · [บะหมี่หมูแดง](https://commons.wikimedia.org/wiki/File:Bami_mu_daeng_kiao.JPG) — Takeaway · CC BY-SA 3.0
+- fc1-4 · [ก๋วยเตี๋ยวน้ำตก](https://commons.wikimedia.org/wiki/File:Namtok-noodles102.jpg) — Xufanc · CC BY-SA 3.0
+- fc1-5 · [ราดหน้า](https://commons.wikimedia.org/wiki/File:Kuai-tiao_rat_na_mu.JPG) — Takeaway · CC BY-SA 3.0
+- fc1-6 · [ผัดซีอิ๊ว](https://commons.wikimedia.org/wiki/File:Phat_si_io_IMG_0198.jpg) — Heiko S · CC BY 2.0
+- fc1-7 · [ก๋วยจั๊บ](https://commons.wikimedia.org/wiki/File:%E0%B8%81%E0%B9%8B%E0%B8%A7%E0%B8%A2%E0%B8%88%E0%B8%B1%E0%B9%8A%E0%B8%9A%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%82%E0%B9%89%E0%B8%99_Guay_Jab_Nam_Khon_(26590769259).jpg) — NuCastiel from Bangkok, Thailand · CC BY 2.0
+- fc1-8 · [ข้าวซอยเนื้อ](https://commons.wikimedia.org/wiki/File:Beef_khao_soi_-_Chiang_Mai_-_2017-07-09_(002).jpg) — Iudexvivorum · CC0
+- fc1-9 · [ขนมจีนน้ำยา](https://commons.wikimedia.org/wiki/File:2017_0426_Khanom_chin_nam_ya_Ayutthaya_market_02.jpg) — Takeaway · CC BY-SA 4.0
+- fc2-0 · [ผัดไทยกุ้งสด](https://commons.wikimedia.org/wiki/File:Shrimp_Pad_Thai_2026-09-11_classic_01.jpg) — P1898 · CC BY 4.0
+- fc2-1 · [หอยทอด](https://commons.wikimedia.org/wiki/File:Nai_Sow_%E0%B8%A3%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B8%AD%E0%B8%B2%E0%B8%AB%E0%B8%B2%E0%B8%A3_%E0%B8%99%E0%B8%B2%E0%B8%A2%E0%B9%82%E0%B8%8B%E0%B8%A7_(2025)_-_oyster_omelette.jpg) — Chainwit. · CC BY 4.0
+- fc2-2 · [ผัดไทยกุ้งแห้ง](https://commons.wikimedia.org/wiki/File:Thai-Pad-Thai_2023-06-04.jpg) — Andy Li · CC0
+- fc2-3 · [หอยลายผัดพริกเผา](https://commons.wikimedia.org/wiki/File:Hoi_Lai_Pad_Phrik_Pao75.jpg) — Xufanc · CC BY-SA 3.0
+- fc2-4 · [ยำวุ้นเส้น](https://commons.wikimedia.org/wiki/File:Yam_wun_sen.JPG) — Takeaway · CC BY-SA 3.0
+- fc2-5 · [ปูผัดผงกะหรี่](https://commons.wikimedia.org/wiki/File:Pu_Phat_Phong_Kari.jpg) — User:Takoradee · CC BY-SA 3.0
+- fc2-6 · [ทอดมันปลา](https://commons.wikimedia.org/wiki/File:Thai_fish_cake.JPG) — Taken by Terence Ong · CC BY 2.5
+- fc2-7 · [ปลาหมึกย่าง](https://commons.wikimedia.org/wiki/File:DZ3_1212_Grilled_squid_skewers_sizzling_over_hot_charcoal_at_a_street_food_stall_in_Ban_Soi_Methro_Sattahip_Chon_Buri_Thailand.jpg) — PattayaPatrol · CC BY-SA 4.0
+- fc2-8 · [ข้าวผัดปู](https://commons.wikimedia.org/wiki/File:Crab_Roe_Sauce_Seafood_Fried_Rice_-_Aberdeen_Seafood_2025-09-08.jpg) — Andy Li · CC0
+- fc2-9 · [ต้มยำกุ้ง](https://commons.wikimedia.org/wiki/File:Tom_yam_kung_1.jpg) — Vee Satayamas · CC BY 2.0
+- fc3-0 · [ข้าวขาหมู](https://commons.wikimedia.org/wiki/File:Khao_kha_mu_02.JPG) — Takeaway · CC BY-SA 3.0
+- fc3-1 · [ข้าวหมูแดง](https://commons.wikimedia.org/wiki/File:Khao_mu_krop_mu_daeng.jpg) — Takeaway · CC BY-SA 3.0
+- fc3-2 · [ข้าวหมูกรอบ](https://commons.wikimedia.org/wiki/File:Crispy_Roasted_Pork_Belly_with_Rice.jpg) — Ceeseven · CC BY-SA 4.0
+- fc3-3 · [ข้าวหมูกรอบผัดพริกขิง](https://commons.wikimedia.org/wiki/File:Phrik_khing_fried_crispy_pork_with_rice_-_Chiang_Mai_-_2017-07-09.jpg) — Iudexvivorum · CC0
+- fc3-4 · [ข้าวเป็ดย่าง](https://commons.wikimedia.org/wiki/File:Roast_duck_rice_in_Singapore.jpg) — Banej · CC BY-SA 4.0
+- fc3-5 · [ข้าวหน้าห่าน](https://commons.wikimedia.org/wiki/File:Roast_Goose_Rice_with_Plum_Sauce.jpg) — Ceeseven · CC BY-SA 4.0
+- fc3-6 · [ยำหมูกรอบ](https://commons.wikimedia.org/wiki/File:Yam_mu_krop.JPG) — Takeaway · CC BY-SA 3.0
+- fc3-7 · [โจ๊กหมู](https://commons.wikimedia.org/wiki/File:Jok_mu_sap.JPG) — Takeaway · CC BY-SA 3.0
+- fc3-8 · [หมูพะโล้](https://commons.wikimedia.org/wiki/File:Mu_phalo.JPG) — Takeaway · CC BY-SA 3.0
+- fc3-9 · [หมูสะเต๊ะ](https://commons.wikimedia.org/wiki/File:Pork_satay_2022.jpg) — Athikhun.suw · CC BY-SA 4.0
+- fc4-0 · [ส้มตำไทย](https://commons.wikimedia.org/wiki/File:Som_Tam_green_papaya_salad,_Bangkok,_Thailand.jpg) — Vyacheslav Argenberg · CC BY 4.0
+- fc4-1 · [ไก่ย่าง ข้าวเหนียว](https://commons.wikimedia.org/wiki/File:Som_tam_khao_niao_kai_yang.jpg) — Takeaway · CC BY-SA 3.0
+- fc4-2 · [ส้มตำปูปลาร้า](https://commons.wikimedia.org/wiki/File:Som_tam_pu.jpg) — Takeaway · CC BY-SA 3.0
+- fc4-3 · [ลาบหมู](https://commons.wikimedia.org/wiki/File:Larb_Thai_food_.JPG) — Tris_T7 · CC BY-SA 4.0
+- fc4-4 · [น้ำตกหมู](https://commons.wikimedia.org/wiki/File:Lao_mu_nam_tok.jpg) — Bounthy · CC BY-SA 4.0
+- fc4-5 · [คอหมูย่าง](https://commons.wikimedia.org/wiki/File:Kho_mu_yang_kratha_ron.jpg) — Takeaway · CC BY-SA 3.0
+- fc4-6 · [ไส้กรอกอีสาน](https://commons.wikimedia.org/wiki/File:Sai_krok_Isan_yai.jpg) — Takeaway · CC BY-SA 3.0
+- fc4-7 · [สำรับอีสาน](https://commons.wikimedia.org/wiki/File:Tray_with_food_in_Laos.jpg) — Basile Morin · CC BY-SA 4.0
+- fc4-8 · [เล้งแซ่บ](https://commons.wikimedia.org/wiki/File:Leng_saep.jpg) — 안리나나 · CC BY-SA 2.0 kr
+- fc4-9 · [ข้าวเหนียว](https://commons.wikimedia.org/wiki/File:Lao_sticky_rice.jpg) — Thomas Wanhoff · CC BY-SA 2.0
+- fc5-0 · [ราเมงทงคตสึ](https://commons.wikimedia.org/wiki/File:Tonkotsu_ramen_in_Tokyo.jpg) — Syced · CC0
+- fc5-1 · [เกี๊ยวซ่า](https://commons.wikimedia.org/wiki/File:Dumplings_on_a_blue_plate.jpg) — Mshuang2 · CC0
+- fc5-2 · [ข้าวหน้าเนื้อ](https://commons.wikimedia.org/wiki/File:Gyuu-don_001.jpg) — Ocdp · CC0
+- fc5-3 · [ข้าวหน้าหมูทอด](https://commons.wikimedia.org/wiki/File:Katsudon_001.jpg) — Ocdp · CC0
+- fc5-4 · [ข้าวแกงกะหรี่ญี่ปุ่น](https://commons.wikimedia.org/wiki/File:Beef_curry_rice_003.jpg) — Ocdp · CC0
+- fc5-5 · [ซูชิรวม](https://commons.wikimedia.org/wiki/File:Sushi_Plate_in_Organic_Sushi_Prague_4.jpg) — Mojmir Churavy · CC0
+- fc5-6 · [อุด้งเทมปุระ](https://commons.wikimedia.org/wiki/File:Tempura-Udon-Nudeln.JPG) — Dr. Bernd Gross · CC BY-SA 4.0
+- fc5-7 · [ทาโกยากิ](https://commons.wikimedia.org/wiki/File:Takoyaki_by_yomi955.jpg) — heiwa4126 · CC BY 2.0
+- fc5-8 · [ข้าวหน้าแซลมอน](https://commons.wikimedia.org/wiki/File:Salmon_Ikura_don_02.jpg) — ノボホショコロトソ · CC BY 4.0
+- fc5-9 · [โอโคโนมิยากิ](https://commons.wikimedia.org/wiki/File:Okonomiyaki_001.jpg) — ume-y · CC BY 2.0
+- fc6-0 · [ข้าวแกงเขียวหวาน](https://commons.wikimedia.org/wiki/File:Thai_Green_Curry_with_Rice.jpg) — Kenamparo · CC BY-SA 4.0
+- fc6-1 · [ข้าวกะเพราไข่ดาว](https://commons.wikimedia.org/wiki/File:Ka-phrao_mu_(basil_fried_pork)_with_rice_%26_egg,_Bangkok,_2019-03-31_(1).jpg) — Bitterschoko · CC0
+- fc6-2 · [ข้าวผัดอเมริกัน](https://commons.wikimedia.org/wiki/File:American_fried_rice.jpg) — Biyu Lau · CC BY 2.0
+- fc6-3 · [ข้าวไข่เจียว](https://commons.wikimedia.org/wiki/File:Khao_khaichiao_(omelette_with_rice),_Bangkok,_2018-05-15.jpg) — Bitterschoko · CC0
+- fc6-4 · [แกงมัสมั่นไก่](https://commons.wikimedia.org/wiki/File:Beef_Massaman_curry_with_brown_rice.jpg) — Vee Satayamas · CC BY-SA 4.0
+- fc6-5 · [พะแนงหมู](https://commons.wikimedia.org/wiki/File:Phanaeng_mu.jpg) — Takeaway · CC BY-SA 3.0
+- fc6-6 · [หมูผัดพริกขิง](https://commons.wikimedia.org/wiki/File:Mu_phat_phrik_khing.jpg) — Takeaway · CC BY-SA 3.0
+- fc6-7 · [ต้มยำน้ำใส](https://commons.wikimedia.org/wiki/File:Tom_Yum_with_Clear_Soup.jpg) — Boonlert Aroonpiboon · CC0
+- fc6-8 · [ผัดผักบุ้งไฟแดง](https://commons.wikimedia.org/wiki/File:Stir_fried_morning_glory_at_Kualao_Restaurant.jpg) — Mx. Granger · CC0
+- fc6-9 · [ต้มจืดเต้าหู้](https://commons.wikimedia.org/wiki/File:Tom_chuet_taohu.jpg) — Takeaway · CC BY-SA 3.0
+- fc7-0 · [ชาไทยเย็น](https://commons.wikimedia.org/wiki/File:Thai_Iced_Bubble_Tea_-_Sonoma_Pho_-_Stierch_-_2019.jpg) — Missvain · CC BY 4.0
+- fc7-1 · [ข้าวเหนียวมะม่วง](https://commons.wikimedia.org/wiki/File:Mango_sticy_rice_(3859549574).jpg) — Dennis Wong from Hong Kong, Hong Kong · CC BY 2.0
+- fc7-2 · [บัวลอย](https://commons.wikimedia.org/wiki/File:Bua_Loi_with_sweet_egg,_taro_flesh_and_coconut_flesh.JPG) — Bestyful · CC BY-SA 3.0
+- fc7-3 · [ชาเขียวเย็น](https://commons.wikimedia.org/wiki/File:Thai_Green_and_Red_Ice_Milk_Tea_side_by_side_-_Siam_Siam_2025-09-07.jpg) — Andy Li · CC0
+- fc7-4 · [ชานมไข่มุก](https://commons.wikimedia.org/wiki/File:Pearl_Milk_Tea_in_Chun_Shui_Tang.jpg) — Battlesnake1 · CC0
+- fc7-5 · [น้ำมะพร้าว](https://commons.wikimedia.org/wiki/File:Coconut_Drink,_Ubud,_Bali,_20220822_1345_0126.jpg) — Jakub Hałun · CC BY-SA 4.0
+- fc7-6 · [ขนมครก](https://commons.wikimedia.org/wiki/File:Khanom_khrok.jpg) — Takeaway · CC BY-SA 3.0
+- fc7-7 · [ไอศกรีมกะทิ](https://commons.wikimedia.org/wiki/File:Coconut_Ice_Cream,_Bangkok.jpg) — Anilakeo · CC BY-SA 4.0
+- fc7-8 · [ทับทิมกรอบ](https://commons.wikimedia.org/wiki/File:%E0%B8%97%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B4%E0%B8%A1%E0%B8%81%E0%B8%A3%E0%B8%AD%E0%B8%9A.jpg) — Isriya Paireepairit from Sheffield, United Kingdom · CC BY 2.0
+- fc7-9 · [โรตีกล้วย](https://commons.wikimedia.org/wiki/File:Roti_kluai_khai_chiang_mai_04.jpg) — Takeaway · CC BY-SA 3.0
+- cafe-0 · [ลาเต้](https://commons.wikimedia.org/wiki/File:Caffe_Latte_cup.jpg) — Maksym Kozlenko · CC BY-SA 4.0
+- cafe-1 · [อเมริกาโน่เย็น](https://commons.wikimedia.org/wiki/File:Iced_Americano_1.jpg) — Challapramod · CC BY-SA 4.0
+- cafe-2 · [มัทฉะลาเต้](https://commons.wikimedia.org/wiki/File:Matcha_tea_latte_with_rosetta_latte_art.jpg) — Irvan Ary Maulana · CC BY-SA 4.0
+- cafe-3 · [ครัวซองต์](https://commons.wikimedia.org/wiki/File:Green_croissant_on_plate.jpg) — Pauloleong2002 · CC BY-SA 4.0
+- cafe-4 · [ชีสเค้ก](https://commons.wikimedia.org/wiki/File:Cheesecake_with_slice_cut_out.jpg) — Martin van Dam · CC BY 2.0
+- cafe-5 · [คาปูชิโน่](https://commons.wikimedia.org/wiki/File:Cappuccino-cup_20230110_103258.jpg) — Ioacc1234red · CC BY-SA 4.0
+- cafe-6 · [เอสเปรสโซ่](https://commons.wikimedia.org/wiki/File:Gray_espresso_cup_with_amaretto.jpg) — Friedrich Haag · CC BY-SA 4.0
+- cafe-7 · [ช็อกโกแลตร้อน](https://commons.wikimedia.org/wiki/File:Hot_chocolate_mug_with_whipped_cream.jpg) — User Jonik on en.wikipedia · CC BY-SA 3.0
+- cafe-8 · [บราวนี่](https://commons.wikimedia.org/wiki/File:Chocolate-brownie-hachatw.jpg) — JefferySAC · CC BY-SA 4.0
+- cafe-9 · [มัฟฟินบลูเบอร์รี่](https://commons.wikimedia.org/wiki/File:Blueberry_muffin_-_GAIL%27s_2025-03-10.jpg) — Andy Li · CC0
