@@ -1,8 +1,8 @@
 // sw.js: keeps the store's own files (room, layout, shelf list, shelf textures) on disk so the app opens fast after the first visit.
 // Covers loaded from the store's CDN are cached by the browser as usual.
-const CACHE = 'bookstore-v49';
+const CACHE = 'bookstore-v50';
 // shelf atlases are not precached: phones load the half-size set (atlas/m/), desktops the full one; both get cached when first fetched
-const FILES = ['./', './index.html', './main.js?v=49', './bookstore-shelves.js?v=46', './bookstore-extension.json?v=46', './surfaces.js?v=48', './mp.js?v=49', './vendor/rtc-0.27.0.js', './music.js?v=41', './market.js?v=48', './atelier.js?v=48', './atelier/plan.js?v=48', './atelier/photos.js', './gallery.js?v=49', './atelier/walls.js?v=48', './market-ledger.js', './west-wing.json', './court-shops.json', './court-products.js', './court-interior.js', './food.json', './layout.json', './shelves.json', './mall.json', './manifest.webmanifest',
+const FILES = ['./', './index.html', './main.js?v=50','./reading.js?v=50','./reading/titles.js','./reading/editions.js','./district.js?v=50','./district.css?v=50', './bookstore-shelves.js?v=50', './bookstore-extension.json?v=46', './surfaces.js?v=48', './mp.js?v=50', './vendor/rtc-0.27.0.js', './music.js?v=41', './market.js?v=48', './atelier.js?v=48', './atelier/plan.js?v=48', './atelier/photos.js', './gallery.js?v=49', './atelier/walls.js?v=48', './market-ledger.js', './west-wing.json', './court-shops.json', './court-products.js', './court-interior.js', './food.json', './layout.json', './shelves.json', './mall.json', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './bags/casual.jpg', './bags/denim.jpg', './bags/lifestyle.jpg', './bags/sport.jpg', './bags/western.jpg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

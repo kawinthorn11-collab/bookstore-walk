@@ -1,0 +1,23 @@
+#reader{z-index:70!important}
+#reader .box{overflow:hidden}
+#reader #rtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader .bar button{white-space:nowrap}
+.volume{height:100%;display:flex;flex-direction:column;background:#fcf7ed;color:#29241d;touch-action:pan-y}
+.volume nav{padding:6px;display:flex;align-items:center;gap:8px;justify-content:center;border-block:1px solid #d8c7ad;font-size:14px}
+.volume a{color:#195545}
+.volume input{width:52px;padding:5px}
+.volume article{padding:1.2em 6%;white-space:pre-wrap;text-align:left;font:clamp(17px,2.3vw,23px)/1.6 Georgia,serif;overflow:auto;max-width:38em;width:100%;margin:auto;box-sizing:border-box;flex:1}
+#district-entry,.district-link{background:#134637;border:1px solid #cca96c;color:#fff7ea;font:inherit;border-radius:20px;padding:9px 16px;cursor:pointer}
+#directory-rows .floor-nav{display:flex;flex-wrap:wrap;gap:4px;margin-block:10px}
+#directory-rows .floor-nav button{flex:1;min-width:46px}
+#directory-rows .floor-nav .active{background:#b16b35}
+#district-search{font:inherit;padding:9px;width:100%;box-sizing:border-box;margin-block:6px}
+#district-results{max-height:40vh;overflow:auto}
+#district-results button{white-space:nowrap}
+#directory-rows .store-row span{overflow-wrap:anywhere}
+#directory-rows .store-row button{flex-shrink:0}
+#directory-rows h3{margin:8px 0}
+#directory-rows .volume-list{display:flex;flex-wrap:wrap;gap:5px}
+#directory-rows .volume-list button{font-size:13px}
+#directory-rows details{padding:8px 0}
+#directory-rows summary{cursor:pointer;color:#124939;font-weight:bold}
