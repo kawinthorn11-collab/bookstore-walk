@@ -204,27 +204,32 @@
   #info .edition-actions button {flex:1;margin:9px 0;background:#12514c;padding:10px 4px}
   #info .edition-actions button+button {background:#9b3145}
 </style>
+<link rel="stylesheet" href="./life57.css">
+<button id="launch57" title="V">โทรศัพท์ · V</button><button hidden id="notify57"></button>
+<dialog id="phone57"><header><button id="home57">⌂ หน้าหลัก</button><strong>SKY  /  57</strong><button id="off57">ปิด ✕</button></header><section id="apps57"></section></dialog>
 <canvas id="gl"></canvas>
 <div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tDuck">⬇ ย่อ</button><button id="tBag">🎒</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
 <div id="start" class="ov"><div>
-  <h1>เดินชมร้านหนังสือ</h1>
+  <div class="eyebrow57">BANGKOK　/　BOOKSTORE WALK　　57</div>
+  <h1>Sky Avenue</h1><div class="welcome57">ยินดีต้อนรับกลับมา · วันนี้อยากเดินไปไหน</div>
+  <button id="enter57">เริ่มเดินชม →</button><button id="skyEntry57">Sky Avenue · 10 กม.</button>
   <button id="avenue55-entry" style="padding:12px 19px;border:1px solid #ebce99;border-radius:24px;background:#123c37;color:#ffedce;font:inherit;cursor:pointer">3F · ถนนหนังสือ 500 ม. และร้านแบรนด์</button>
   <button id="promenade-entry" style="padding:12px 19px;border:1px solid #ffe7be;border-radius:24px;background:#eed7b4;color:#312014;font:inherit;cursor:pointer">3F · &#3650;&#3606;&#3591;&#3627;&#3609;&#3633;&#3591;&#3626;&#3639;&#3629; / &#3624;&#3641;&#3609;&#3618;&#3660;&#3629;&#3634;&#3627;&#3634;&#3619;</button>
   <button id="district-entry">L6 · &#3619;&#3657;&#3634;&#3609;&#3627;&#3609;&#3633;&#3591;&#3626;&#3639;&#3629; centralwOrld</button>
   <button id="gallery-entry" style="padding:12px 24px;border:1px solid #eac996;border-radius:24px;background:#133c39;color:#fff4d8;font:inherit;cursor:pointer">เดินจากชั้น 2 เข้าโถง 7 ชั้น</button>
-  <p class="tonly">แตะเพื่อเริ่ม · นิ้วซ้ายลาก = เดิน (ดันสุด = วิ่ง) · นิ้วขวาลาก = มองรอบ</p>
+  <details><summary>วิธีเดินและเลือกสินค้า · V เปิดโทรศัพท์</summary><p class="tonly">แตะเพื่อเริ่ม · นิ้วซ้ายลาก = เดิน (ดันสุด = วิ่ง) · นิ้วขวาลาก = มองรอบ</p>
   <p class="tonly">แตะหนังสือหรือสินค้าเพื่อหยิบ · ⤴ กระโดด · ปุ่มข้างปุ่มย่อตัวจะแสดงคำสั่งที่ใช้ได้ใกล้ตัว · 🔖 ของที่มาร์ค · ☰ กลับหน้านี้</p>
   <p class="tonly" style="font-size:13px">iPhone: กดแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนเพื่อเต็มจอ</p>
   <p class="konly">คลิกเพื่อเริ่ม · <kbd>W A S D</kbd> เดิน · เมาส์มองรอบ · <kbd>Shift</kbd> วิ่ง · <kbd>Space</kbd> กระโดด · <kbd>X</kbd> ย่อตัว (ดูชั้นล่างสุด) · <kbd>M</kbd> แผนที่ (เห็นเพื่อนด้วย)</p>
   <p class="konly"><kbd>C</kbd> นั่ง / ปีนบันไดชั้นสูง / สั่งอาหาร / กิน · <kbd>Q</kbd> ถือหนังสือเดินไปนั่งอ่าน · <kbd>K</kbd> มาร์คสินค้า · <kbd>P</kbd> หยิบไปจ่ายที่เคาน์เตอร์ (มีพนักงานทุกร้าน ห่อใส่ถุงของร้าน) · <kbd>I</kbd> กระเป๋า (ถือโชว์ได้) · <kbd>H</kbd> เก็บของที่ถือ · <kbd>/</kbd> ค้นหาหนังสือ/สินค้า (ของที่เลือกจะเรืองแสง) · <kbd>N</kbd> เปิด/ปิดเพลง · <kbd>G</kbd> กราฟิก ต่ำ/กลาง/สูง</p>
   <p class="konly"><kbd>Tab</kbd> หรือปุ่ม 🖱 = โหมดเมาส์: เห็นเคอร์เซอร์ คลิกของได้เลย · ลากเมาส์ = หันมอง · กด <kbd>Tab</kbd> อีกครั้งกลับโหมดเดิน · ปุ่ม ⏏ ออก = กลับหน้านี้</p>
-  <p>ห้าง 3 ชั้น: ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
+  <p>โซนเดิม 3 ชั้น ชั้น 3 ร้านหนังสือ · ศูนย์อาหาร — บันไดเลื่อนกลางโถงลงไปชั้น 2 ร้านกีฬา (บาสเกตบอล) · แฟชั่น · ร้านกล่องสุ่มอนิเมะ (ซื้อแล้วเปิดลุ้นได้ · <kbd>I</kbd> คอลเลกชัน) และชั้น 1 แฟชั่น · ลานคริสต์มาส · คลิกสินค้าดูราคาและลิงก์ร้าน</p>
   <p class="konly">เล็งที่หนังสือหรือสินค้าแล้วคลิก = หยิบขึ้นมาดู · ขยับเมาส์ = หมุนดูรอบ</p>
   <p class="konly"><kbd>←</kbd> <kbd>→</kbd> ดูภาพอื่น (ปกหลัง/มุมอื่น ถ้ามี) · <kbd>R</kbd> อ่านตัวอย่างเนื้อหา (ถ้ามี) · <kbd>B</kbd> เปิดหน้าสั่งซื้อ · คลิก/<kbd>E</kbd> วางคืน</p>
-  <p class="load" id="load">กำลังโหลด…</p>
+  </details><p class="load" id="load">กำลังโหลด…</p>
   <button class="btn" id="startup-retry" type="button" hidden>ลองโหลดอีกครั้ง</button>
   <button class="btn konly" id="full">⛶ เข้าแบบเต็มจอ (F)</button><button class="btn ghost" id="install" hidden>⬇ ติดตั้งเป็นแอปบนเดสก์ท็อป</button>
-  <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ทุกคนที่เปิดลิงก์นี้อยู่ในร้านเดียวกัน (สูงสุด 20 คนต่อห้อง) · เพลงคลื่น Hz ฟังด้วยหูฟังจะชัดที่สุด</span></p>
+  <p><input id="pname" placeholder="ชื่อของคุณ" maxlength="20"> <span style="font-size:13px;opacity:.8">ออนไลน์ได้สูงสุด 20 คนต่อห้อง</span></p>
 </div></div>
 <div id="reader" class="ov"><div class="box"><div class="bar"><span id="rtitle"></span><button id="rclose">ปิด (Esc)</button></div><div id="gb"></div></div></div>
 <button class="btn" id="fullbtn">⛶ เต็มจอ</button><button class="btn" id="gfx">⚙ กราฟิก</button><button class="btn" id="sbtn">🔍 ค้นหา (/)</button><button class="btn" id="mousebtn">🖱 ใช้เมาส์ (Tab)</button><button class="btn" id="exitbtn">⏏ ออก</button><div id="cross"></div><div id="cart"></div><div id="pay"></div><div id="search"><div class="srow"><input id="sq" placeholder="ค้นหาหนังสือ ผู้แต่ง หรือสินค้า…" maxlength="60" autocomplete="off"><select id="scat"></select><button data-x="1">✕</button></div><div id="sres"></div></div><div id="guide"><span id="garrow">⬆</span><span id="gtxt"></span><button id="gx">✕</button></div><div id="hover"></div><div id="info"></div><div id="zone"></div><div id="fps"></div><div id="mp"></div><div id="wal"></div><div id="clock"></div><div id="toast"></div><div id="ctx"></div><div id="menu"></div><div id="marks"></div><div id="gacha"></div><div id="bbcol"></div><canvas id="map" width="420" height="300"></canvas>
@@ -298,10 +303,10 @@
 }
 </script>
 <script type="module">
-  import('./main.js?v=56').catch(error => {
+  import('./main.js?v=57').catch(error => {
     console.error(error);
     window.bookstoreStartupError('เปิดร้านไม่สำเร็จ ลองโหลดอีกครั้ง');
   });
 </script>
-<script type="module" src="./mp.js?v=54"></script>
+<script type="module" src="./mp.js?v=57"></script>
 </html>

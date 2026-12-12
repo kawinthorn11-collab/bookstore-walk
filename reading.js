@@ -1,4 +1,7 @@
-import titles from './reading/titles.js';
+import shelfTitles from './reading/titles.js';
+import free from './reading/free57.js';
+export {shelfTitles};
+const titles={...shelfTitles,...free};
 export {titles};
 const clean=s=>s.toLowerCase().replace(/[’']/g,'').replace(/-/g,' ').replace(/^the /,'').replace(/\s+/g,' ').trim();
 const lookup=new Map(Object.entries(titles).map(([id,t])=>[clean(t),id]));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadCourtProducts } from './court-products.js';
+import { loadCourtProducts } from './court-products.js?v=57';
 
 export function shopCoordinates([x, y], angle, px, py) {
   const dx = px - x, dy = py - y;
@@ -21,7 +21,7 @@ async function drawProduct(context, item, x, y) {
 }
 
 export async function buildProductDisplay(shop) {
-  const items = await loadCourtProducts(shop.id);
+  const items = (await loadCourtProducts(shop.id)).slice(0,24);
   const canvas = document.createElement('canvas');
   canvas.width = CELL * COLUMNS;
   canvas.height = CELL * 4;
@@ -30,7 +30,7 @@ export async function buildProductDisplay(shop) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   const positions = [], uvs = [];
   const local = new THREE.Vector3();
-  for (const [i, a] of shop.anchors.entries()) {
+  for (const [i, a] of shop.anchors.slice(0,items.length).entries()) {
     const col = i % COLUMNS, row = Math.floor(i / COLUMNS);
     const [x, y, z] = a.position;
     for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) {

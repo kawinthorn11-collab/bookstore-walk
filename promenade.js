@@ -37,8 +37,19 @@ export function bazaar(scene,load){
  async function islandRows(shop){return shop.products??=await load(shop.id)}
  const active=new Map();
  async function assemble(shop,slot){
-   const photo=new Image();photo.src=new URL('./editions54/stand'+shop.id+'.webp',import.meta.url).href;
-   const [rows]=await Promise.all([islandRows(shop),photo.decode()]);
+   const rows=await islandRows(shop);
+   if(!rows.length||active.get(shop)!==slot)return;
+   const photo=document.createElement('canvas');photo.width=2048;photo.height=896;
+   const ctx=photo.getContext('2d');
+   await Promise.all(rows.map(async (item,i)=>{
+     const im=new Image();im.src=item.display;await im.decode();
+     const x=i%4*512,y=i<4?0:448;
+     ctx.fillStyle='#12383b';ctx.fillRect(x,y,512,448);
+     const scale=Math.min(488/im.width,331/im.height);
+     ctx.drawImage(im,x+256-im.width*scale/2,y+176-im.height*scale/2,im.width*scale,im.height*scale);
+     ctx.textAlign='center';ctx.font='bold 27px Tahoma';ctx.fillStyle='#fff';ctx.fillText(item.name,x+256,y+381,486);
+     ctx.fillStyle='#ffdfad';ctx.fillText('฿'+item.price.toLocaleString(),x+256,y+421)
+   }));
    if(active.get(shop)!==slot)return;
    const tiles=[];
    for(let i=0;i<rows.length;i++){
@@ -96,7 +107,7 @@ export function bazaar(scene,load){
      const y=origin.y+d*direction.y,x=(origin.x+d*direction.x-shop.x)*side;
      const j=Math.round(x/.98+1.5);
      if(y>=1.03&&y<=1.33&&j>=0&&j<4&&Math.abs(x-(j-1.5)*.98)<.22)
-       return {shop,item:shop.products[j+(side>0?0:4)]}
+       {const item=shop.products[j+(side>0?0:4)];if(item)return {shop,item}}
    }
    if(!hit)return;
    const shop=hit.object.userData.island,index=Math.floor(hit.faceIndex/12);

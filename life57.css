@@ -1,0 +1,56 @@
+#start{
+ z-index:40;background:linear-gradient(90deg,#071c20f7,#071c20c9 43%,#06151429 100%),url(./life57/atrium.jpg) center/cover;
+ place-items:safe center start;text-align:left;color:#fff6de;font:15px/1.5 "Leelawadee UI",Tahoma,sans-serif;
+}
+#start>div{max-width:min(605px,97%);margin-left:5vw;animation:in57 .8s ease-out}
+@keyframes in57{from{opacity:.35;transform:translateY(12px)}}
+.eyebrow57{font:600 11px/1.4 Tahoma,sans-serif;letter-spacing:.27em;color:#f3cb92;border-top:1px solid;padding-top:14px;width:fit-content}
+body #start h1,body.touch #start h1{font:normal clamp(54px,7.7vw,110px)/1.15 Georgia,serif;letter-spacing:-.06em;margin:.13em 0}
+.welcome57{font-size:19px;margin-bottom:1.2em}
+#start>div>button:not([hidden]){background:#102829bf!important;border:1px solid #ffedc957!important;font:inherit!important;padding:.62em 1em!important;border-radius:28px!important;color:#fff3d9!important;cursor:pointer;margin:3px}
+#start>div>#enter57,#start>div>#skyEntry57{background:#f9d7a1!important;color:#142628!important;font-weight:700!important}
+#start>div>#skyEntry57{background:#c3ede5!important}
+#start>div>button:hover{box-shadow:0 0 0 2px #fff9}
+#start details{margin:14px 0}
+#start .load{font-size:13px;color:#fff4e0;opacity:1}
+body:not(.ready57) #start .load:before{content:"";display:block;width:35%;height:2px;background:#ffdb9b;animation:pulse57 1.6s ease-in-out infinite alternate;margin:12px 0}
+@keyframes pulse57{to{transform:translateX(180%)}}
+body:not(.ready57) #start>div>button:not(#startup-retry){pointer-events:none;opacity:.5}
+#launch57,#notify57{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:20px;z-index:6;background:#053b3ded;color:#ffedc8;border:1px solid #fee8bb8a;cursor:pointer;font:14px Tahoma,sans-serif;padding:9px 13px;border-radius:22px}
+body.touch #launch57{left:31%;font-size:12px}
+#notify57{left:50%;transform:translateX(-50%);background:#ffe0a2;color:#141d27;bottom:54px;max-width:80%}
+body:not(.ready57) #launch57,body:has(#start:not([style*="display: none"])) #launch57{display:none}
+#phone57{width:min(90vw,650px);padding:0;background:#f7f3ea;color:#0b3739;box-shadow:0 20px 80px #0a141879;border:1px solid #fff8;border-radius:22px;font:15px/1.5 "Leelawadee UI",Tahoma,sans-serif;max-height:94dvh}
+#phone57:has(iframe){width:min(92vw,1050px)}
+#phone57::backdrop{background:#021b25a6}
+#phone57 header{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;color:#ffdc9b;background:#10363c;letter-spacing:.15em}
+#apps57{max-height:calc(94dvh - 62px);overflow:auto;box-sizing:border-box;overscroll-behavior:contain;padding:16px;touch-action:pan-y}
+#apps57 h2{font-size:22px;margin:3px 0 12px}
+#phone57 :is(button,input,select){color:#183837;background:white;font:inherit;cursor:pointer;border-radius:11px;border:1px solid #dedcd1;padding:7px 12px;max-width:100%;box-sizing:border-box;margin:3px}
+#phone57 button{background:#145558;color:#fff;border-color:transparent}
+#phone57 button:is(:hover,:focus-visible){background:#216d67;outline:2px solid #ffba69}
+#phone57 small{display:block;margin:7px;color:#785935}
+.grid57{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:6px}
+.grid57>button{min-height:66px}
+.grid57>div{background:white;border-radius:14px;padding:8px;font-size:13px;display:flex;flex-direction:column;justify-content:space-between}
+.photo57{background-size:2000% 2000%;aspect-ratio:1;width:100%;max-width:166px;align-self:center}
+.fitting57{display:grid;grid-template-columns:44% 56%;gap:6px}
+.fitting57>div:first-child{position:sticky;top:0;align-self:start;background:radial-gradient(#fff,#bad1d1);border-radius:45% 45% 6% 6%}
+.mannequin{width:100%!important;height:auto!important;display:block}
+#apps57 input[type=range]{display:block;width:94%;accent-color:#16525c;touch-action:none}
+#apps57 iframe,.game57{width:100%;height:auto;border:none;display:block;aspect-ratio:16/9;border-radius:12px}
+.game57{aspect-ratio:auto;touch-action:none;max-height:60dvh}
+@media(max-height:550px),(max-width:660px){
+ #start>div{margin:0 auto;max-width:97%}
+ #start{font-size:13px;background-color:#10262650;background-blend-mode:normal,multiply}
+ body.touch #start h1,body #start h1{font-size:44px}
+ .eyebrow57{font-size:10px;padding-top:5px}
+ .welcome57{margin-bottom:.35em;font-size:15px}
+ #start details,#start .load{margin:5px}
+ #start>div>button:not([hidden]){padding:.45em .9em!important}
+ #apps57{padding:8px;font-size:13px}
+ .mannequin{max-height:64dvh;object-fit:contain}
+}
+@media(prefers-reduced-motion:reduce){#start>div,body:not(.ready57) #start .load:before{animation:none}}
+
+.sample57{display:inline-block;width:46px;height:46px;vertical-align:middle;border-radius:7px;margin-right:8px}

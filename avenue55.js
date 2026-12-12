@@ -19,7 +19,7 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
  }
  for(let bay=0;bay<20;bay++)for(const side of [-1,1])rect(81.25+25*bay,-3+side*4.45,2.22,1.32);
  function blocked(x,y){
-   if(x>=559.71||y<=-29.54||y>=(x<110?-.25:23.54))return true;
+   if(x>=559.7&&Math.abs(y+3)>5.6||y<=-29.54||y>=(x<110?-.25:23.54))return true;
    return walls.some(([a,b,c,d])=>x>a-.25&&x<c+.25&&y>b-.25&&y<d+.25);
  }
  function store(x,y){return shops.find(u=>Math.abs(u.x-x)<=12.5&&(y-u.y)*u.side>0&&(y-u.y)*u.side<21)}
@@ -95,7 +95,7 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
      function block(x,y,w,d,h){
        const m=new T.Mesh(new T.BoxGeometry(w,h,d),edge);m.position.set(x,h/2,-y);root.add(m);
      }
-     block(560,-3,.16,12,7.8);block(60,-7.5,.16,3,5.7);
+     block(60,-7.5,.16,3,5.7);
      const pane=new T.MeshStandardMaterial({color:0xa3cfda,transparent:true,opacity:.16,depthWrite:false,roughness:.17});
      for(const x of [68.5,87.5]){
        const windowPane=new T.Mesh(new T.BoxGeometry(10,4.35,.04),pane);

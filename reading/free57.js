@@ -1,0 +1,1 @@
+export default {"113": "The Secret Garden", "16": "Peter Pan", "768": "Wuthering Heights", "158": "Emma", "45": "Anne of Green Gables", "521": "Robinson Crusoe", "244": "A Study in Scarlet", "215": "The Call of the Wild", "8492": "The King in Yellow", "236": "The Jungle Book", "209": "The Turn of the Screw", "16328": "Beowulf"};

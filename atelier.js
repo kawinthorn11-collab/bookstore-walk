@@ -103,7 +103,7 @@ export function stock(scene,products,lit) {
         }
         map.needsUpdate=true;
       };
-      artwork.src='./editions52/design'+(i+3)+'.webp';
+      artwork.src=cover(i*8);
       for(let j=0;j<8;j++){
         const x=j*192,y=i*240;
         ctx.fillStyle='#'+colors[0];ctx.fillRect(x,y,192,240);

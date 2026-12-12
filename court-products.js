@@ -1,11 +1,24 @@
+import dishes from './life57/dishes.js';
 import counters from './editions54/stock.js';
 import curated from './editions53/collection.js';
 import original from './editions52/catalog.js';
 const additions={...original,...counters};
 for(const [id,rows] of Object.entries(curated))additions[id]=[...(original[id]||[]),...rows];
-const fashion=['301/1','301/2','301/3','302/1','302/2','302/3','303/1','303/2','303/3','304/2','305/2','306/1','306/2','307/1','307/2','307/3'];
+for(const [shop,photos] of Object.entries(dishes)){
+  const rows=[...(additions[shop]||[])];
+  for(const photo of photos){
+    const ix=rows.findIndex(r=>r.id===photo.id);
+    if(ix<0)rows.push(photo);
+    else rows[ix]={...rows[ix],...photo,imageGenerated:false}
+  }
+  additions[shop]=rows;
+}
+const legacyMeals=new Map();
+// Keep legacy keys for receipts, but never display synthetic photos.
+const allowed=r=>r && r.image && !r.imageGenerated && !r.imageIllustrative && !/ MET |metmuseum/i.test(r.name+' '+r.source);
 function licensedRows(shop){
-  return (additions[shop]||[]).filter(a=>a.id>24).map(a=>({...a,shop,key:courtKey(shop,a.id),display:a.image}));
+  return (additions[shop]||[]).filter(a=>a.id>24&&allowed(a)&&shop!==103)
+    .map(a=>({...a,shop,key:courtKey(shop,a.id),display:a.image}));
 }
 const consumableShops = new Set([902,903,904,905,906,907,908,909,910,911,912,104, 105, 106, 107, 108, 208, 308, 501,502,701,702]);
 const shopIds = new Set([...Object.keys(counters).map(Number),...Object.keys(curated).map(Number),
@@ -30,10 +43,10 @@ export function courtProductPhoto(key) {
   const shop = courtProductShop(key);
   if (!shop) return '';
   const row=additions[shop]?.find(a=>a.id===+key.slice(-3));
-  const tile=fashion.indexOf(shop+'/'+Number(key.slice(-3)));
-  if(tile>=0)return new URL('./editions52/fashion'+tile+'.webp',import.meta.url).href;
-  if(row)return new URL(row.image,import.meta.url).href;
-  return products.get(key)?.image || new URL(`./court-products/${shop}/${+key.slice(-3)}.webp`, import.meta.url).href;
+  if(row)return allowed(row)&&shop!==103?new URL(row.image,import.meta.url).href:'';
+  const id=Number(key.slice(-3));
+  if(consumableShops.has(shop)||shop===201||shop===205&&id>16)return '';
+  return products.get(key)?.image || new URL('./court-products/'+shop+'/'+id+'.webp',import.meta.url).href;
 }
 
 function photoURL(image, shop, id) {
@@ -44,6 +57,9 @@ export function loadCourtProducts(shop) {
   if (!shopIds.has(shop)) return Promise.reject(new Error('Unknown court shop'));
   if (packs.has(shop)) return packs.get(shop);
   if(shop>=400){
+    for(const r of additions[shop]||[])if(!allowed(r)&&consumableShops.has(shop)){
+      const key=courtKey(shop,r.id);legacyMeals.set(key,{...r,key,shop,image:'',display:null})
+    }
     const rows=licensedRows(shop);for(const r of rows)products.set(r.key,r);
     packs.set(shop,Promise.resolve(rows));return packs.get(shop);
   }
@@ -61,11 +77,14 @@ export function loadCourtProducts(shop) {
           typeof item.source !== 'string' || !/^https:\/\//.test(item.source)) {
         throw new Error('Invalid court item ' + shop + '/' + id);
       }
-      const tile=fashion.indexOf(shop+'/'+id);
       const actual=additions[shop]?.find(a=>a.id===id);
-      const display=actual?.image||(tile>=0?'./editions52/fashion'+tile+'.webp':item.imageGenerated?image:null);
-      return { ...item, image:display||image, display,shop, key: courtKey(shop, id),credit:actual?.credit,rights:actual?.rights,license:actual?.license,photoSource:actual?.source };
-    });
+      const display=allowed(actual)?actual.image:allowed(item)?image:null;
+      if(!display){
+        if(edible){const key=courtKey(shop,id);legacyMeals.set(key,{...item,key,shop,image:'',display:null})}
+        return null;
+      }
+      return { ...item, image:display, display,shop, key: courtKey(shop, id),credit:actual?.credit,rights:actual?.rights,license:actual?.license,photoSource:actual?.photoSource||actual?.source,dishPhoto:actual?.dishPhoto,imageGenerated:false };
+    }).filter(Boolean);
     rows.push(...licensedRows(shop));
     for (const item of rows) products.set(item.key, item);
     return rows;
@@ -81,5 +100,6 @@ export async function resolveCourtProduct(key) {
   const shop = courtProductShop(key);
   if (shop === null) return null;
   if (!products.has(key)) await loadCourtProducts(shop);
+  if(!products.has(key)&&legacyMeals.has(key))products.set(key,legacyMeals.get(key));
   return products.get(key) || null;
 }
