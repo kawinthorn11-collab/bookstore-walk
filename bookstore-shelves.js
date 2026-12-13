@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const N = 8, CW = 128, CH = 192, PAD = 3;
-const SW = 14, SH = 86, SS = 1024, ATLAS_H = 2048, SC = Math.floor(SS / SW);
+const SW = 14, SH = 86, SS = 1024, ATLAS_H = 512, SC = Math.floor(SS / SW);
 const dark = [0xe63e42,0x185ba8,0x234754,0x29354a,0x383036,0x215d51,0x916037,0x65587a];
 const light = [0xf9f3e3,0xe6c789,0xfefdfa,0xf5b6c8,0xe6e3d4,0x7bcdd9,0xf5f4ee,0xbcd3de,0xf1d462,0xeef0f5,0xfff9ec];
 const dummy = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
@@ -102,11 +102,12 @@ function writeSpineTexture(slots, anisotropy) {
 }
 
 export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo, loader, decorate, shop }) {
+  if(books.length>SC*Math.floor(ATLAS_H/SH))throw Error('Spine sheet overflow');
   const byKey = new Map(books.map(book => [book.key, book]));
-  const displayed = printed.map(([key, aspect, color]) => ({ book: byKey.get(key), aspect, color }));
+  const displayed = printed.map(([key, aspect, color, tile]) => ({ tile, book: byKey.get(key), aspect, color }));
   const faceKeys = new Set(printed.map(([key]) => key));
   const stack = books.filter(book => !faceKeys.has(book.key));
-  const page = coverSheet(loader, shop.id + '-' + number, printed.length);
+  const page = coverSheet(loader, shop.id + '-' + number, printed.length?42:0);
   const spine = { sampler: { value: dummy }, enabled: { value: 0 }, last: 0 };
   const mat = decorate(new THREE.MeshStandardMaterial({ roughness: .68 }), sh => bookPrint(sh, page, spine));
   const geometry = geo.clone(), mesh = new THREE.InstancedMesh(geometry, mat, books.length);
@@ -127,31 +128,26 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
       spineOnly: !printed.length, photo: print < 0 ? null : { page, index: print } };
     slots.push({ it, dims: [width,height,thickness], m: m.clone(), fo: print >= 0 });
   }
-  // Three face-out displays per case. Keep the atlas index tied to each ISBN.
-  const counts=Array(places).fill(1);
-  if(!printed.length)counts.fill(0);
-  else for(let b=0;b<plan.bays;b+=2){
-    const bay=(b+number)%plan.bays;
-    counts[bay+(2+b/2)*plan.bays]=5;
-    for(const row of [0,1,5,6])counts[bay+row*plan.bays]=0;
-  }
+  // Use the original tile even after a title has been excluded from a sheet.
+  const counts=Array(places).fill(0);
+  for(let j=0;j<printed.length;j++)counts[(Math.floor((j+.5)*places/printed.length)+number)%places]=1;
   let image=0,first=0,spaceUsed=0;
-  const capacity=counts.reduce((n,c)=>n+(c===5?0:c?1:1.24),0);
+  const capacity=counts.reduce((n,c)=>n+(c?1:1.24),0);
   for(let i=0;i<places;i++){
     const z=plan.base+plan.pitch*Math.floor(i/plan.bays);
     const left=x-plan.shelfWidth/2+bayWidth*(i%plan.bays)+.045;
     const count=counts[i],available=bayWidth-.09;
-    let px=left;
+    let px=left+(count ? .38 : 0);
     for(let j=0;j<count;j++){
-      const face=displayed[image],height=.276,width=Math.min(count===5?.236:.265,height*face.aspect);
-      const center=count===5?left+(j+.5)*available/5:px+width/2;
-      bookAt(face.book,center,z,width,height,.023,image++,parseInt(face.color,16));
+      const face=displayed[image++],height=.276,width=Math.min(.265,height*face.aspect);
+      const center=px+width/2;
+      bookAt(face.book,center,z,width,height,.023,face.tile,parseInt(face.color,16));
       px+=width+.033;
     }
-    if(count===5)continue;
     spaceUsed+=count?1:1.24;
     const last=Math.round(stack.length*spaceUsed/capacity);
-    const pitch=(left+available-px)/(last-first);
+    const pitch=Math.min(.058,(left+available-px)/Math.max(1,last-first));
+    if(!count)px+=(available-(last-first)*pitch)*.5;
     for(let k=first;k<last;k++){
       const seed=parseInt(stack[k].key.slice(-5),16);
       const palette=seed%5<3?light:dark;

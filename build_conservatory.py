@@ -141,7 +141,7 @@ def bake_sun():
  rgba=np.ones((N,N,4),np.float32);rgba[:,:,:3]=result[:,:,None]
  tex=bpy.data.images.new('Window shadow',N,N,alpha=False);tex.colorspace_settings.name='Non-Color'
  tex.pixels.foreach_set(rgba.ravel());tex.filepath_raw=str(out/'morning.png');tex.file_format='PNG';tex.save()
-def garden():
+def garden(walkway=False):
  slab('Floor',10,0,-.08,20,18,.16)
  # Curved translucent roof over a double row of ribs.
  for j in range(9):
@@ -172,31 +172,42 @@ def garden():
   for y,w,m in [(8.09,.03,'Bright'),(5.57,.19,'Jade'),(5.41,.021,'Bronze'),(3.38,.033,'Bronze'),(3.29,.052,'Iron')]:
    slab(m,10,s*y,.004,20,w,.008)
  for x in [5,15]:
-  # Shop side. The other wall opens to the city panorama, with arch-headed glazing.
-  slab('Jade',x,8.91,5.34,10,.23,1.51)
-  slab('Iron',x,8.87,3.91,4.25,.16,1.3)
-  slab('Frost',x,8.75,3.89,4.04,.036,1.17)
-  fan(x,8.67,3.29,2.09,.612)
-  for s in [-1,1]:
-   u=x+s*3.47
-   slab('Pearl',u,8.94,2.26,3.01,.12,4.52)
-   slab('Oak',u,8.775,2.25,2.38,.16,4.48)
-   slab('Indigo',u,8.663,2.19,1.79,.08,3.64)
-   for d in [-1,1]:
-    for r,m in [(.91,'Bronze'),(1.02,'Iron'),(1.14,'Bronze')]:slab(m,u+d*r,8.594,2.205,.046,.054,3.69)
-    slab('Cove',u+d*.845,8.612,2.234,.021,.03,3.48)
-   for h in [.39,4.047]:
-    slab('Bronze',u,8.617,h,2.29,.151,.064)
-   slab('Jade',u,8.664,.177,2.53,.375,.34)
-   for j in range(3):vine(u+random.uniform(-.98,.98),8.35,5.3,random.uniform(.96,1.47))
-   column(x+s*2.14,8.63,4.61,.102)
-   # Mid-height transoms with repeated arched frames, handrail and brass base.
-   u=x+s*2.5
-   for t in [-1,1]:slab('Iron',u+t*2.46,-8.92,2.67,.095,.14,5.32)
-   for t in [-1,0,1]:slab('Verdigris',u+t*1.216,-8.92,1.75,.062,.08,3.5)
-   fan(u,-8.89,3.48,2.464,.82)
-   for z,m,h in [(.35,'Jade',.7),(.72,'Bronze',.051),(1.18,'Iron',.047),(5.63,'Jade',.34)]:slab(m,u,-8.91,z,5,.14,h)
-   for d in [-1,1]:slab('Bronze',u+d*1.22,-8.834,1.78,.028,.02,3.49)
+  if walkway:
+   for s in [-1,1]:
+    u=x+s*2.5
+    for face in [-1,1]:
+     for t in [-1,1]:slab('Iron',u+t*2.46,face*8.92,2.67,.095,.14,5.32)
+     for t in [-1,0,1]:slab('Verdigris',u+t*1.216,face*8.92,1.75,.062,.08,3.5)
+     fan(u,face*8.89,3.48,2.464,.82)
+     for z,m,h in [(.35,'Jade',.7),(.72,'Bronze',.051),(1.18,'Iron',.047),(5.63,'Jade',.34)]:slab(m,u,face*8.91,z,5,.14,h)
+     for d in [-1,1]:slab('Bronze',u+d*1.22,face*8.834,1.78,.028,.02,3.49)
+    for offset in [-2,2]:vine(u+offset,8.36,5.34,1.42)
+  else:
+   # Shop side. The other wall opens to the city panorama, with arch-headed glazing.
+   slab('Jade',x,8.91,5.34,10,.23,1.51)
+   slab('Iron',x,8.87,3.91,4.25,.16,1.3)
+   slab('Frost',x,8.75,3.89,4.04,.036,1.17)
+   fan(x,8.67,3.29,2.09,.612)
+   for s in [-1,1]:
+    u=x+s*3.47
+    slab('Pearl',u,8.94,2.26,3.01,.12,4.52)
+    slab('Oak',u,8.775,2.25,2.38,.16,4.48)
+    slab('Indigo',u,8.663,2.19,1.79,.08,3.64)
+    for d in [-1,1]:
+     for r,m in [(.91,'Bronze'),(1.02,'Iron'),(1.14,'Bronze')]:slab(m,u+d*r,8.594,2.205,.046,.054,3.69)
+     slab('Cove',u+d*.845,8.612,2.234,.021,.03,3.48)
+    for h in [.39,4.047]:
+     slab('Bronze',u,8.617,h,2.29,.151,.064)
+    slab('Jade',u,8.664,.177,2.53,.375,.34)
+    for j in range(3):vine(u+random.uniform(-.98,.98),8.35,5.3,random.uniform(.96,1.47))
+    column(x+s*2.14,8.63,4.61,.102)
+    # Mid-height transoms with repeated arched frames, handrail and brass base.
+    u=x+s*2.5
+    for t in [-1,1]:slab('Iron',u+t*2.46,-8.92,2.67,.095,.14,5.32)
+    for t in [-1,0,1]:slab('Verdigris',u+t*1.216,-8.92,1.75,.062,.08,3.5)
+    fan(u,-8.89,3.48,2.464,.82)
+    for z,m,h in [(.35,'Jade',.7),(.72,'Bronze',.051),(1.18,'Iron',.047),(5.63,'Jade',.34)]:slab(m,u,-8.91,z,5,.14,h)
+    for d in [-1,1]:slab('Bronze',u+d*1.22,-8.834,1.78,.028,.02,3.49)
   # Brass pendant luminaires with stepped shades.
   for s in [-1,1]:
    for d in [-1,1]:
@@ -232,8 +243,12 @@ def garden():
   a=pi*j/6
   path=[(10+2.485*cos(a)+.281*cos(t),2.485*sin(a)+.281*sin(t),.009) for t in [k*pi/10 for k in range(21)]]
   tube('Bronze',path,.008,4)
- bake_sun()
- export('garden',[(4,0,8,1360),(13,0,8,1300),(10,7,4,530)])
+ if not walkway:bake_sun()
+ export('skywalk' if walkway else 'garden',[(4,0,8,1360),(13,0,8,1300),(10,7,4,530)])
+# Generate only the through-gallery without touching the published retail assets.
+if '--skywalk' in sys.argv:
+ garden(True)
+ sys.exit(0)
 garden()
 
 # Individually shaped cushions with piping. Coordinates are local to each interior.

@@ -1,3 +1,4 @@
+import {counter60} from './unique60.js';
 import * as THREE from 'three';
 import { loadCourtProducts } from './court-products.js?v=57';
 
@@ -21,7 +22,7 @@ async function drawProduct(context, item, x, y) {
 }
 
 export async function buildProductDisplay(shop) {
-  const items = (await loadCourtProducts(shop.id)).slice(0,24);
+  const items = counter60(await loadCourtProducts(shop.id),shop.id,'circle').slice(0,24);
   const canvas = document.createElement('canvas');
   canvas.width = CELL * COLUMNS;
   canvas.height = CELL * 4;

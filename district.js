@@ -1,3 +1,4 @@
+import {uniqueUnits} from './destinations60.js';
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import editions from './reading/editions.js';
 import * as T from 'three';
@@ -24,6 +25,7 @@ function label(t,w){
   return new T.Mesh(new T.PlaneGeometry(w,Math.min(.91,w*.25)),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
 }
 function prepare(data){
+ const listed=uniqueUnits(data);
  const index=new Map();
  for(const [f,level] of Object.entries(data.levels)){
    level.obstacles=[];
@@ -33,7 +35,7 @@ function prepare(data){
        if(!index.has(id))index.set(id,[]);
        index.get(id).push(u);
      }
-     u.name=u.ids.length>3?'CENTRAL · '+u.ids.length+' BRANDS':data.shops[u.ids[0]][0].split('|')[0].trim();
+     u.name=u.ids.length?data.shops[u.ids[0]][0].split('|')[0].trim()+(u.ids.length>1?' + '+(u.ids.length-1):''):'GALLERY · '+f+' / '+(level.units.indexOf(u)+1);
      const x=u.ring.map(p=>p[0]),y=u.ring.map(p=>p[1]);
      u.bounds=[Math.min(...x)-1,Math.min(...y)-1,Math.max(...x)+1,Math.max(...y)+1];
      if(u.classics)level.obstacles.push(rect(...u.classics,1.95,.69));
@@ -47,7 +49,7 @@ function prepare(data){
      }
    }
  }
- return {...data,index};
+ return {...data,index,listed};
 }
 function blocked(level,x,y){
  if(!level.outline.some(([ring,...holes])=>inside(ring,x,y)&&!holes.some(h=>inside(h,x,y))))return true;
@@ -69,7 +71,7 @@ function arrival(l,u){
  }
  return null;
 }
-export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,flash,transact,sample,disposeFoodMesh,menu}){
+export function createDistrict({scan,scene,loader,finish,prepareBooks,prepareDishes,locate,flash,transact,sample,disposeFoodMesh,menu}){
  const dishes=new Map(),surfaces=new Set();
  let db,pending,active=null,root,request=0,target,books=[],localSigns=[],locationName='';
  const load=()=>pending??=fetch('./district/world.json?v=55').then(r=>r.json()).then(data=>db=prepare(data)).catch(e=>{pending=null;throw e});
@@ -98,7 +100,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
      if(!start)return flash('ยังหาทางเข้าที่เดินได้ไม่พบ');
      if(active!==l){
        flash('กำลังเปิดผัง '+f+' …');
-       const [g,racks]=await Promise.all([loader.loadAsync('./district/'+f+'.glb?v='+(f==='L6'?55:50)),f==='L6'?prepareBooks(l.units.filter(o=>o.style),h):[]]);
+       const [g,racks]=await Promise.all([loader.loadAsync('./district/'+f+'.glb?v='+(f==='L6'?55:50)),f==='L6'?prepareBooks(l.units.filter(o=>o.style),h):[],prepareDishes(l.units.map(u=>db.shops[u.ids[0]]).filter(r=>r?.[1]===7).map(r=>r[0]))]);
        if(ticket!==request)return;
        clear();
        root=g.scene;root.position.set(BASE,h,0);root.traverse(decorate);books=racks;
@@ -132,14 +134,14 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
    }
    for(const u of active.units){
      const id=u.ids[0];
-     if(db.shops[id][1]!==7)continue;
+     if(id==null||db.shops[id][1]!==7)continue;
      const [a,b]=u.center,d=dist(a-x,b-y);
      if(d>12&&dishes.has(u)){
        dishes.get(u).forEach(disposeFoodMesh);dishes.delete(u);
      }else if(d<9&&!dishes.has(u)){
        const w=Math.min(3.2,u.radius*1.2),items=[];
        for(const j of w>1.24?[-1,0,1]:[0]){
-         const g=sample(db.shops[id][0],j+1);
+         const g=sample(db.shops[id][0],w>1.24?j+1:0);
          if(!g)continue;
          g.position.set(a-Math.sin(u.angle)*j*w*.29,g.name.endsWith('drink')?1.105:1.051,-b-Math.cos(u.angle)*j*w*.29);
          root.add(g);items.push(g);
@@ -177,7 +179,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
    locationName=u?.name||'centralwOrld';
    const link=active.links.find(([a,b])=>dist(a-x,b-y)<1.55);
    if(!u&&link)return {k:'district',link,t:(link[2]?'บันไดเลื่อน':'ลิฟต์')+' · เลือกชั้น'};
-   if(u)return {k:'district',u,t:'เลือกสินค้า · '+(target!=null&&u.ids.includes(target)?db.shops[target][0].split('|')[0]:u.name)};
+   if(u?.ids.length)return {k:'district',u,t:'เลือกสินค้า · '+(target!=null&&u.ids.includes(target)?db.shops[target][0].split('|')[0]:u.name)};
    return {k:'district',t:'ผังร้าน · '+active.f};
  }
  function act(ctx){
@@ -214,7 +216,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,locate,fla
    }
    const input=document.createElement('input');input.id='district-search';input.placeholder='ค้นหาชื่อร้าน / แบรนด์ ทุกชั้น';
    const results=document.createElement('div');results.id='district-results';panel.append(input,results);
-   const ids=unit?unit.ids:db.shops.map((_,i)=>i).sort((a,b)=>db.shops[a][0].localeCompare(db.shops[b][0]));
+   const ids=unit?unit.ids:[...db.listed].sort((a,b)=>db.shops[a][0].localeCompare(db.shops[b][0]));
    function render(){
      results.replaceChildren();
      if(filter)btn(results,'เดินชมชั้น '+filter,()=>enter(filter));

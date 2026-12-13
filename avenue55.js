@@ -1,3 +1,4 @@
+import plan60 from './stock60.js';
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import * as T from 'three';
 import units from './atelier/avenue55.js';
@@ -6,7 +7,9 @@ import {projectScan} from './district.js?v=58';
 // Coordinates are metres in the Blender floor plan. North is -Z in the browser.
 export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCase,quality}){
  const root=new T.Group(), bayModels=[], catalogues={},textures=new Map(),surfaces=new Set();
- const walls=[], shops=units.map((u,i)=>({...u,id:'boulevard'+i,x:72.5+25*u.bay,y:-3+6*u.side}));
+ const walls=[], shops=units.map((u,i)=>({...u,
+   ...(u.book?{name:u.number===0?u.name.split('/')[0].trim():'BOOK HALL  /  '+String.fromCharCode((u.book==='kino'?65:70)+u.number/2-1)}
+     :{name:plan60.retail.names[i],indices:plan60.retail.avenue[i]}),id:'boulevard'+i,x:72.5+25*u.bay,y:-3+6*u.side}));
  scene.add(root);
  const rect=(x,y,w,d)=>walls.push([x-w/2,y-d/2,x+w/2,y+d/2]);
  for(const u of shops){
@@ -159,9 +162,9 @@ export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCas
      spaces.push([x+Math.cos(t)*offset+.095*Math.sin(t),y+Math.sin(t)*offset-.095*Math.cos(t),t,.612+row*.644])
    }
    const bySheet={};
-   // Replenish secondary displays with the same item ID; never count them as new stock.
-   spaces.forEach((at,i)=>{
-     const idx=u.indices[i%u.indices.length];
+   const count=Math.min(u.indices.length,spaces.length);
+   u.indices.slice(0,count).forEach((idx,i)=>{
+     const at=spaces[Math.floor((i+.5)*spaces.length/count)];
      const page=Math.floor(idx/(stock.n*stock.n));
      (bySheet[page]??=[]).push({idx,at})
    });

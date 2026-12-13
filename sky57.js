@@ -10,7 +10,7 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
  const root=new T.Group();scene.add(root);
  function asset(k){
    return cache[k]??=loader.loadAsync(k==='ride'?'./life57/ride.glb':'./conservatory/'+(k==='arcade'?'garden':k)+'.glb').then(({scene:g})=>{
-     fitRoom(g,k.startsWith('boutique')?'shop':k==='studio'?'play':k,finish,scan,quality);
+     fitRoom(g,k==='skywalk'?'arcade':k.startsWith('boutique')?'shop':k==='studio'?'play':k,finish,scan,quality);
      return g;
    }).catch(e=>{delete cache[k];throw e});
  }
@@ -38,14 +38,19 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    const m=new T.Mesh(new T.PlaneGeometry(w,w*880/3840),new T.MeshBasicMaterial({map:panorama,fog:false}));
    if(outside){m.position.set(50,.6,10);m.rotation.y=Math.PI}
    else m.position.set(0,2.45,-19);
-   m.userData.panorama=true;group.add(m);
+   m.userData.panorama=true;group.add(m);return m;
  }
  function populate(group,i){
    if(!stock)return;
-   const [start,count]=stock.zones[zones[i%10-3]],byPage=new Map();
+   const [start,count]=stock.zones[zones[i-3]],byPage=new Map();
    const pool=retail.filter(idx=>idx>=start&&idx<start+count);
-   for(let j=0;j<Math.min(120,pool.length);j++){
-     const idx=pool[(j+120*Math.floor(i/10))%pool.length];
+   // Two distinct window products. A shelf ID is never reused as a poster.
+   const inside=pool.slice(2,122);
+   const positions=inside.map((_,n)=>Math.floor((n+.5)*120/inside.length));
+   // Keep the first display at eye level near the entrance.
+   if(positions.length&&!positions.includes(9))positions[positions.reduce((b,v,n)=>Math.abs(v-9)<Math.abs(positions[b]-9)?n:b,0)]=9;
+   for(const [n,idx] of pool.slice(0,122).entries()){
+     const j=n<2?-1-n:positions[n-2];
      const sheet=Math.floor(idx/400),k=idx%400;
      if(!byPage.has(sheet))byPage.set(sheet,[]);
      byPage.get(sheet).push({idx,j,k});
@@ -62,9 +67,17 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
      ctx.fillStyle='#14222e';ctx.fillRect(0,0,card.width,card.height);
      const ink=new T.CanvasTexture(card);ink.colorSpace=T.SRGBColorSpace;ink.anisotropy=4;
      m.userData.ink=ink;
-     const featured=list.filter(o=>o.j===0||o.j===61);
-     const b=new T.InstancedMesh(geo,m,list.length+featured.length),data=[];
-     list.forEach(({j,k,idx},n)=>{
+     const b=new T.InstancedMesh(geo,m,list.length),data=[];
+     list.forEach((o,n)=>{
+       const {j,k,idx}=o;
+       if(j<0){
+         const sign=j===-1?1:-1;
+         b.setMatrixAt(n,new T.Matrix4().makeScale(3.01,2.8,.16).setPosition(sign*3.46,2.19,.41));
+         labels.push(-1,-1);o.window=true;data.push(k%20,19-Math.floor(k/20));
+         const price=label(group,'฿ '+stock.items[idx][1].toLocaleString(),sign*3.46,1.05,.42,1.35,.27);
+         price.userData.price=true;price.material.userData.used=(price.material.userData.used||0)+1;
+         return;
+       }
        const [title,cost]=stock.items[idx],x=n%8*192,y=Math.floor(n/8)*40;
        ctx.font='bold 14px Arial';ctx.fillStyle='#ffffff';
        ctx.fillText(title.length>24?title.slice(0,23)+'…':title,x+7,y+16,179);
@@ -76,13 +89,6 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
        b.setMatrixAt(n,new T.Matrix4().makeRotationY(-s*Math.PI/2).setPosition(s*4.01,.752+Math.floor(j%20/5)*.68,-3-Math.floor(j%60/20)*3.35+(j%5-2)*.56));
        data.push(k%20,19-Math.floor(k/20))
      });
-     for(const o of featured){
-       const sign=o.j===0?1:-1;
-       b.setMatrixAt(list.length,new T.Matrix4().makeScale(3.01,2.8,.16).setPosition(sign*3.46,2.19,.41));
-       labels.push(-1,-1);list.push({...o,window:true});data.push(o.k%20,19-Math.floor(o.k/20));
-       const price=label(group,'฿ '+stock.items[o.idx][1].toLocaleString(),sign*3.46,1.05,.42,1.35,.27);
-       price.userData.price=true;price.material.userData.used=(price.material.userData.used||0)+1;
-     }
      geo.setAttribute('tile57',new T.InstancedBufferAttribute(new Float32Array(data),2));
      geo.setAttribute('label57',new T.InstancedBufferAttribute(new Float32Array(labels),2));
      m.onBeforeCompile=sh=>{
@@ -136,12 +142,12 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    asset(type).then(model=>{
      if(pool.get(i)!==ticket)return;
      const g=ticket;
-     if(type==='arcade'){
+     if(pool===pieces){
        for(let j=0;j<5;j++){const bay=model.clone();bay.position.x=j*20;g.add(bay)}
      }else g.add(model.clone());
-     if(type==='arcade'){
+     if(pool===pieces){
        g.position.set(first+100*i,0,3);
-       names.forEach((n,k)=>{
+       if(i===0)names.forEach((n,k)=>{
          label(g,n,k*10+5,5.34,-8.46,5.9,.96);
          for(const side of [-1,1]){
            const x=k*10+5+side*3.46;
@@ -157,15 +163,16 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
        board.rotation.y=Math.PI;
        // South windows look onto an illuminated city.
        city(g,true);
+       if(i>0){const view=city(g,true);view.position.z=-10;view.rotation.y=0}
      }else{
        g.position.set(center(i),0,-6);
        if(type==='suite')city(g);
-       if(i%10===0)asset('ride').then(model=>{
+       if(i===0)asset('ride').then(model=>{
          if(pool.get(i)!==ticket)return;
          const ride=model.clone();ride.position.z=-7;g.add(ride);g.userData.ride=ride
        }).catch(console.warn);
-       if(type==='play'||type==='studio')label(g,i%10===0?'PLAY   /   HARBORLAND':'STUDIO   /   KARAOKE',0,2.51,-12.62,5.6,1);
-       if(type.startsWith('boutique')){populate(g,i);label(g,names[i%10],0,2.7,-12.7,6,1)}
+       if(type==='play'||type==='studio')label(g,i===0?'PLAY   /   HARBORLAND':'STUDIO   /   KARAOKE',0,2.51,-12.62,5.6,1);
+       if(type.startsWith('boutique')){populate(g,i);label(g,names[i],0,2.7,-12.7,6,1)}
      }
      root.add(g);g.userData.ready=true;
    }).catch(e=>{console.warn(e);remove(pool,i);retry=performance.now()+4000;flash('กำลังเชื่อมต่อโถงใหม่')})
@@ -181,11 +188,12 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
      for(const model of g.children)if(model.isGroup||model.isScene)model.visible=Math.abs(first+100*n+model.position.x+10-x)<84;
    }
    for(const g of rooms.values())if(g.userData.ride)g.userData.ride.rotation.y=angle();
-   for(let i=Math.max(0,j-1);i<=Math.min(99,j+1);i++)load(pieces,i,'arcade');
-   for(let i=Math.max(0,k-2);i<=Math.min(999,k+2);i++)load(rooms,i,['play','suite','studio'][i%10]||'boutique'+(i%10%3));
+   for(let i=Math.max(0,j-1);i<=Math.min(99,j+1);i++)load(pieces,i,i===0?'arcade':'skywalk');
+   for(let i=Math.max(0,k-2);i<=Math.min(names.length-1,k+2);i++)load(rooms,i,['play','suite','studio'][i]||'boutique'+(i%3));
  }
  function blocked(x,y){
    const i=bay(x),dx=x-center(i),d=y-6;
+   if(i>=names.length&&d>-.71)return true;
    if(d>-.71&&d<0&&Math.abs(dx)>2.2)return true;
    if(x>END-.36||!pieces.get(Math.floor(i/10))?.userData.ready||y< -11.58||d>12.46||x<560.35&&Math.abs(y+3)>5.68)return true;
    if(d<-.48){
@@ -193,28 +201,28 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
      return Math.abs(h-4.38)<.87&&u> -2.74&&u<2.1||h>8.06&&Math.abs((x-first+2.5)%5-2.5)<.68&&(y<0||Math.abs((x-first+5)%10-5)<.68)
    }
    if(Math.abs(dx)>4.5||!rooms.get(i)?.userData.ready||d<.48&&Math.abs(dx)>1.72)return true;
-   switch(i%10){
+   switch(i){
      case 1:return dx<-.97&&d>3.54&&d<10.02||dx>3.4&&d>4&&d<10||dx>.85&&d>9.75&&d<11.95;
      case 0:if(Math.hypot(dx,d-7)<2.26)return true;
      case 2:return Math.abs(dx)>2.53&&d>1.78&&d<10.6;
      default:return Math.abs(dx)>3.56||Math.abs(dx)>2.47&&d>10.8||
-       Math.abs(Math.abs(dx)-1.68)<.67&&Math.abs(d-4.75-Math.sign(dx)*(i%10%3)*1.27)<1.23||Math.abs(dx)<2.36&&Math.abs(d-10.95)<1;
+       Math.abs(Math.abs(dx)-1.68)<.67&&Math.abs(d-4.75-Math.sign(dx)*(i%3)*1.27)<1.23||Math.abs(dx)<2.36&&Math.abs(d-10.95)<1;
    }
  }
  function pick(ray){
    const i=bay(camera.position.x);
-   if(i%10<3)return null;
+   if(i<3||i>=names.length)return null;
    const hit=ray.intersectObjects(goods.filter(m=>m.parent===rooms.get(i)),false)[0];if(!hit)return null;
    const {idx,window:poster}=hit.object.userData.stock[hit.instanceId];if(!!poster!==(-camera.position.z<6))return null;return {o:{idx},it:stock.items[idx],avenue:'sky57'}
  }
- function room(x,y){return x>=first&&x<END&&y>6?bay(x)%10:-1}
+ function room(x,y){return x>=first&&bay(x)<names.length&&y>6?bay(x):-1}
  function map(ctx,x,y,yaw){
    ctx.fillStyle='#102c31';ctx.fillRect(0,0,420,300);
    ctx.font='14px Tahoma';ctx.fillStyle='#fff';ctx.fillText('3F   /   '+((x-560)/1000).toFixed(2)+' km    ←   Book Hall',14,26);
-   for(let i=bay(x)-3;i<=bay(x)+3;i++)if(i>=0&&i<1000){
+   for(let i=bay(x)-3;i<=bay(x)+3;i++)if(i>=0&&i<names.length){
      let a=210+(center(i)-x)*6;
      ctx.fillStyle='#386961';ctx.fillRect(a-28,57,56,83);
-     ctx.fillStyle='#ffdb98';ctx.fillText(names[i%10],a-26,90,52)
+     ctx.fillStyle='#ffdb98';ctx.fillText(names[i],a-26,90,52)
    }
    ctx.save();ctx.translate(210,140+(6-y)*6);ctx.rotate(-yaw);ctx.fillStyle='#fff';ctx.fillText('➤',-5,4);ctx.restore()
  }

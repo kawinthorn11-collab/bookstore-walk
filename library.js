@@ -76,16 +76,14 @@ export function rollingStacks({scene,stock,makeCase}){
    m.position.set(x,3.21,-y);m.rotation.y=back?Math.PI:0;return m;
  }
  async function load(s,room){
-   const id=s>0?'kino':'ab',rows=await stock('./supplement-'+id+'.json');
-   if(!rooms.has(s)||room!==rooms.get(s))return;
-   const books=rows.map(([title,publisher,price,image,url,category,key,availability,isbn])=>({title,publisher,price,image,url,category,key,stock:availability,isbn}));
+   const id=s>0?'kino':'ab',cases=await stock(id);
+   if(room!==rooms.get(s))return;
    const cat=b=>b.category.split(' · ').pop();
-   books.sort((a,b)=>cat(a).localeCompare(cat(b))||a.title.localeCompare(b.title));
    for(let i=0;i<12;i++){
-     const batch=books.slice(Math.floor(i*books.length/12),Math.floor((i+1)*books.length/12));
+     const batch=cases[i].books;
      const x=-85+(i%4<2?-6.8:6.8),y=-3+s*(13.55+3.95*Math.floor(i/4));
      const back=i%2;
-     const mesh=makeCase(id,batch,i,x,y+(back?.28:-.28),back?2:0);
+     const mesh=makeCase(id,cases[i],x,y+(back?.28:-.28),back?2:0);
      const first=batch[0],last=batch.at(-1);
      const names=s===1?[...new Set(batch.map(cat))].slice(0,2).join(' / '):first.title.slice(0,4)+' – '+last.title.slice(0,4);
      room.group.add(mesh,board(String(i+1).padStart(2,'0')+'   '+names,x,y+(back?.52:-.52),back));

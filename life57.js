@@ -1,10 +1,11 @@
+import plan60 from './stock60.js';
 import {navigation} from './ui59.js';
-import {catalog,photo} from './retail57.js';
+import {photo} from './retail57.js';
 import {guest,normalizeLook,wardrobePreview} from './guest57.js?v=58';
 import {currentCall} from './call57.js';
 import {pocket,ride} from './pocket57.js';
 import wardrobe from './life57/wardrobe.js';
-import {skyline} from './sky57.js?v=58';
+import {skyline} from './sky57.js?v=60';
 import * as T from 'three';
 
 const $=id=>document.getElementById(id);
@@ -12,7 +13,7 @@ const read=(key,d)=>{try{return JSON.parse(localStorage.getItem(key))??d}catch{r
 const price=row=>Math.max(1,Math.round(Number(row[1])||299));
 export function life(options){
  const {scene,camera,stock,bag,flash,travel,escape,settle,available,titles,readBook,canGo}=options;
- const retail=catalog(stock),sky=skyline({...options,retail});
+ const retail=stock?plan60.retail.all:[],sky=skyline({...options,retail:plan60.retail.sky});
  const phone=$('phone57'),host=$('apps57'),status=$('notify57');
  let cleanup,screen='',courier,order,orderTimer,turn=0;
  let look=normalizeLook(read('look57',null));
@@ -42,12 +43,11 @@ export function life(options){
    button('ถนนหนังสือ',()=>go(57));
    const distance=node('details');node('summary','เลือกหลักกิโลเมตร',distance);
    for(let i=0;i<=10;i++)button(i+' กม.',()=>go(560+i*1000+(i===10?-2:1),-3,i===10?Math.PI:0),distance);
-   node('h3','ร้านและสถานที่ใกล้ที่สุด');
+   node('h3','ร้านและสถานที่ช่วง 100 เมตรแรก');
    sky.names.forEach((n,i)=>button(n,()=>visit(i)))
  }
  function visit(i){
-   const k=options.active()?Math.min(99,Math.max(0,Math.floor((camera.position.x-560)/100))):0;
-   go(sky.center(k*10+i),3.6,Math.PI/2)
+   go(sky.center(i),3.6,Math.PI/2)
  }
  function library(){
    const input=node('input');input.type='search';input.placeholder='ค้นหนังสืออ่านฟรี '+Object.keys(titles).length+' เรื่อง';input.setAttribute('aria-label','ค้นหนังสืออ่านฟรี');
@@ -221,7 +221,7 @@ export function life(options){
    const angle=sky.angle();
    if(mode==='ride')options.face(angle+Math.PI/2,-.09);
    $('hover').textContent='';
-   $('zone').textContent='ชั้น 3 · '+sky.names[i%10];
+   $('zone').textContent='ชั้น 3 · '+sky.names[i];
    seat={mode,i,angle,until:performance.now()+(mode==='ride'?18500:90000)};
    phone.close()
  }

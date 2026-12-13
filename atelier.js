@@ -61,16 +61,12 @@ export function stock(scene,products,lit) {
     units.push({idx:first+selected,code,x,y,z,w,h,d,a:front?Math.PI/2:-Math.PI/2});
   }
   plan.tables.forEach(([x,y],i)=>{
-    for(let j=0;j<8;j++)add(8*i+j,x+(j%4-1.5)*1.05,y+(j<4?.425:-.425),-4.33,.492,.615,.381,j<4);
+    add(8*i,x,y,-4.33,.492,.615,.381,true);
   });
-
-  const [x,y,count,dx,base,dy]=plan.wall;
-  for(let k=0;k<6;k++)for(let j=0;j<count;j++)
-    add(Math.floor(j*6/count)*8+(j+k)%7,x+j*dx,y-.095,-5.6+base+dy*k+.151,.24,.30,.19,true);
   const canvas=document.createElement('canvas');
-  canvas.width=1536; canvas.height=1440;
+  canvas.width=192; canvas.height=1440;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#195953';ctx.fillRect(0,0,1536,1440);
+  ctx.fillStyle='#195953';ctx.fillRect(0,0,192,1440);
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const geometry=new THREE.BoxGeometry(), offsets=new Float32Array(units.length*2);
@@ -78,42 +74,37 @@ export function stock(scene,products,lit) {
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aEdition;')
       .replace('#include <uv_vertex>',`#include <uv_vertex>
         vec2 panel=abs(normal.z)>.5 ? uv : vec2(.065+.023*uv.x,.41+.2*uv.y);
-        vMapUv=aEdition+(.012+.976*panel)/vec2(8.,6.);`);
+        vMapUv=aEdition+(.012+.976*panel)/vec2(1.,6.);`);
   });
   const boxes=new THREE.InstancedMesh(geometry,material,units.length);
   boxes.name='Atelier Editions';
   units.forEach(({code,x,y,z,w,h,d,a},i)=>{
     boxes.setMatrixAt(i,new THREE.Matrix4().makeRotationY(a>0?Math.PI:0)
       .scale(new THREE.Vector3(w,h,d)).setPosition(x,z,-y));
-    offsets.set([code%8/8,1-(Math.floor(code/8)+1)/6],i*2);
+    offsets.set([0,1-(Math.floor(code/8)+1)/6],i*2);
   });
   geometry.setAttribute('aEdition',new THREE.InstancedBufferAttribute(offsets,2));
   boxes.userData.list=units;
   boxes.userData.load=()=>{
     boxes.userData.load=null;
     plan.series.forEach(([brand,name,id,price,names,colors],i)=>{
+      const x=0,y=i*240;
       const artwork=new Image();
       artwork.onload=()=>{
-        for(let j=0;j<8;j++){
-          const x=j*192,y=i*240;
-          ctx.drawImage(artwork,x+9,y+9,174,174);
-          ctx.fillStyle='#112320';ctx.fillRect(x+9,y+176,174,55);
-          ctx.textAlign='center';ctx.fillStyle='#f9d692';ctx.font='bold 18px Arial';ctx.fillText(name,x+96,y+199,164);
-          ctx.fillStyle='#fdf3d8';ctx.font='12px Arial';ctx.fillText('BLIND BOX   /   0'+(i+1),x+96,y+220);
-        }
+        ctx.drawImage(artwork,x+9,y+9,174,174);
+        ctx.fillStyle='#112320';ctx.fillRect(x+9,y+176,174,55);
+        ctx.textAlign='center';ctx.fillStyle='#f9d692';ctx.font='bold 18px Arial';ctx.fillText(name,x+96,y+199,164);
+        ctx.fillStyle='#fdf3d8';ctx.font='12px Arial';ctx.fillText('BLIND BOX   /   0'+(i+1),x+96,y+220);
         map.needsUpdate=true;
       };
       artwork.src=cover(i*8);
-      for(let j=0;j<8;j++){
-        const x=j*192,y=i*240;
-        ctx.fillStyle='#'+colors[0];ctx.fillRect(x,y,192,240);
-        ctx.fillStyle='#102a2c';ctx.fillRect(x+9,y+9,174,222);
-        ctx.fillStyle='#ffda99';ctx.textAlign='center';ctx.font='bold 17px Arial';
-        ctx.fillText('SERIES 0'+(i+1),x+96,y+40);
-        ctx.font='bold 70px Georgia';ctx.fillText('?',x+96,y+120);
-        ctx.font='bold 19px Arial';ctx.fillStyle='#fff';ctx.fillText(name,x+96,y+165,165);
-        ctx.font='15px Arial';ctx.fillText('BLIND BOX',x+96,y+204);
-      }
+      ctx.fillStyle='#'+colors[0];ctx.fillRect(x,y,192,240);
+      ctx.fillStyle='#102a2c';ctx.fillRect(x+9,y+9,174,222);
+      ctx.fillStyle='#ffda99';ctx.textAlign='center';ctx.font='bold 17px Arial';
+      ctx.fillText('SERIES 0'+(i+1),x+96,y+40);
+      ctx.font='bold 70px Georgia';ctx.fillText('?',x+96,y+120);
+      ctx.font='bold 19px Arial';ctx.fillStyle='#fff';ctx.fillText(name,x+96,y+165,165);
+      ctx.font='15px Arial';ctx.fillText('BLIND BOX',x+96,y+204);
       map.needsUpdate=true;
     });
   };

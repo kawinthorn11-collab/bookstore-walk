@@ -1,16 +1,18 @@
+import plan60 from './stock60.js';
+import {omit60,assignBooks,counter60,brand60,vendor60} from './unique60.js';
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
-import {photo as localPhoto57,catalog as catalog57} from './retail57.js';
-import {life} from './life57.js?v=59';
+import {photo as localPhoto57} from './retail57.js';
+import {life} from './life57.js?v=60';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
-import {createAvenue} from './avenue55.js?v=58';
+import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles,shelfTitles} from './reading.js?v=57';
-import {createDistrict,lendingShelf,projectScan} from './district.js?v=58';
+import {createDistrict,lendingShelf,projectScan} from './district.js?v=60';
 import {collectors} from './collectibles.js';
-import {library,rollingStacks,arcadeBooks,readingRooms} from './library.js?v=55';
+import {library,rollingStacks,arcadeBooks,readingRooms} from './library.js?v=60';
 import {createGallery} from './gallery.js?v=58';
-import * as atelier from './atelier.js?v=57';
+import * as atelier from './atelier.js?v=60';
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
 // Data: layout.json (fixtures, collisions, downlight grids; Blender coords X right, Y into the store, Z up),
@@ -29,9 +31,9 @@ import { Music } from './music.js?v=41';
 import { createMarket } from './market.js?v=57';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=56';
-import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=55';
+import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=60';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=57';
-import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js?v=57';
+import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js?v=60';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
 const $ = id => document.getElementById(id);
@@ -73,6 +75,15 @@ const courtShops = COURT_CATALOGUE.levels.map((rows, floor) => rows.map(([id, na
   const angle = COURT_CATALOGUE.angles[i], z = WING.levels[floor].z;
   return { id, name, kind, color, floor, angle, z, visit: courtPoint(angle, 9.95, z + 1.1) };
 }));
+// The historic rotunda is a set of curated displays. The multilevel gallery
+// uses the retailer names on its permanent signs and its own stock and tills.
+const galleryShops=courtShops.map(floor=>floor.map(({id,name,floor,z,color,kind})=>({id,name,floor,z,color,kind})));
+const collections60=[
+ ['Editors’ Books','Discover Nonfiction','Manga Library','Tea Bar','Chicken Kitchen','Thai Plates','Seafood Table','Cinnamon Rolls'],
+ ['Quiet Lounge','Court Shoes','Active Essentials','Hoop Culture','Distance Lab','Road Runners','Track Selection','Tea Break'],
+ ['City Looks','Daily Layers','Street Style','Denim Select','Seasonal Edit','Living Room','Home Textiles','Thai Kitchen']
+];
+courtShops.forEach((floor,f)=>floor.forEach((shop,i)=>{shop.name=collections60[f][i]}));
 let courtLayout, courtRetryAt = 0;
 const courtFloors = [];
 const courtRay = new THREE.Raycaster();
@@ -494,16 +505,16 @@ let seed = 11; const R = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4
 // prepared by catalog/build_shelves.mjs with as many titles as the zone's shelves hold, so shelves are full and nothing repeats.
 // Face-out spots take the zone's next title that has a cover picture (mostly the first volume of a series).
 const byZone = {}, faceQ = {}, cur = {}, fcur = {}, used = new Set(), demand = {}, faceDemand = {}, fixDemand = new Map(); let curFix = null;
-for (const it of items) (byZone[it.z] ||= []).push(it);
+for (const it of items) if(!omit60.has(it.n)) (byZone[it.z] ||= []).push(it);
 for (const z in byZone) faceQ[z] = byZone[z].filter(it => it.c >= 0);
 const take = (z, it) => { if (it) { used.add(it.n); demand[z] = (demand[z] || 0) + 1; fixDemand.set(curFix, (fixDemand.get(curFix) || 0) + 1); } return it; };
 const back = {};   // titles that didn't fit at the end of a shelf go on the next one
 const giveBack = it => { if (!it) return; used.delete(it.n); demand[it.z]--; (back[it.z] ||= []).push(it); };
 const nextItem = z => {
   const p = byZone[z]; if (!p) return null;
-  if (back[z]?.length) return take(z, back[z].pop());
+  while(back[z]?.length){const it=back[z].pop();if(!used.has(it.n))return take(z,it)}
   let i = cur[z] || 0; while (i < p.length && used.has(p[i].n)) i++; cur[z] = i + 1;
-  return take(z, p[i] || (GOODS.has(z) ? p[(demand[z] || 0) % p.length] : null));   // a toy shop short of products restocks the same ones
+  return take(z,p[i]);
 };
 const nextFace = z => {
   faceDemand[z] = (faceDemand[z] || 0) + 1; const q = faceQ[z] || [];
@@ -515,6 +526,7 @@ const rot = (rz, x, y) => V(Math.cos(rz) * x - Math.sin(rz) * y, Math.sin(rz) * 
 const CHUNK = 7, chunks = new Map(), placed = new Set(), bookHall = new Map();
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 function put(it, c, X, Y, Z, w, h, t, full = false, fo = false) {   // fo: its +Z face (the cover) is in view   // Blender-space centre and basis (X x Y = Z), size w x h x t; full: all six faces (table stacks, boxed goods)
+  if(placed.has(it.n))throw Error('Duplicate display '+it.n);
   _m.makeBasis(B(X.x, X.y, X.z), B(Y.x, Y.y, Y.z), B(Z.x, Z.y, Z.z)).scale(_s.set(w, h, t)).setPosition(B(c.x, c.y, c.z));
   const hall = hallAt(c.x, c.y);
   const key = hall + ',' + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.y / CHUNK) + (full ? ',f' : '');
@@ -541,8 +553,7 @@ function standing(it, base, n, maxH, depthAvail, lean, room = 9) {   // face-out
   const Y = UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, -Math.sin(a)), Z = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), X = Y.clone().cross(Z);
   const flat = flatStationery.has(it.n);
   if (flat) d = .012;
-  const copies = isBox(it) && !flat ? Math.max(1, Math.min(3, Math.floor(depthAvail / (d + 0.01)))) : 1;
-  for (let k = 0; k < copies; k++) put(it, base.clone().addScaledVector(n, -(d / 2 + k * (d + 0.01))).addScaledVector(Y, hh / 2), X, Y, Z, w, hh, d, isBox(it), k === 0);
+  put(it,base.clone().addScaledVector(n,-d/2).addScaledVector(Y,hh/2),X,Y,Z,w,hh,d,isBox(it),true);
   return w;
 }
 function shelf(zone, ox, oy, rz, x0, x1, s, D, z, maxH, faceOut) {
@@ -646,15 +657,19 @@ const MALL = await fetch('./mall.json').then(r => r.json()).catch(() => null), p
 atelier.arrangement(MALL,LAY);
 const editionBoxes = MALL && atelier.stock(scene,prodMeshes,lit);
 if (MALL && LAY.prods) {
-  const NC = MALL.n, perSheet = NC * NC, bySheet = new Map(), next = {}, ADZ = ['bb_shoes', 'run_shoes', 'denim', 'bb_gear', 'casual', 'football', 'lifestyle', 'western', 'racket'];
-  let adK = 0;
-  for (const [zone, kind, x, y, z, a, w, h] of LAY.prods) {
-    let idx;
-    if (zone.startsWith('rnd:')) { const [s0, n] = MALL.zones[zone.slice(4)] || [0, 0]; if (!n) continue; next[zone] ??= Math.floor(n / 2); idx = s0 + next[zone]++ % n; }   // 'rnd:<zone>': restocked shelves (the same boxes again, in turn)
-    else if (zone.startsWith('ad')) { const [s0, n] = MALL.zones[zone.slice(3) || ADZ[adK++ % ADZ.length]]; idx = s0 + Math.floor(Math.random() * n); }   // 'ad' or 'ad:<zone>': a random product
-    else { const [s0, n] = MALL.zones[zone] || [0, 0]; next[zone] ??= 0; if (next[zone] >= n) continue; idx = s0 + next[zone]++; }
-    const sh = Math.floor(idx / perSheet); if (!bySheet.has(sh)) bySheet.set(sh, []);
-    bySheet.get(sh).push({ idx, kind, ad: zone.startsWith('ad'), x, y, z, a, w, h });
+  const NC = MALL.n, perSheet = NC * NC, bySheet = new Map(), sites = {};
+  for(const site of LAY.prods){
+    const zone=site[0].replace(/^rnd:/,'');
+    if(plan60.retail.base[zone])(sites[zone]??=[]).push(site);
+  }
+  // The reserve slots may carry unique overflow, never a second copy or a random ad.
+  for(const [zone,spaces] of Object.entries(sites)){
+    const ids=plan60.retail.base[zone];
+    for(const [i,idx] of ids.slice(0,spaces.length).entries()){
+      const [,kind,x,y,z,a,w,h]=spaces[Math.floor((i+.5)*spaces.length/Math.min(ids.length,spaces.length))];
+      const sh = Math.floor(idx / perSheet); if (!bySheet.has(sh)) bySheet.set(sh, []);
+      bySheet.get(sh).push({ idx, kind, ad:false, x, y, z, a, w, h });
+    }
   }
   const geo = new THREE.PlaneGeometry(1, 1), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
   function prodPatch(sh) {
@@ -925,26 +940,23 @@ uniform vec3 uBoard;`)
 }
 
 // Load the Blender fit-out outside the entrance critical path.
-const arcade53=bazaar(scene,loadCourtProducts);
-const tickets51=tickets(scene,loadCourtProducts,courtShops);
+const arcade53=bazaar(scene,async id=>counter60(await loadCourtProducts(id),id,'island'));
+const tickets51=tickets(scene,async id=>counter60(await loadCourtProducts(id),id,'tickets'),galleryShops);
 const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
-const stacks=rollingStacks({scene,stock:bookJSON,makeCase:(id,books,number,x,y,turn)=>galleryBookcase({books,number,x,y,turn,printed:[],shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
-const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:courtShops,finish:finishSurface});
+const stacks=rollingStacks({scene,stock:async id=>(await getBooks55(id)).slice(72,84),makeCase:(id,rack,x,y,turn)=>galleryBookcase({...rack,x,y,turn,shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
+const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:galleryShops,finish:finishSurface});
 const mist55=new THREE.Fog(0xb8cdd1,26,TOUCH?63:74),night55=scene.background.clone();
 const sets55={};
 async function getBooks55(id){
   return sets55[id]??=Promise.all([bookJSON('./supplement-'+id+'.json'),bookJSON('./store-covers/'+id+'.json')])
-    .then(([rows,prints])=>({prints,books:rows.map(([title,publisher,price,image,url,category,key,stock,isbn])=>({
-      title,publisher,price,image,url,category,key,stock,isbn:isbn||url.match(/97[89][0-9]{10}/)?.[0],
-      query:norm([title,publisher,category,isbn||''].join(' '))
-    }))})).catch(e=>{delete sets55[id];throw e})
+    .then(([rows,prints])=>assignBooks(id,rows,prints,norm)).catch(e=>{delete sets55[id];throw e})
 }
 const westRooms=readingRooms(scene,async({id,level,plan})=>{
-  const {books,prints}=await getBooks55(id),size=Math.ceil(books.length/12);
+  const cases=await getBooks55(id);
   return plan.map(([x,y,turn],i)=>{
-    const number=(level===3?0:4)+i;
-    const mesh=galleryBookcase({books:books.slice(number*size,(number+1)*size),printed:prints[number],number,x,y,turn,plan:bookPlan,geo:box,
+    const number=(level===3?52:56)+i;
+    const mesh=galleryBookcase({...cases[number],x,y,turn,plan:bookPlan,geo:box,
       loader:texLoader,shop:{id},decorate:(mat,print)=>lit(mat,print,true)});
     mesh.userData.checkout=id==='ab'?'annexab':'books';
     return mesh
@@ -952,10 +964,10 @@ const westRooms=readingRooms(scene,async({id,level,plan})=>{
 });
 const avenue=createAvenue({scene,loader:roomLoader,layouts:layouts55,stock:MALL,lit,finish:finishSurface,scan:districtScan,quality:()=>Q,
   async makeCase(u){
-    const {books,prints}=await getBooks55(u.book),size=Math.ceil(books.length/12);
+    const cases=await getBooks55(u.book);
     return [[-5.25,20.46,0],[5.25,20.46,0],[0,10.22,0],[0,10.78,2]].map(([x,y,turn],i)=>{
-      const number=u.number+i%2;
-      const mesh=galleryBookcase({books:books.slice(number*size,(number+1)*size),printed:prints[number],number,x,y,turn,plan:bookPlan,geo:box,
+      const number=28+u.number*2+i;
+      const mesh=galleryBookcase({...cases[number],x,y,turn,plan:bookPlan,geo:box,
         loader:texLoader,shop:{id:u.book},decorate:(mat,print)=>lit(mat,print,true)});
       mesh.userData.checkout=u.id;return mesh
     })
@@ -993,6 +1005,7 @@ function galleryMenu(dialog,root){
   header.textContent='3F · ถนนหนังสือ 500 ม. / ร้านแบรนด์';buttons.className='volume-list';
   boulevard.append(header,buttons);root.append(boulevard);boulevard.name='area59';
   for(const u of avenue.shops){
+    if(u.book&&u.number!==0)continue;
     const b=document.createElement('button');b.textContent=u.name+'  ·  '+(u.x-60)+' ม.';
     b.onclick=async()=>{
       if(sit||held||ladder)return;
@@ -1065,9 +1078,9 @@ async function districtShelves(units){
   const result=[];
   for(const u of units){
     const shop=annexes.find(a=>a.id===u.style);
-    const {books,prints}=await getBooks55(u.style);
+    const cases=await getBooks55(u.style);
     const checkout=u.style==='ab'?'annexab':'books';
-    const classics=lendingShelf(u,shelfTitles);
+    const classics=lendingShelf(u,Object.fromEntries(Object.entries(shelfTitles).filter((_,i)=>i%2===(u.style==='ab'?1:0))));
     for(const m of classics){
       m.userData.checkout=checkout;
       if(u.style==='ab'){
@@ -1076,12 +1089,12 @@ async function districtShelves(units){
       }
     }
     result.push(...classics);
-    const size=Math.ceil(books.length/12);
+    u.halls=[];
     for(let i=0;i<12;i++){
       const [x,y]=u.racks[Math.floor(i/2)];
-      const m=galleryBookcase({books:books.slice(i*size,(i+1)*size),printed:prints[i],number:i,x,y:y+(i%2?.28:-.28),turn:i%2?2:0,plan:bookPlan,geo:box,loader:texLoader,shop,
+      const m=galleryBookcase({...cases[60+i],x,y:y+(i%2?.28:-.28),turn:i%2?2:0,plan:bookPlan,geo:box,loader:texLoader,shop,
         decorate:(mat,patch)=>lit(mat,patch,true)});
-      m.userData.cx=x;m.userData.cy=y;m.userData.checkout=checkout;
+      m.userData.cx=x;m.userData.cy=y;m.userData.checkout=checkout;u.halls.push(m);
       result.push(m);
     }
   }
@@ -1104,8 +1117,16 @@ function districtScan(mat){
     mat.needsUpdate=true;
   }).catch(()=>{mat.userData.mode=null;mat.userData.retry=performance.now()+60000});
 }
-const district=createDistrict({scan:districtScan,scene,loader:roomLoader,finish:finishSurface,prepareBooks:districtShelves,disposeFoodMesh,
-  sample(name,index){return foodMesh(dishList(name),index)},
+const district=createDistrict({
+  async prepareDishes(names){
+    const ids=new Set(names.map(name=>vendor60[brand60(name)]).filter(Boolean));
+    await Promise.allSettled([...ids].map(async id=>districtDishes.set(id,counter60(await loadCourtProducts(id),id,'district'))));
+  },scan:districtScan,scene,loader:roomLoader,finish:finishSurface,prepareBooks:districtShelves,disposeFoodMesh,
+  sample(name,index){
+    const id=vendor60[brand60(name)];
+    const item=districtDishes.get(id)?.[index];
+    return item?foodMesh('court',item.key):null;
+  },
   locate(x,y,h,a){
     ++travel;endGuide();vel.set(0,0,0);lvl=0;fl=0;floorZ=curFZ=h;
     camera.position.copy(B(x,y,h+curEye));face(a,-.06);showCtx();
@@ -1123,30 +1144,17 @@ function openFull(id){
   readerOpen=true;controls.isLocked && controls.unlock();resetTouch();$('reader').style.display='grid';
   readComplete(id,$('gb'),$('rtitle'));
 }
-const eligible57=catalog57(MALL);
+const districtDishes=new Map();
 function photoProducts(brand){
- return eligible57.filter(i=>{
-   const [, , ,url,maker]=MALL.items[i];
-   const norm=maker.toUpperCase().replace(/[^A-Z0-9]/g,'');
-   return brand==='SUPERSPORTS'?i<1331:brand==='LEVIS'?url.includes('www.levi.co.th/'):
-     brand==='WRANGLER'?url.includes('www.wrangler.co.th/'):brand==='JASPAL'?url.includes('www.jaspal.com/'):
-     brand==='GREYHOUNDORIGINAL'?url.includes('www.greyhound.co.th/'):brand&&norm===brand;
- }).map(i=>{
+ return (MALL&&plan60.retail.district[brand]||[]).map(i=>{
    const [name,price,image,source]=MALL.items[i];
    return {key:'p'+i,name,price,image,source,atlas:i}
  })
 }
-function dishList(name){
-    const key=/tea|coffee|cafe|café|matcha|starbucks|milk|cha |juice|bakery|bread|choc|dessert|donut/i.test(name)?'cafe':
-      /ramen|sushi|japan|katsu|shabu/i.test(name)?'fc5':/noodle|thong smith/i.test(name)?'fc1':/ice cream|sweet/i.test(name)?'fc7':/chicken/i.test(name)?'fc0':'fc6';
-    return key;
-}
-function districtShop([name,category],id,u){
-  const normName=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  const match=courtShops.flat().find(o=>normName(o.name)===normName(name.split('|')[0])&&normName(name));
+function districtShop([name],id,u){
   if(u?.style){
     const a=annexes.find(a=>a.id===u.style);
-    openAnnex(a);return;
+    if(u.halls?.length)openAnnex({id:a.id,title:a.title,bay:true,halls:u.halls});else flash('กำลังจัดชั้นหนังสือ');return;
   }
   if(name.toUpperCase()==='POP MART'){
     const d=$('court-shop'),rows=$('court-shop-items');rows.replaceChildren();
@@ -1157,13 +1165,10 @@ function districtShop([name,category],id,u){
     }
     showStoreDialog(d);return;
   }
-  const brand=normName(name.split('|')[0]);
-  const vendor={APPLESTORE:901,STARBUCKSCOFFEE:902,ROSNIYOM:911,NARATHAICUISINE:908,GINGERFARMKITCHEN:906,SEEFAH:907}[brand];
+  const brand=brand60(name),vendor=vendor60[brand];
   if(vendor)return openCourtShop({id:vendor,name,district:true,remote:!u});
   const products=photoProducts(brand);
   if(products.length)return openCourtShop({name,district:true,products,remote:!u});
-  if(match)return openCourtShop({...match,district:true,remote:!u});
-  if(category===7)return openMenu({name:dishList(name),tenant:'เมนูส่วนกลาง • ภาพถ่ายอาหาร'});
   openCourtShop({name,district:true,products:[],remote:!u});
 }
 const atriumParts = [],atriumScans=new Set();
@@ -2111,7 +2116,7 @@ let staffLast = 0;
   for (const C of COUNTERS) {
     if(C.shop==='sky57'&&p.x>=560){
       const bay=cityLife.sky.bay(p.x);
-      if(bay%10<3||district.active){C.fig.visible=false;continue}
+      if(bay<3||bay>=cityLife.sky.names.length||district.active){C.fig.visible=false;continue}
       C.sx=C.x=cityLife.sky.center(bay);C.fig.position.x=C.sx;
     }
     const same = (!C.avenue||!district.active)&&Math.abs(C.fz - curFZ) < 0.5, d = Math.hypot(C.sx - p.x, C.sy + p.z); C.fig.visible = same && d < 18; if (!C.fig.visible) continue;
@@ -2152,7 +2157,7 @@ tickClock(); setInterval(tickClock, 5000);
 const STALL_TH = { fc0: 'ข้าวมันไก่', fc1: 'ก๋วยเตี๋ยวเรือ', fc2: 'ผัดไทย · หอยทอด', fc3: 'ข้าวขาหมู', fc4: 'ส้มตำ · ไก่ย่าง', fc5: 'ราเมงญี่ปุ่น', fc6: 'ข้าวแกง', fc7: 'เครื่องดื่ม · ขนมหวาน', cafe: 'คาเฟ่ BEAN & LEAF' };
 // backlit menu boards over each food-court stall: every dish with its photo and price (drawn once into a canvas)
 async function menuBoard(st) {
-  const list = FOOD[st.name] || []; if (!list.length || st.name === 'cafe') return;
+  const list = (plan60.food[st.name]||[]).map(i=>FOOD[st.name]?.[i]).filter(Boolean); if (!list.length || st.name === 'cafe') return;
   const title=document.createElement('canvas');title.width=1024;title.height=128;
   const pen=title.getContext('2d');
   pen.fillStyle='#17322c';pen.fillRect(0,0,1024,128);
@@ -2196,7 +2201,7 @@ for (const f of LAY.fixtures) if (f.moved && f.t === 'endcap') {
 }
 function openMenu(st) {
   if (controls.isLocked) toggleMouse();
-  menuOpen = st; const list = FOOD[st.name] || [];
+  menuOpen = st; const list = (plan60.food[st.name]||[]).map(i=>FOOD[st.name]?.[i]).filter(Boolean);
   $('menu').innerHTML = `<b>${st.tenant?esc(st.tenant)+' · \u0e40\u0e21\u0e19\u0e39\u0e08\u0e33\u0e25\u0e2d\u0e07':STALL_TH[st.name] || st.name}</b> <span class="wal">เงินในเกม ฿${wallet} (เงินสมมุติ)</span>
     <div class="cards">${list.map((d, i) => `<button class="card" data-o="${i}"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer"><span>${touchOn ? '' : `<kbd>${(i + 1) % 10}</kbd> `}${esc(d.n)}</span><em>฿${d.p}</em></button>`).join('')}</div>
     <small>${touchOn ? 'แตะเมนูเพื่อสั่ง' : 'กดเลขเพื่อสั่ง · C ปิด'} · ภาพ: Wikimedia Commons (${[...new Set(list.map(d => d.lic).filter(Boolean))].join(', ')})</small><button class="close" data-o="x">✕</button>`;
@@ -2257,7 +2262,7 @@ function disposeFoodMesh(g) {
   });
 }
 function order(i) {
-  const stall = menuOpen?.name, d = foodMenuItem(stall, i); if (!d) return;
+  const stall = menuOpen?.name;i=plan60.food[stall]?.[i];const d=foodMenuItem(stall,i); if (!d) return;
   if (availableWallet() < d.p) { flash('เงินในเกมที่ใช้ได้ไม่พอ'); return; }
   wallet -= d.p; localStorage.setItem('wallet', wallet); showWallet(false); closeMenu();
   if (food) dropFood();
@@ -2507,7 +2512,7 @@ async function openCourtShop(shop, selected) {
   setBalance('กำลังโหลดสินค้า');
   showStoreDialog(dialog);
   try {
-    const products = selected ? [selected] : shop.products || await loadCourtProducts(shop.id);
+    const products = selected ? [selected] : shop.products || counter60(await loadCourtProducts(shop.id),shop.id,shop.district?'district':gallery.active(camera.position.x)?'tickets':'circle');
     if (!dialog.open || $('court-shop-title').textContent !== shop.name) return;
     if(!products.length){setBalance('ยังไม่มีรูปสินค้าจริงสำหรับร้านนี้');return}
     const atCounter = courtAtCounter(shop);
@@ -2588,29 +2593,22 @@ async function bookJSON(url) {
   return response.json();
 }
 function loadAnnex(a) {
-  return a.load ??= getBooks55(a.id).then(({books,prints})=>{
-    const perCase = Math.ceil(books.length / a.stands.length);
-    a.halls = a.stands.map(({x,y,turn}, number) =>
-      galleryBookcase({ books: books.slice(number * perCase, (number + 1) * perCase), printed: prints[number],
-        number, x, y, turn, plan: bookPlan, geo: box, loader: texLoader, shop: a,
-        decorate: (material, print) => lit(material, print, true, annexLights) }));
+  return a.load ??= getBooks55(a.id).then(cases=>{
+    const make=({x,y,turn},index)=>galleryBookcase({...cases[index],x,y,turn,plan:bookPlan,geo:box,loader:texLoader,shop:a,
+      decorate:(material,print)=>lit(material,print,true,annexLights)});
+    a.halls=a.stands.map(make);
     extension.scene.add(...a.halls);
-    // Upper copies share their title metadata and have independent pickup transforms.
-    for (const shelf of a.halls.slice(0,8)) {
-      shelf.userData.archive = [];
-      for (let tier=1; tier<bookPlan.tiers; tier++) {
-        const upper = new THREE.InstancedMesh(shelf.geometry, shelf.material, 0);
-        upper.instanceMatrix = shelf.instanceMatrix.clone();upper.userData.slots=shelf.userData.slots;
-        upper.instanceColor = shelf.instanceColor;
-        upper.count = shelf.count;
-        upper.boundingSphere = shelf.boundingSphere.clone();
+    for(const [i,shelf] of a.halls.slice(0,8).entries()){
+      shelf.userData.archive=[];
+      for(let tier=1;tier<bookPlan.tiers;tier++){
+        const upper=make(a.stands[i],12+8*(tier-1)+i);
         upper.position.y = tier * bookPlan.tierHeight;
         upper.name = shelf.name+' archive '+tier;
         shelf.userData.archive.push(upper);
         extension.scene.add(upper);
       }
     }
-    return a.books = books;
+    return a.books=cases.slice(0,28).flatMap(r=>r.books);
   }).catch(err => {
     a.load = null;
     a.retryAt = performance.now() + 15_000;
@@ -2625,7 +2623,7 @@ function annexHit(ray){
     const {x,y,turn}=a.stands[i],r=turn*Math.PI/2;
     if((camera.position.x-x)*Math.sin(r)+(camera.position.z+y)*Math.cos(r)<.24)continue;
     for(const m of [mesh,...(mesh.userData.archive||[])])
-      if(m.visible&&ray.ray.intersectsBox(_box.copy(mesh.boundingBox).translate(m.position)))candidates.push(m)
+      if(m.visible&&ray.ray.intersectsBox(_box.copy(m.boundingBox).translate(m.position)))candidates.push(m)
   }
   const hit=ray.intersectObjects(candidates,false)[0];
   if(hit)return {mesh:hit.object,i:hit.instanceId,slot:hit.object.userData.slots[hit.instanceId]}
@@ -2654,7 +2652,7 @@ function renderAnnex() {
     }
     const take=document.createElement('button');take.textContent='หยิบดู';
     take.onclick=()=>{
-      for(const mesh of a.halls){
+      for(const mesh of a.halls.flatMap(m=>[m,...(m.userData.archive||[])])){
         const i=mesh.userData.slots.findIndex(v=>v.it.book===book);
         if(i<0)continue;
         $('annex-books').close();
@@ -2693,7 +2691,7 @@ function openAnnex(a) {
   $('annex-results').replaceChildren();
   $('annex-next').hidden = true;
   showStoreDialog(dialog);
-  if(a.bay){a.books=a.halls.slice(0,2).flatMap(m=>m.userData.slots.map(s=>s.it.book));renderAnnex();return}
+  if(a.bay){a.books=a.halls.flatMap(m=>m.userData.slots.map(s=>s.it.book));renderAnnex();return}
   loadAnnex(a).then(() => { if (annexDialogStore === a && dialog.open) renderAnnex(); }, () => {
     if (annexDialogStore === a && dialog.open) $('annex-summary').textContent = 'โหลดแค็ตตาล็อกไม่สำเร็จ ปิดและเปิดใหม่เพื่อลองอีกครั้ง';
   });
@@ -2796,14 +2794,14 @@ function openDirectory() {
       row.append(title, b);
       rows.append(row);
     }
-    for (const shop of courtShops[i]) {
+    for (const shop of galleryShops[i]) {
       const row = document.createElement('div'), title = document.createElement('span'), detail = document.createElement('small'), b = document.createElement('button');
       row.className = 'store-row';
       title.textContent = shop.name; detail.textContent = courtKind[shop.kind] + ' · รอบโถง 7 ชั้น';
       title.append(detail); b.textContent = 'ไปที่ร้าน'; b.type = 'button';
       b.onclick = () => {
         dialog.close();
-        travelTo(3-i,courtShops[i].indexOf(shop));
+        travelTo(3-i,galleryShops[i].indexOf(shop));
       };
       row.append(title,b);rows.append(row);
     }
@@ -3192,8 +3190,10 @@ renderer.setAnimationLoop(() => {
       const center=shelf.boundingSphere.center;
       const d=Math.hypot(center.x-camera.position.x,center.z-camera.position.z);
       shelf.visible=!fl&&!district.active&&(nearby||d<(TOUCH?18:25));
-      for(const upper of shelf.userData.archive||[])upper.visible=shelf.visible;
-      if(coverT+dt>.2)shelf.userData.updatePrint(clock.elapsedTime,shelf.visible&&d<(TOUCH?7.5:10.5),Q.aniso);
+      for(const m of [shelf,...(shelf.userData.archive||[])]){
+        m.visible=shelf.visible;
+        m.userData.updatePrint(clock.elapsedTime,m.visible&&Math.hypot(d,camera.position.y-m.position.y-center.y)<(TOUCH?7.5:10.5),Q.aniso);
+      }
     }
   }
   const illuminateMarket = camera.position.x < -28 && Math.abs(floorZ) < 2;

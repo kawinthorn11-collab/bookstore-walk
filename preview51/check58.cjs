@@ -64,6 +64,12 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{l.show('play');document.querySelector('#apps57 button').click();if(l.sitting)throw Error('ride stop')});
  await p.evaluate(()=>{d.camera.position.set(575,1.6,-7);d.face(Math.PI/2,-.14);l.update()});
  await shot('suite');
+ if(process.env.REVIEW_DIR==='v60'){
+   await p.evaluate(()=>{d.camera.position.set(735,1.6,3);d.face(.32,.14);l.update()});
+   await p.waitForFunction(()=>d.canGo(735,-3,734.9,-3));
+   assert.deepEqual(await p.evaluate(()=>[l.sky.room(735,8),d.canGo(735,6,735,5.9),l.sky.goods.length]),[-1,false,0]);
+   await shot('skywalk');
+ }
  await p.evaluate(()=>{d.camera.position.set(10558,1.6,3);l.update()});
  await p.waitForFunction(()=>d.canGo(10558,-3,10557.9,-3));
  assert.equal(await p.evaluate(()=>d.canGo(10560,-3,10559.9,-3)),false);
