@@ -1,5 +1,5 @@
 import plan60 from './stock60.js';
-import {omit60,assignBooks,counter60,brand60,vendor60} from './unique60.js';
+import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60.js?v=61';
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
@@ -31,7 +31,7 @@ import { Music } from './music.js?v=41';
 import { createMarket } from './market.js?v=57';
 import { PENDING, commitMarketJournal, recoverMarketJournal, reservedFunds } from './market-ledger.js';
 import { finishSurface, setSurfaceQuality, bakeContacts, floorFinish } from './surfaces.js?v=56';
-import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=60';
+import { coverSheet, coverCell, galleryBookcase } from './bookstore-shelves.js?v=61';
 import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProducts, resolveCourtProduct } from './court-products.js?v=57';
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js?v=60';
 
@@ -944,16 +944,21 @@ const arcade53=bazaar(scene,async id=>counter60(await loadCourtProducts(id),id,'
 const tickets51=tickets(scene,async id=>counter60(await loadCourtProducts(id),id,'tickets'),galleryShops);
 const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
-const stacks=rollingStacks({scene,stock:async id=>(await getBooks55(id)).slice(72,84),makeCase:(id,rack,x,y,turn)=>galleryBookcase({...rack,x,y,turn,shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
+const stacks=rollingStacks({scene,stock:async id=>(await getBooks55(id,72)).slice(72,84),makeCase:(id,rack,x,y,turn)=>galleryBookcase({...rack,x,y,turn,shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
 const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:galleryShops,finish:finishSurface});
 const mist55=new THREE.Fog(0xb8cdd1,26,TOUCH?63:74),night55=scene.background.clone();
 const sets55={};
-async function getBooks55(id){
+async function getBooks55(id,start=0){
+  const [base,batch]=await Promise.all([coreBooks55(id),
+    bookJSON('./refill61/'+id+'-'+start+'.json').catch(err=>{console.warn('Additional books unavailable',err);return []})]);
+  return refill61(base,start,batch,norm);
+}
+async function coreBooks55(id){
   return sets55[id]??=Promise.all([bookJSON('./supplement-'+id+'.json'),bookJSON('./store-covers/'+id+'.json')])
     .then(([rows,prints])=>assignBooks(id,rows,prints,norm)).catch(e=>{delete sets55[id];throw e})
 }
 const westRooms=readingRooms(scene,async({id,level,plan})=>{
-  const cases=await getBooks55(id);
+  const cases=await getBooks55(id,level===3?52:56);
   return plan.map(([x,y,turn],i)=>{
     const number=(level===3?52:56)+i;
     const mesh=galleryBookcase({...cases[number],x,y,turn,plan:bookPlan,geo:box,
@@ -964,7 +969,7 @@ const westRooms=readingRooms(scene,async({id,level,plan})=>{
 });
 const avenue=createAvenue({scene,loader:roomLoader,layouts:layouts55,stock:MALL,lit,finish:finishSurface,scan:districtScan,quality:()=>Q,
   async makeCase(u){
-    const cases=await getBooks55(u.book);
+    const cases=await getBooks55(u.book,28+u.number*2);
     return [[-5.25,20.46,0],[5.25,20.46,0],[0,10.22,0],[0,10.78,2]].map(([x,y,turn],i)=>{
       const number=28+u.number*2+i;
       const mesh=galleryBookcase({...cases[number],x,y,turn,plan:bookPlan,geo:box,
@@ -1078,7 +1083,7 @@ async function districtShelves(units){
   const result=[];
   for(const u of units){
     const shop=annexes.find(a=>a.id===u.style);
-    const cases=await getBooks55(u.style);
+    const cases=await getBooks55(u.style,60);
     const checkout=u.style==='ab'?'annexab':'books';
     const classics=lendingShelf(u,Object.fromEntries(Object.entries(shelfTitles).filter((_,i)=>i%2===(u.style==='ab'?1:0))));
     for(const m of classics){

@@ -36,3 +36,17 @@ export function counter60(rows,id,area){
  if(id>=400)return local;
  return local.filter((_,i)=>i%2===(area==='tickets'?1:0));
 }
+
+// Copy only the visited room. Reloading a room never mutates the base inventory.
+export function refill61(base,start,rows,norm){
+  const cases=base.slice();
+  rows.forEach((batch,i)=>{
+    const rack=base[start+i];
+    const extra=batch.map(([title,publisher,price,image,url,category,key,stock,isbn])=>({
+      title,publisher,price,image,url,category,key,stock,isbn,
+      query:norm([title,publisher,category,isbn].join(' '))
+    }));
+    cases[start+i]={...rack,books:rack.books.concat(extra)};
+  });
+  return cases;
+}

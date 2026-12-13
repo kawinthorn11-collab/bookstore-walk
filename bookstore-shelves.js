@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const N = 8, CW = 128, CH = 192, PAD = 3;
-const SW = 14, SH = 86, SS = 1024, ATLAS_H = 512, SC = Math.floor(SS / SW);
+const SW = 14, SH = 86, SS = 1024, ATLAS_H = 2048, SC = Math.floor(SS / SW);
 const dark = [0xe63e42,0x185ba8,0x234754,0x29354a,0x383036,0x215d51,0x916037,0x65587a];
 const light = [0xf9f3e3,0xe6c789,0xfefdfa,0xf5b6c8,0xe6e3d4,0x7bcdd9,0xf5f4ee,0xbcd3de,0xf1d462,0xeef0f5,0xfff9ec];
 const dummy = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
@@ -40,6 +40,7 @@ export function coverCell(texture, rows, index) {
 function bookPrint(material, page, spine) {
   material.uniforms.tGalleryCover = page.sampler;
   material.uniforms.uGalleryCover = page.enabled;
+  material.uniforms.uSpineHeight = {value:spine.height};
   material.uniforms.tGallerySpine = spine.sampler;
   material.uniforms.uGallerySpine = spine.enabled;
   material.uniforms.uCoverRows = { value: page.rows };
@@ -53,7 +54,7 @@ function bookPrint(material, page, spine) {
     vBookNormal = normal;`);
   material.fragmentShader = material.fragmentShader.replace('#include <common>', `#include <common>
     uniform sampler2D tGalleryCover, tGallerySpine;
-    uniform float uGalleryCover, uGallerySpine, uCoverRows;
+    uniform float uSpineHeight, uGalleryCover, uGallerySpine, uCoverRows;
     varying float vPrintIndex;
     varying vec3 vBookPosition, vBookNormal;`).replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
     diffuseColor.rgb *= vColor.rgb;
@@ -66,7 +67,7 @@ function bookPrint(material, page, spine) {
     } else if (idx < 0.0 && vBookNormal.x < -0.5 && uGallerySpine > 0.5) {
       float i = -idx - 1.0;
       vec2 uv = vec2((mod(i, ${SC}.0) * ${SW}.0 + 0.8 + (0.5+vBookPosition.z) * ${SW-2}.0) / ${SS}.0,
-        1.0 - (floor(i / ${SC}.0) * ${SH}.0 + 1.0 + (1.0-f.y) * ${SH-2}.0) / ${ATLAS_H}.0);
+        1.0 - (floor(i / ${SC}.0) * ${SH}.0 + 1.0 + (1.0-f.y) * ${SH-2}.0) / uSpineHeight);
       diffuseColor.rgb = texture2D(tGallerySpine, uv).rgb;
     } else if (abs(vBookNormal.y) > 0.5 || vBookNormal.x > 0.5) {
       diffuseColor.rgb = vec3(0.95, 0.91, 0.81);
@@ -81,9 +82,10 @@ function bookPrint(material, page, spine) {
     `);
 }
 
+function atlasHeight(n){return Math.max(512,2**Math.ceil(Math.log2(Math.ceil(n/SC)*SH)))}
 function writeSpineTexture(slots, anisotropy) {
   const canvas = document.createElement('canvas');
-  canvas.width = SS; canvas.height = ATLAS_H;
+  canvas.width = SS; canvas.height = atlasHeight(slots.length);
   const g = canvas.getContext('2d');
   slots.forEach(({ it }, i) => {
     const x = (i % SC) * SW, y = Math.floor(i / SC) * SH;
@@ -92,8 +94,10 @@ function writeSpineTexture(slots, anisotropy) {
     g.save(); g.translate(x + SW * .54, y + 2); g.rotate(Math.PI / 2);
     g.textBaseline = 'middle'; g.font = (i%3?'bold 10px Arial':'bold 11px Georgia');
     g.fillStyle = it.sp[0] * .22 + it.sp[1] * .7 + it.sp[2] * .08 > 142 ? '#241e1a' : '#fcf4e5';
-    const title = it.t.split(/\s+[:(]/)[0];
-    g.fillText(title.length>25?title.slice(0,23)+'...':title, 2, 0, SH - 9); g.restore();
+    // Keep the volume number or subtitle visible on adjacent books in a series.
+    const chars=Array.from(it.t.trim());
+    const label=chars.length>25?chars.slice(0,13).join('')+'…'+chars.slice(-11).join(''):it.t;
+    g.fillText(label, 2, 0, SH - 9); g.restore();
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -108,7 +112,7 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
   const faceKeys = new Set(printed.map(([key]) => key));
   const stack = books.filter(book => !faceKeys.has(book.key));
   const page = coverSheet(loader, shop.id + '-' + number, printed.length?42:0);
-  const spine = { sampler: { value: dummy }, enabled: { value: 0 }, last: 0 };
+  const spine = { height:atlasHeight(books.length), sampler: { value: dummy }, enabled: { value: 0 }, last: 0 };
   const mat = decorate(new THREE.MeshStandardMaterial({ roughness: .68 }), sh => bookPrint(sh, page, spine));
   const geometry = geo.clone(), mesh = new THREE.InstancedMesh(geometry, mat, books.length);
   mesh.name = `${shop.id} real books ${number + 1}`;
@@ -137,7 +141,7 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
     const z=plan.base+plan.pitch*Math.floor(i/plan.bays);
     const left=x-plan.shelfWidth/2+bayWidth*(i%plan.bays)+.045;
     const count=counts[i],available=bayWidth-.09;
-    let px=left+(count ? .38 : 0);
+    let px=left+(count ? Math.max(0,.38*(1-books.length/900)) : 0);
     for(let j=0;j<count;j++){
       const face=displayed[image++],height=.276,width=Math.min(.265,height*face.aspect);
       const center=px+width/2;
