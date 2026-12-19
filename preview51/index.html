@@ -1,0 +1,28 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookstore Walk · V51 ทดสอบ</title>
+<style>
+*{box-sizing:border-box}body{background:#112522;color:#eee7d8;font:16px/1.75 system-ui,Tahoma,sans-serif;margin:0 auto;max-width:1340px;padding:3vw}h1,h2{font-weight:500;margin:.4em 0}h1{font:clamp(36px,5vw,76px) Georgia,serif}h2{font-size:23px;margin-top:1.4em}p{max-width:85ch}small,figcaption{color:#d9bf95;letter-spacing:.06em}a{color:#ffd69c}nav a,button{display:inline-block;border-radius:7px;padding:10px 16px;background:#274440;color:#fff;text-decoration:none;margin:4px 6px 4px 0;font:inherit;border:0;cursor:pointer}nav a:first-child,button[aria-pressed=true]{background:#efd098;color:#102921}.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.2vw}figure{margin:0}img{display:block;width:100%;height:auto;border-radius:5px}section{margin-top:30px;border-top:1px solid #4b605d;padding-top:15px}#shots h2{margin:.8em 0 .1em}summary{cursor:pointer}li{margin:8px 0}footer{margin:36px 0;font-size:14px;color:#bed1cb}@media(max-width:630px){.pair{grid-template-columns:1fr}body{padding:5vw}}
+</style>
+<small>LOCAL PREVIEW　/　51　 •　ยังไม่เผยแพร่</small>
+<h1>Bookstore Walk</h1>
+<p>เลือก “ทดสอบชั้น 2 → โถง 7 ชั้น” บนหน้าเริ่ม เดินตรงข้ามสะพานไปลิฟต์ฝั่งตรงข้าม เลือกชั้น 6 แล้วเดินอ้อมช่องกลางโถงเข้าร้าน ไปที่ผนังหนังสือด้านหลัง กด C หรือปุ่มขึ้นบันได ใช้ W/S ขึ้นลง และ A/D เลื่อนราง หรือใช้จอยสัมผัส กลับชั้น 2 แล้วเดินไปทาง EAST</p>
+<nav><a href="../?preview=51">เปิดเวอร์ชันทดสอบ ↗</a><a href="shops.csv" download>58 ร้านและโซน</a><a href="directory.csv" download>รายชื่อจากผัง V50</a><a href="editions.csv" download>240 ปกและที่มา</a><a href="figures.csv" download>42 รุ่นที่ขาด</a></nav>
+<section><small>มุมผู้เล่นจริง　/　คลิกภาพเพื่อดูขนาดเต็ม</small><p>ภาพก่อนจาก V50 บน WebKit เทียบตำแหน่งเดียวกันในโถงใหม่ ภาพหลังเลือกอุปกรณ์จำลองหรือเดสก์ท็อปได้ ความละเอียดและมุมก้มอาจต่างกันเล็กน้อย</p>
+<button onclick="show('Ultra')">Edge · สูงขั้นสุด</button><button onclick="show('')">WebKit · มือถือแนวนอน</button>
+<div id="shots"></div></section>
+<section><h2>ผลทดสอบและข้อจำกัด</h2>
+<ul><li>ทดสอบอัตโนมัติด้วย Edge และ WebKit ขนาด 1072 × 600 จำลองมือถือแนวนอน ตรวจทางเดินด้วยกฎการชนของเกมทีละ 7.5 ซม. และตรวจแนวกลางประตู 32 จุด WebKit จำลองไม่มี WebRTC จึงยังไม่ได้ตรวจผู้เล่นหลายคน ยังไม่ได้ทดลองบนโทรศัพท์จริงหรือเดินไล่ทุกแนวผนัง</li>
+<li>ทดสอบบันไดเลื่อน 2 ↔ 3 และลิฟต์ 2 ↔ 6 เข้าสองร้าน ค้นหา ขึ้นรางหยิบ The Cave Girl ใน Kinokuniya จ่ายเงินที่เคาน์เตอร์และตรวจหนังสือในกระเป๋า และกลับชั้น 2</li>
+<li>ร้านกล่องสุ่มใช้ป้ายซีรีส์แทนภาพที่ยังไม่มีหลักฐานสิทธิ์ ทดสอบซื้อก่อนเปิด Forest Party และเลือก Fox กับ Toy Car ตรงรุ่นโดยเรียกระบบจ่ายเงินในเกม โมเดลทั้งสองเป็นตัวอย่าง ไม่มีการนับเป็นฟิกเกอร์ขายจริง</li>
+<li>โถงมี 24 ร้านชั้น 1–3 พร้อมป้ายและเมนูเคาน์เตอร์ อีก 8 พื้นที่ชั้น 4–7 รวมร้านหนังสือสองร้าน ชั้น 4, 5, 7 ยังมีเฉพาะพื้นที่จัดแสดง บางร้านใช้ผังร่วมกัน ขนาดเป็นแบบจำลอง</li>
+<li>จำนวนที่ยืนยันชื่อ รุ่น รูป สิทธิ์ และสินค้าสาขาครบยังเป็น 0 ขาด 100 ต่อร้าน แยกจากหนังสือดิจิทัล 120 เล่มต่อร้านชั้น 6 ภาพในพื้นที่เดิมของ V50 ยังตรวจสิทธิ์ไม่ครบ รายชื่อในผังเก่า 1,686 รายการรวมชื่อที่ซ้ำกับโถง ไม่ใช่จำนวนร้านเปิด</li>
+<li>วัสดุไม้และหินใช้ภาพสี 4K เมื่อเลือกสูงขั้นสุด แสงเงาและภาพสะท้อนคำนวณโดยประมาณใน WebGL ไม่ได้ใช้ DLSS 5</li></ul></section>
+<footer>ภาพปกจาก <a href="https://standardebooks.org/about">Standard Ebooks</a> · <a href="../gallery-materials/README.md">วัสดุ Poly Haven</a> · โมเดล Khronos <a href="../atelier/Fox-README.md">Fox</a> และ <a href="../atelier/ToyCar-README.md">Toy Car</a> · <a href="../atelier/concourse.blend" download>ไฟล์ Blender</a></footer>
+<script>
+function show(mode){
+ document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===Number(!mode)))
+ const fig=(id,title)=>'<figure><figcaption>'+title+'</figcaption><a href="'+id+'.jpg"><img src="'+id+'.jpg" alt="'+title+'"></a></figure>'
+ document.getElementById('shots').innerHTML=[['books','06　/　ร้านหนังสือ'],['hall','02　/　โถงกลาง'],['store','02　/　ร้านแฟชั่น'],['toys','02　/　โซนของสะสม']].map(([id,name])=>'<h2>'+name+'</h2><div class="pair">'+fig('before'+id,'V50　ก่อนปรับ')+fig('after'+id+mode,'V51　หลังปรับ')+'</div>').join('')+'<h2>06　/　เดินเข้าร้านและขึ้นราง</h2><div class="pair">'+fig('asia'+mode,'Asia Books')+fig('high'+mode,'Kinokuniya · บนบันได')+'</div>'
+}
+show('Ultra')
+</script></html>

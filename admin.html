@@ -5,84 +5,295 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>หลังบ้าน · ห้างหนังสือ</title>
+<title>หลังบ้าน · Bookstore Walk</title>
 <style>
-  body { margin: 0; font: 14px "Leelawadee UI", "Segoe UI", sans-serif; background: #17120e; color: #f3ead9; }
-  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #2a1d14; position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
-  header b { font-size: 17px; } header .sp { flex: 1; }
-  button, select, input { font: inherit; border-radius: 6px; border: 1px solid #6a4e36; background: #3a2a1e; color: #f3ead9; padding: 5px 10px; }
-  button { cursor: pointer; } button:hover { background: #4d3828; } button.red { background: #7a2018; } button.gold { background: #7a5a10; }
-  input { background: #fff8ee; color: #222; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; padding: 14px 16px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  section { background: #221911; border-radius: 10px; padding: 12px; }
-  h2 { margin: 0 0 8px; font-size: 15px; color: #ffcf70; }
-  table { width: 100%; border-collapse: collapse; } td, th { padding: 6px; border-bottom: 1px solid #3a2a1e; text-align: left; vertical-align: middle; }
-  th { color: #c9b08a; font-weight: 600; font-size: 12px; } td .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-  td.act { white-space: nowrap; } td.act input { width: 90px; } small { opacity: .7; }
-  canvas { width: 100%; background: #120d09; border-radius: 8px; display: block; margin-bottom: 8px; }
-  #login { max-width: 520px; margin: 12vh auto; background: #221911; padding: 20px; border-radius: 12px; }
-  #login input { width: 100%; box-sizing: border-box; margin: 10px 0; }
-  #log { max-height: 200px; overflow: auto; font-size: 12px; opacity: .85; white-space: pre-wrap; }
-  .tabs button.on { background: #7a5a10; }
+  :root{--bg:#0a1513;--bg2:#0e1f1c;--card:#10241f;--card2:#0c1c19;--line:#ffffff16;--line2:#ffffff24;--ink:#f3ead9;--dim:#a9b8ae;--gold:#f2d29b;--gold2:#e0b977;--teal:#2c8b7c;--teal2:#3fbfa6;--mint:#7be0c8;--red:#c0453c;--warn:#ffb26b;--ok:#63d993;--r:16px;--font:"Leelawadee UI","Segoe UI",Tahoma,sans-serif}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:radial-gradient(1100px 600px at 85% -10%,#14403a55,transparent),radial-gradient(900px 500px at -10% 100%,#3d2a1455,transparent),var(--bg);color:var(--ink);font:14px/1.5 var(--font)}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  input,select{background:#ffffff10;border:1px solid var(--line2);border-radius:10px;padding:8px 10px;color:var(--ink);outline:none;min-height:38px}
+  input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 2px #f2d29b33}
+  input::placeholder{color:#ffffff66}
+  option{background:#0e1f1c;color:#f3ead9}
+  a{color:var(--gold)}
+  ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#ffffff22;border-radius:8px}::-webkit-scrollbar-track{background:transparent}
+  .hidden{display:none!important}
+
+  /* ---------- login ---------- */
+  #login{min-height:100dvh;display:grid;place-items:center;padding:20px}
+  .lcard{width:min(460px,94vw);background:linear-gradient(180deg,#12302b,#0c1f1c);border:1px solid var(--line2);border-radius:22px;padding:28px;box-shadow:0 30px 80px #00100eaa}
+  .lcard .mark{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,var(--gold),#b98a4c);display:grid;place-items:center;color:#132d29;font-weight:800;font-size:22px;margin-bottom:14px}
+  .lcard h1{margin:0 0 4px;font-size:23px;letter-spacing:-.01em}
+  .lcard p{color:var(--dim);margin:0 0 16px;font-size:13px}
+  .lcard input{width:100%;margin:6px 0 12px}
+  .lcard label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);margin-bottom:10px}
+  .btn{border:1px solid var(--line2);background:#ffffff12;color:var(--ink);border-radius:10px;padding:8px 14px;min-height:38px;font-weight:600;transition:background .15s ease,transform .12s ease,border-color .15s ease}
+  .btn:hover{background:#ffffff20;border-color:#ffffff40}.btn:active{transform:scale(.97)}
+  .btn.gold{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#142e2a;border-color:transparent}
+  .btn.gold:hover{filter:brightness(1.06)}
+  .btn.teal{background:#15554c;border-color:#ffffff20}.btn.teal:hover{background:#1b655a}
+  .btn.red{background:#6e2620;border-color:#ffffff20}.btn.red:hover{background:#8a2f27}
+  .err{color:#ff9f8f;font-size:13px}
+
+  /* ---------- shell ---------- */
+  #app{display:grid;grid-template-columns:232px 1fr;min-height:100dvh}
+  aside.side{position:sticky;top:0;height:100dvh;padding:18px 14px;border-right:1px solid var(--line);background:linear-gradient(180deg,#0d2420,#081714);display:flex;flex-direction:column;gap:14px}
+  .brand{display:flex;align-items:center;gap:11px;padding:4px 6px}
+  .brand .mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--gold),#b18246);display:grid;place-items:center;color:#132d29;font-weight:800}
+  .brand b{display:block;font-size:15px;line-height:1.2}.brand small{color:var(--dim);font-size:11.5px}
+  nav.tabs{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+  nav.tabs button{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#d7e3dc;border-radius:11px;padding:10px 12px;text-align:left;font-weight:600;font-size:14px;transition:background .15s ease,color .15s ease}
+  nav.tabs button:hover{background:#ffffff0e}
+  nav.tabs button.on{background:linear-gradient(90deg,#1d5a50,#143f39);color:#fff;box-shadow:inset 0 0 0 1px #ffffff14}
+  nav.tabs button i{font-style:normal;width:22px;text-align:center}
+  .side .sp{flex:1}
+  .side .conn{font-size:12px;color:var(--dim);padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:#ffffff08;display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#777;flex:none;box-shadow:0 0 0 2px #ffffff18}
+  .dot.on{background:var(--ok)}
+  main{padding:20px 24px 40px;min-width:0}
+  .topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .topbar h1{margin:0;font-size:24px;letter-spacing:-.02em}
+  .topbar .badge{font-size:12px;border:1px solid var(--line2);background:#ffffff0e;border-radius:20px;padding:4px 11px;color:var(--dim)}
+  .topbar .sp{flex:1}
+  .topbar .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .view{display:none;animation:fade .2s ease}
+  .view.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+  .grid{display:grid;gap:14px}
+  .grid.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .grid.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  @media(max-width:1050px){.grid.two{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 10px 34px #00100e55;min-width:0}
+  .card h2{margin:0 0 12px;font-size:14px;color:var(--gold);letter-spacing:.02em;font-weight:700;display:flex;align-items:center;gap:8px}
+  .card h2 small{color:var(--dim);font-weight:400;margin-left:auto;font-size:12px}
+  .kpi{position:relative;overflow:hidden}
+  .kpi b{display:block;font-size:28px;letter-spacing:-.02em;line-height:1.15;margin:6px 0 2px}
+  .kpi span{color:var(--dim);font-size:12.5px}
+  .kpi em{font-style:normal;display:inline-block;margin-top:8px;font-size:12px;color:var(--mint);background:#7be0c818;border-radius:8px;padding:2px 8px}
+  .kpi .ico{position:absolute;right:12px;top:12px;font-size:22px;opacity:.55}
+
+  table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.tbl th{text-align:left;color:var(--dim);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 8px;border-bottom:1px solid var(--line2)}
+  table.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:0}
+  table.tbl tr:hover td{background:#ffffff06}
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12px;opacity:.85}
+  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:600;background:#ffffff12;border:1px solid var(--line2);white-space:nowrap}
+  .pill.mint{color:#bff5e8;background:#1c5b5144;border-color:#7be0c844}
+  .pill.gold{color:#ffe3b6;background:#6b4a1f44;border-color:#f2d29b44}
+  .pill.red{color:#ffc0b5;background:#5c1f1a55;border-color:#ff8f7a44}
+  .pill.ok{color:#c9f7dd;background:#1c553a55;border-color:#63d99344}
+  .bavatar{width:30px;height:30px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:8px;border:2px solid #ffffff33}
+  .scroll{max-height:420px;overflow:auto}
+  .empty{color:var(--dim);text-align:center;padding:26px 10px;font-size:13px}
+
+  /* bots */
+  .toolrow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .toolrow input{flex:1;min-width:160px}
+  .botgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .botcard{border:1px solid var(--line);background:#ffffff08;border-radius:14px;padding:12px;transition:border-color .15s ease,transform .15s ease}
+  .botcard:hover{border-color:#f2d29b55;transform:translateY(-1px)}
+  .botcard .hd{display:flex;align-items:center;gap:8px}
+  .botcard .hd b{font-size:14.5px}.botcard .hd small{color:var(--dim);font-size:12px}
+  .botcard .hd .sp{flex:1}
+  .botcard p{margin:8px 0 0;color:#d9d3c4;font-size:12.5px;line-height:1.5}
+  .botcard .act{margin-top:8px;color:#ffdca4;font-size:12.5px}
+  .botcard .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .botcard .meta span{font-size:11.5px;color:var(--dim);background:#ffffff0c;border:1px solid var(--line);border-radius:8px;padding:2px 7px}
+
+  /* map */
+  .floorbtns{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .floorbtns button{border:1px solid var(--line2);background:#ffffff10;border-radius:9px;padding:6px 12px;min-height:34px;font-weight:600}
+  .floorbtns button.on{background:var(--gold);color:#142e2a;border-color:transparent}
+  #map{width:100%;height:auto;display:block;border-radius:12px;background:#08130f;border:1px solid var(--line)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;color:var(--dim);font-size:12.5px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+
+  /* settings */
+  .form{display:grid;gap:12px;max-width:560px}
+  .form label{display:grid;gap:5px;font-size:12.5px;color:var(--dim);font-weight:600}
+  .form .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .form .hint{font-size:12px;color:var(--dim);line-height:1.55}
+  .chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:13.5px}
+  .chk input{width:18px;height:18px;min-height:0}
+
+  #logList{font:12px/1.65 ui-monospace,"Cascadia Mono",Consolas,monospace;color:#cdd9d2;white-space:pre-wrap;max-height:340px;overflow:auto;background:#08120f;border:1px solid var(--line);border-radius:11px;padding:12px}
+  #toast2{position:fixed;right:18px;bottom:18px;background:#0f2b27ee;border:1px solid var(--line2);color:#f6f0e4;border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 12px 38px #000a;opacity:0;transform:translateY(6px);transition:all .2s ease;z-index:50;max-width:min(420px,90vw);pointer-events:none}
+  #toast2.on{opacity:1;transform:none}
+  @media(max-width:900px){
+    #app{grid-template-columns:1fr}
+    aside.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}
+    .brand small{display:none}
+    nav.tabs{flex-direction:row;flex-wrap:wrap;margin:0}
+    nav.tabs button{padding:7px 10px;font-size:13px}
+    aside.side .sp{display:none}.side .conn{margin-left:auto}
+    main{padding:14px}
+  }
 </style>
 </head>
 <body>
+
 <div id="login">
-  <h2>🔐 เข้าสู่หลังบ้าน (แอดมิน)</h2>
-  <p>วางกุญแจแอดมิน (ข้อความ <code>trystero_uk_…</code> ในไฟล์ ADMIN_KEY.txt) — กุญแจไม่ถูกส่งไปไหน ใช้เซ็นคำสั่งในเครื่องนี้เท่านั้น</p>
-  <input id="key" type="password" autocomplete="off" placeholder="trystero_uk_…">
-  <label><input type="checkbox" id="remember" style="width:auto;margin:0 6px 0 0">จำไว้ในเครื่องนี้</label>
-  <p><button class="gold" id="go">เข้าสู่ระบบ</button> <span id="lerr" style="color:#ff8a7a"></span></p>
+  <div class="lcard">
+    <div class="mark">฿</div>
+    <h1>เข้าสู่หลังบ้าน</h1>
+    <p>คอนโซลผู้ดูแล Bookstore Walk — วางกุญแจแอดมิน (ข้อความ <code>trystero_uk_…</code>) กุญแจจะไม่ถูกส่งออกไปที่ใด ใช้เซ็นคำสั่งในเครื่องนี้เท่านั้น</p>
+    <label style="display:none"></label>
+    <input id="key" type="password" autocomplete="off" placeholder="trystero_uk_…" aria-label="กุญแจแอดมิน">
+    <label><input type="checkbox" id="remember" style="min-height:0;width:16px;height:16px"> จำไว้ในเครื่องนี้</label>
+    <button class="btn gold" id="go" style="width:100%">เข้าสู่ระบบ</button>
+    <p class="err" id="lerr" style="margin:10px 0 0"></p>
+  </div>
 </div>
-<div id="app" hidden>
-<header>
-  <b>🛠 หลังบ้าน</b>
-  <label>ห้อง <select id="roomsel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-  <span id="stat">กำลังเชื่อมต่อ…</span>
-  <span class="sp"></span>
-  <button class="gold" id="selfmoney">💰 เสกเงินให้เครื่องนี้</button>
-  <button id="say">📢 ประกาศ</button>
-  <button id="logout">ออกจากระบบ</button>
-</header>
-<main>
-  <section>
-    <h2>👥 คนในห้อง</h2>
-    <table><thead><tr><th>ชื่อ</th><th>ชั้น / ตำแหน่ง</th><th>กำลังทำ</th><th>เงินในเกม</th><th>จัดการ</th></tr></thead><tbody id="rows"></tbody></table>
-    <p id="empty"><small>ยังไม่มีใครในห้องนี้ (รอสักครู่ ระบบกำลังหาเพื่อน)</small></p>
-    <h2 style="margin-top:16px">⛔ ถูกแบน</h2><div id="bans"><small>ไม่มี</small></div>
-    <h2 style="margin-top:16px">📝 บันทึก</h2><div id="log"></div>
-  </section>
-  <section>
-    <h2>🗺 ตำแหน่ง</h2>
-    <div class="tabs" id="ftabs"></div>
-    <canvas id="map" width="840" height="600"></canvas>
-    <small>จุดสีคือแต่ละคน · เส้นสั้นคือทิศที่หันหน้า</small>
-  </section>
-</main>
+
+<div id="app" class="hidden">
+  <aside class="side">
+    <div class="brand"><div class="mark">฿</div><div><b>Bookstore Walk</b><small>หลังบ้าน · V62</small></div></div>
+    <nav class="tabs" id="tabs">
+      <button data-v="overview" class="on"><i>◈</i>ภาพรวม</button>
+      <button data-v="bots"><i>☺</i>ลูกค้า AI <span class="pill mint" id="cntBots" style="margin-left:auto">0</span></button>
+      <button data-v="sales"><i>฿</i>ยอดขาย</button>
+      <button data-v="map"><i>◎</i>แผนที่</button>
+      <button data-v="players"><i>♟</i>ผู้เล่นออนไลน์ <span class="pill" id="cntPeers" style="margin-left:auto">0</span></button>
+      <button data-v="settings"><i>⚙</i>ตั้งค่า AI</button>
+      <button data-v="log"><i>≡</i>บันทึก</button>
+    </nav>
+    <div class="sp"></div>
+    <div class="conn"><span class="dot" id="connDot"></span><span id="stat">กำลังเชื่อมต่อ…</span></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <h1 id="viewTitle">ภาพรวม</h1>
+      <span class="badge" id="liveBadge">สด</span>
+      <span class="sp"></span>
+      <div class="acts">
+        <select id="roomsel" title="ห้อง P2P"><option value="1">ห้อง 1</option><option value="2">ห้อง 2</option><option value="3">ห้อง 3</option><option value="4">ห้อง 4</option><option value="5">ห้อง 5</option></select>
+        <button class="btn teal" id="say">📢 ประกาศ</button>
+        <button class="btn gold" id="selfmoney">💰 เสกเงินเครื่องนี้</button>
+        <button class="btn" id="logout">ออกจากระบบ</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="view on" id="v-overview">
+      <div class="grid kpis" style="margin-bottom:14px">
+        <div class="card kpi"><span class="ico">☺</span><span>ลูกค้า AI ในร้าน</span><b id="k-bots">–</b><em id="k-bots2">รอการเชื่อมต่อจากหน้าร้าน</em></div>
+        <div class="card kpi"><span class="ico">฿</span><span>ยอดขายวันนี้ (ลูกค้า AI)</span><b id="k-rev">–</b><em id="k-rev2">–</em></div>
+        <div class="card kpi"><span class="ico">▤</span><span>รายการขายทั้งหมด</span><b id="k-cnt">–</b><em id="k-cnt2">–</em></div>
+        <div class="card kpi"><span class="ico">◎</span><span>ผู้เล่นออนไลน์ (ห้องนี้)</span><b id="k-peers">–</b><em id="k-peers2">–</em></div>
+      </div>
+      <div class="grid two">
+        <div class="card"><h2>ลูกค้าล่าสุด <small id="ovBotsSub"></small></h2><div id="ovBots" class="scroll"></div></div>
+        <div class="card"><h2>รายการขายล่าสุด</h2><div id="ovSales" class="scroll"></div></div>
+      </div>
+    </section>
+
+    <!-- BOTS -->
+    <section class="view" id="v-bots">
+      <div class="card">
+        <div class="toolrow"><input id="botQuery" placeholder="ค้นหาชื่อ อาชีพ หรือกิจกรรม…" aria-label="ค้นหาลูกค้า"><select id="botState"><option value="">ทุกสถานะ</option><option value="walk">walk</option><option value="browse">browse</option><option value="toTill">toTill</option><option value="pay">pay</option><option value="eat">eat</option><option value="chat">chat</option><option value="leaving">leaving</option></select><button class="btn teal" id="botPing">↻ ขอข้อมูลสด</button></div>
+        <div id="botGrid" class="botgrid"><div class="empty">ยังไม่ได้รับข้อมูลลูกค้า — เปิดหน้าร้านในแท็บเดียวกัน (หรือเปิดค้างไว้) แล้วข้อมูลจะสตรีมเข้ามาที่นี่อัตโนมัติ</div></div>
+      </div>
+    </section>
+
+    <!-- SALES -->
+    <section class="view" id="v-sales">
+      <div class="grid kpis" style="margin-bottom:14px">
+        <div class="card kpi"><span>ยอดขายวันนี้</span><b id="s-today">฿0</b><em id="s-today2">0 รายการ</em></div>
+        <div class="card kpi"><span>ยอดขายสะสม (เก็บไว้ 500 รายการล่าสุด)</span><b id="s-all">฿0</b><em id="s-all2">0 รายการ</em></div>
+        <div class="card kpi"><span>ลูกค้าซื้อมากสุด</span><b id="s-top">–</b><em id="s-top2">–</em></div>
+        <div class="card kpi"><span>สินค้าขายดี</span><b id="s-item" style="font-size:17px;line-height:1.35">–</b><em id="s-item2">–</em></div>
+      </div>
+      <div class="grid two">
+        <div class="card"><h2>รายการขายล่าสุด <small><button class="btn" id="exportCsv" style="padding:4px 10px;min-height:0">⬇ CSV</button></small></h2><div id="salesTable" class="scroll"></div></div>
+        <div class="card"><h2>อันดับลูกค้าที่ใช้จ่าย</h2><div id="salesBots" class="scroll"></div></div>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section class="view" id="v-map">
+      <div class="card">
+        <div class="floorbtns" id="ftabs"></div>
+        <canvas id="map" width="1100" height="760"></canvas>
+        <div class="legend"><span><i style="background:#7be0c8"></i>ลูกค้า AI (จุดสว่าง = กำลังเลือกของ/คุย/จ่ายเงิน)</span><span><i style="background:#ffcf70"></i>ผู้เล่นออนไลน์</span><span><i style="background:#ef6f5b"></i>คุณ (แอดมิน)</span></div>
+      </div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section class="view" id="v-players">
+      <div class="card">
+        <h2>คนในห้อง <small id="playersSub"></small></h2>
+        <div id="playersTable" class="scroll"></div>
+        <h2 style="margin-top:18px">ถูกแบน</h2><div id="bans"><span class="empty" style="padding:8px">ไม่มี</span></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="v-settings">
+      <div class="grid two">
+        <div class="card">
+          <h2>สมองลูกค้า · 9router</h2>
+          <div class="form">
+            <p class="hint">ลูกค้า AI ใช้โมเดลเบาผ่าน 9router (OpenAI-compatible) เพื่อตัดสินใจว่าจะซื้ออะไร ทำอะไรต่อ และคุยกับผู้เล่น ตั้งค่าที่นี่แล้วบันทึก — หน้าร้านที่เปิดอยู่จะรับค่าใหม่ทันที ค่าถูกเก็บใน localStorage ของเบราว์เซอร์นี้เท่านั้น</p>
+            <label>Endpoint<input id="ai-end" placeholder="http://localhost:20128/v1"></label>
+            <label>API Key<input id="ai-key" type="password" placeholder="คีย์จาก Dashboard → API Keys"></label>
+            <label>Model<input id="ai-model" placeholder="nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"></label>
+            <label class="chk"><input type="checkbox" id="ai-en"> เปิดใช้ AI คิดและคุย (ปิด = ใช้สมองจำลองตามบุคลิก)</label>
+            <div class="row"><button class="btn gold" id="ai-save">บันทึกและส่งไปหน้าร้าน</button><button class="btn" id="ai-test">ทดสอบเชื่อมต่อ</button><span id="ai-res" class="hint"></span></div>
+            <p class="hint">เริ่ม 9router: ติดตั้ง <code>npm i -g 9router</code> แล้วรัน <code>9router</code> → เปิด <code>http://localhost:20128</code> (รหัสเริ่มต้น 123456) → Providers → เพิ่ม NVIDIA NIM API key แล้วคัดลอก API key จาก Dashboard มาใส่ช่องด้านบน</p>
+          </div>
+        </div>
+        <div class="card"><h2>สถานะ AI</h2><div id="aiStatusBox" class="form"><div class="empty">ยังไม่ได้รับสถานะจากหน้าร้าน</div></div></div>
+      </div>
+    </section>
+
+    <!-- LOG -->
+    <section class="view" id="v-log">
+      <div class="card"><h2>บันทึกการทำงาน <small><button class="btn" id="logClear" style="padding:4px 10px;min-height:0">ล้าง</button></small></h2><div id="logList"></div></div>
+    </section>
+  </main>
 </div>
+<div id="toast2" role="status"></div>
+
 <script type="module">
-// admin console: joins the same peer-to-peer rooms as the store with the admin identity. Trystero signs every admin action with
-// that key and visitors' browsers verify it, so knowing this page's address is not enough to act as admin.
 const APP = 'kawinthorn11-collab/bookstore-walk', ADMIN = 'J8GAmjwlW12cDS6uzSNqLw';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
-const T = await import('https://esm.run/trystero@0.27.0');
+const baht = n => '฿' + Math.round(num(n)).toLocaleString();
+let T; try { T = await import('./vendor/rtc-0.27.0.js'); } catch {}
+if (!T || !T.importUserIdentity) T = await import('https://esm.run/trystero@0.27.0');
 const LAY = await fetch('./layout.json').then(r => r.json());
-const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds; FLOORS[0].solids = (LAY.solids || []).concat(LAY.outside || []);
+const FLOORS = LAY.floors || [{ z: 0, name: '3' }], BD = LAY.bounds;
+FLOORS[0].solids = (LAY.solids || []).concat(LAY.outside || []);
 
 let ident = null, room = null, adm = null, me = null;
 const peers = new Map();   // userId -> { s, t }
 const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360, colOf = id => `hsl(${hue(id)},70%,62%)`;
-const log = t => { $('log').textContent = `${new Date().toLocaleTimeString('th-TH')} ${t}\n` + $('log').textContent.slice(0, 4000); };
-const floorOf = fy => fy < -8 ? 2 : fy < -3 ? 1 : 0;   // index into FLOORS (3, 2, 1)
+const logLines = [];
+function log(t) { const line = `${new Date().toLocaleTimeString('th-TH')}  ${t}`; logLines.unshift(line); if (logLines.length > 300) logLines.pop(); $('logList').textContent = logLines.join('\n'); }
+let toastT; function toast(t) { const e = $('toast2'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); }
+const floorOf = fy => fy < -8 ? 2 : fy < -3 ? 1 : 0;
 
+/* ---------------------------------------------------------------- AI / bots live feed */
+let botsFeed = { bots: [], totals: null, ai: null, at: 0 };
+const AI_KEY = 'bots62.ai', AI_DEF = { endpoint: 'http://localhost:20128/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
+const aiCfg = () => { let s = null; try { s = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); } catch {} return { ...AI_DEF, ...(s || {}) }; };
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('bots62') : null;
+if (bc) bc.onmessage = ev => { const m = ev.data || {}; if (m.t === 'state') { botsFeed = { bots: m.bots || [], totals: m.totals || null, ai: m.ai || null, at: Date.now() }; renderAll(); } };
+function readLedger() { try { return (JSON.parse(localStorage.getItem('bots62.ledger.v1') || 'null') || { sales: [] }).sales; } catch { return []; } }
+function salesNow() { const l = readLedger(); if (botsFeed.totals?.ledger?.length > l.length) return botsFeed.totals.ledger; return l; }
+
+/* ---------------------------------------------------------------- login + P2P room */
 async function login(k) {
   try { ident = await T.importUserIdentity(k.trim()); } catch { ident = null; }
   if (ident?.userId !== ADMIN) { $('lerr').textContent = 'กุญแจไม่ถูกต้อง'; ident = null; return false; }
   if ($('remember').checked) localStorage.setItem('admKey', k.trim());
-  $('login').hidden = true; $('app').hidden = false; join(+$('roomsel').value); return true;
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  join(+$('roomsel').value); if (bc) bc.postMessage({ t: 'ping' }); return true;
 }
 $('go').onclick = () => login($('key').value);
 $('key').onkeydown = e => { if (e.key === 'Enter') login($('key').value); };
@@ -90,99 +301,161 @@ $('logout').onclick = () => { localStorage.removeItem('admKey'); location.reload
 if (localStorage.getItem('admKey')) { $('remember').checked = true; login(localStorage.getItem('admKey')); }
 
 function join(n) {
-  if (room) room.leave(); peers.clear(); render();
+  if (room) room.leave(); peers.clear(); renderAll();
   room = T.joinRoom({ appId: APP, identity: ident, use: [T.roles({ admins: [ADMIN] })] }, 'lobby-' + n);
   adm = room.makeAction('adm', { roles: ['admin'] });
   me = room.makeUserState('pos', { admin: true });
   me.onChange((s, { userId, self, removed }) => {
     if (self || userId === ADMIN) return;
-    if (removed) { const p = peers.get(userId); peers.delete(userId); if (p) log(`${p.s.name} ออกไป`); }
+    if (removed) { const p = peers.get(userId); peers.delete(userId); if (p) log(`${p.s.name || '?'} ออกไป`); }
     else { if (!peers.has(userId)) log(`${String(s?.name || '?').slice(0, 20)} เข้ามา`); peers.set(userId, { s: s || {}, t: Date.now() }); }
-    render();
+    renderAll();
   });
   room.onError?.(e => log('ข้อผิดพลาด: ' + (e?.code || e)));
-  $('stat').textContent = `ห้อง ${n} · เชื่อมต่อแล้ว`; log(`เข้าห้อง ${n}`);
+  $('stat').textContent = `ห้อง ${n} · เชื่อมต่อแล้ว`; $('connDot').classList.add('on'); log(`เข้าห้อง P2P ${n}`);
 }
 $('roomsel').onchange = () => join(+$('roomsel').value);
 
 const send = (d, to) => adm.send(d, { target: to }).then(() => true, e => { log('ส่งไม่สำเร็จ: ' + e.message); return false; });
 async function give(id, amt) {
-  amt = Math.round(num(amt)); if (!amt) return;
-  const p = peers.get(id); if (!p) return; const before = num(p.s.wal, NaN);
-  if (p.s.wal == null) log(`⚠ ${p.s.name} ใช้หน้าร้านเวอร์ชันเก่า — ให้เขากดรีเฟรชก่อน เงินถึงจะเข้า`);
+  amt = Math.round(num(amt)); if (!amt) return; const p = peers.get(id); if (!p) return;
   if (!(await send({ t: 'give', amt }, id))) return;
-  log(`ส่งเงิน ฿${amt.toLocaleString()} ให้ ${p.s.name}…`);
-  setTimeout(() => { const now = num(peers.get(id)?.s.wal, NaN);   // their wallet comes back in their position updates
-    const ok = Number.isFinite(now) && now !== before && (Math.abs(amt) <= 5 || Math.abs(now - before) > 2);
-    log(ok ? `✔ เงินเข้าแล้ว: ${p.s.name} มี ฿${now.toLocaleString()}` : `✖ ${p.s.name} ยังไม่ได้รับ — ให้เขารีเฟรชหน้าร้าน (Ctrl+F5) แล้วลองอีกครั้ง`); }, 3000);
+  log(`ส่งเงิน ${baht(amt)} ให้ ${p.s.name}…`); toast(`ส่งเงิน ${baht(amt)} ให้ ${p.s.name}`);
 }
 async function kick(id) {
   const min = prompt('เชิญออกกี่นาที? (1–1440)', '10'); if (min == null) return;
   if (await send({ t: 'kick', min: Math.min(1440, Math.max(1, num(min, 10))) }, id)) log(`เตะ ${peers.get(id)?.s.name} ออก ${min} นาที`);
 }
+const bans = new Map();
 async function ban(id) {
   const name = peers.get(id)?.s.name; if (!confirm(`แบน ${name} ออกจากห้องนี้ถาวร? (ยกเลิกแบนได้ภายหลัง)`)) return;
   try { await room.ban(id, { reason: 'admin' }); bans.set(id, name); log(`แบน ${name}`); renderBans(); } catch (e) { log('แบนไม่สำเร็จ: ' + e.message); }
 }
-const bans = new Map();
 function renderBans() {
-  $('bans').innerHTML = bans.size ? [...bans].map(([id, n]) => `<div>${esc(n)} <small>${esc(id)}</small> <button data-unban="${esc(id)}">ยกเลิกแบน</button></div>`).join('') : '<small>ไม่มี</small>';
+  $('bans').innerHTML = bans.size ? [...bans].map(([id, n]) => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0">${esc(n)} <span class="mono">${esc(id)}</span> <button class="btn" style="min-height:0;padding:3px 9px" data-unban="${esc(id)}">ยกเลิกแบน</button></div>`).join('') : '<span class="empty" style="padding:8px">ไม่มี</span>';
 }
 $('bans').onclick = async e => { const id = e.target.dataset.unban; if (!id) return; try { await room.unban(id); bans.delete(id); log('ยกเลิกแบนแล้ว'); renderBans(); } catch (er) { log(er.message); } };
-$('rows').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; const id = b.closest('tr').dataset.id;
-  if (b.dataset.a === 'give') give(id, b.parentElement.querySelector('input').value);
-  if (b.dataset.a === 'kick') kick(id);
-  if (b.dataset.a === 'ban') ban(id);
-};
-$('say').onclick = async () => { const m = prompt('ข้อความประกาศถึงทุกคนในห้อง'); if (m && await send({ t: 'say', msg: m.slice(0, 120) })) log('ประกาศ: ' + m); };
-$('selfmoney').onclick = () => {   // same site, same browser: the store's wallet lives in this localStorage
+$('say').onclick = async () => { const m = prompt('ข้อความประกาศถึงทุกคนในห้อง'); if (m && await send({ t: 'say', msg: m.slice(0, 120) })) { log('ประกาศ: ' + m); toast('ส่งประกาศแล้ว'); } };
+$('selfmoney').onclick = () => {
   const a = Math.round(num(prompt('เสกเงินให้ร้านในเบราว์เซอร์นี้กี่บาท?', '1000000'))); if (!a) return;
   const w = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, (+localStorage.getItem('wallet') || 0) + a)); localStorage.setItem('wallet', w);
-  log(`เสกเงินให้เครื่องนี้ ฿${a.toLocaleString()} → มี ฿${w.toLocaleString()} (หน้าร้านที่เปิดอยู่ในเบราว์เซอร์นี้อัปเดตเองทันที)`);
+  log(`เสกเงิน ${baht(a)} → มี ${baht(w)} (หน้าร้านในเบราว์เซอร์นี้อัปเดตทันที)`); toast(`เพิ่มเงินแล้ว ${baht(w)}`);
 };
 
-function render() {
-  const list = [...peers].filter(([, p]) => !p.s.admin);
-  $('empty').hidden = list.length > 0;
-  // rebuild rows only when the set changes; otherwise update text (keeps typed amounts)
-  const ids = list.map(([id]) => id).join();
-  if ($('rows').dataset.ids !== ids) {
-    $('rows').dataset.ids = ids;
-    $('rows').innerHTML = list.map(([id]) => `<tr data-id="${esc(id)}"><td></td><td></td><td></td><td></td>
-      <td class="act"><input type="number" value="1000" step="100"> <button class="gold" data-a="give">💰 ให้</button> <button data-a="kick">⏏ เตะ</button> <button class="red" data-a="ban">⛔ แบน</button></td></tr>`).join('');
-  }
-  for (const tr of $('rows').children) {
+/* ---------------------------------------------------------------- views */
+const TITLES = { overview: 'ภาพรวม', bots: 'ลูกค้า AI', sales: 'ยอดขาย', map: 'แผนที่', players: 'ผู้เล่นออนไลน์', settings: 'ตั้งค่า AI', log: 'บันทึก' };
+let view = 'overview';
+$('tabs').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; for (const x of $('tabs').children) x.classList.toggle('on', x === b); for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === 'v-' + view); $('viewTitle').textContent = TITLES[view]; if (view === 'map') drawMap(); renderAll(); };
+$('botPing').onclick = () => { if (bc) bc.postMessage({ t: 'ping' }); toast('ขอข้อมูลสดแล้ว'); };
+
+function renderAll() {
+  const bots = botsFeed.bots || []; const sales = salesNow(); const today = new Date(); today.setHours(0, 0, 0, 0);
+  const todaySales = sales.filter(x => x.t >= today.getTime());
+  const players = [...peers].filter(([, p]) => !p.s.admin);
+  /* overview */
+  $('cntBots').textContent = bots.length; $('cntPeers').textContent = players.length;
+  const fresh = botsFeed.at && Date.now() - botsFeed.at < 6000;
+  $('liveBadge').textContent = fresh ? '● ข้อมูลสด' : '○ รอหน้าร้าน';
+  $('liveBadge').style.color = fresh ? '#8ff0b4' : '#a9b8ae';
+  $('k-bots').textContent = bots.length || '–'; $('k-bots2').textContent = fresh ? 'ซิงก์สดจากหน้าร้าน' : 'เปิดหน้าร้านในแท็บเดียวกัน';
+  $('k-rev').textContent = baht(todaySales.reduce((a, x) => a + x.price, 0)); $('k-rev2').textContent = `${todaySales.length} รายการวันนี้`;
+  $('k-cnt').textContent = sales.length.toLocaleString(); $('k-cnt2').textContent = 'ยอดรวม ' + baht(sales.reduce((a, x) => a + x.price, 0));
+  $('k-peers').textContent = players.length; $('k-peers2').textContent = `ห้อง ${$('roomsel').value} · ห้องละไม่เกิน 20`;
+  $('ovBots').innerHTML = bots.length ? `<table class="tbl"><thead><tr><th>ลูกค้า</th><th>กำลังทำ</th><th>ใช้จ่าย</th></tr></thead><tbody>${bots.slice(0, 9).map(b => `<tr><td><span class="bavatar" style="background:${esc(b.color || '#3f7a70')}"></span><b>${esc(b.name)}</b> <small style="color:var(--dim)">${esc(b.job || '')}</small></td><td>${esc(b.activity || b.state)}</td><td>${baht(b.spend)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ยังไม่มีข้อมูลลูกค้า</div>';
+  $('ovBotsSub').textContent = bots.length ? `${bots.filter(b => ['browse', 'chat', 'pay'].includes(b.state)).length} คนกำลังเลือกของ/คุย/จ่ายเงิน` : '';
+  $('ovSales').innerHTML = salesTableHtml(sales.slice(-12).reverse());
+  /* bots */
+  const q = ($('botQuery').value || '').trim().toLowerCase(), st = $('botState').value;
+  const fb = bots.filter(b => (!st || b.state === st) && (!q || (b.name + ' ' + b.job + ' ' + b.activity + ' ' + (b.story || '')).toLowerCase().includes(q)));
+  $('botGrid').innerHTML = fb.length ? fb.map(b => `<div class="botcard"><div class="hd"><span class="bavatar" style="background:${esc(b.color || '#3f7a70')}"></span><div><b>${esc(b.name)}</b> <small>${b.age} ปี · ${esc(b.job)}</small></div><span class="sp"></span><span class="pill ${['browse', 'chat', 'pay'].includes(b.state) ? 'mint' : ''}">${esc(b.state)}</span></div><p>${esc(b.story || '')}</p><div class="act">▸ ${esc(b.activity || '')}${b.lastLine ? ` · “${esc(b.lastLine)}”` : ''}</div><div class="meta"><span>ใช้จ่าย ${baht(b.spend)}</span><span>ซื้อแล้ว ${(b.bought || []).length}</span><span>(${num(b.x).toFixed(0)}, ${num(b.y).toFixed(0)})</span>${(b.traits || []).slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>`).join('') : `<div class="empty">${bots.length ? 'ไม่พบลูกค้าที่ตรงกับตัวกรอง' : 'ยังไม่ได้รับข้อมูลลูกค้า — เปิดหน้าร้านในแท็บเดียวกันแล้วข้อมูลจะสตรีมเข้ามาที่นี่อัตโนมัติ'}</div>`;
+  /* sales */
+  const byBot = {}; for (const s of sales) { (byBot[s.bot] ||= { n: 0, sum: 0 }); byBot[s.bot].n++; byBot[s.bot].sum += s.price; }
+  const top = Object.entries(byBot).sort((a, b) => b[1].sum - a[1].sum)[0];
+  const byItem = {}; for (const s of sales) { (byItem[s.item] ||= { n: 0, sum: 0 }); byItem[s.item].n++; byItem[s.item].sum += s.price; }
+  const topItem = Object.entries(byItem).sort((a, b) => b[1].n - a[1].n)[0];
+  $('s-today').textContent = baht(todaySales.reduce((a, x) => a + x.price, 0)); $('s-today2').textContent = `${todaySales.length} รายการ`;
+  $('s-all').textContent = baht(sales.reduce((a, x) => a + x.price, 0)); $('s-all2').textContent = `${sales.length} รายการ`;
+  $('s-top').textContent = top ? top[0] : '–'; $('s-top2').textContent = top ? `${baht(top[1].sum)} · ${top[1].n} รายการ` : '–';
+  $('s-item').textContent = topItem ? (topItem[0].length > 42 ? topItem[0].slice(0, 42) + '…' : topItem[0]) : '–'; $('s-item2').textContent = topItem ? `ขาย ${topItem[1].n} ครั้ง · ${baht(topItem[1].sum)}` : '–';
+  $('salesTable').innerHTML = salesTableHtml(sales.slice().reverse().slice(0, 120), true);
+  $('salesBots').innerHTML = Object.keys(byBot).length ? `<table class="tbl"><thead><tr><th>ลูกค้า</th><th>รายการ</th><th>ยอดรวม</th></tr></thead><tbody>${Object.entries(byBot).sort((a, b) => b[1].sum - a[1].sum).map(([n, v]) => `<tr><td><b>${esc(n)}</b></td><td>${v.n}</td><td>${baht(v.sum)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ยังไม่มียอดขาย</div>';
+  /* players */
+  $('playersSub').textContent = `${players.length} คนในห้อง ${$('roomsel').value}`;
+  $('playersTable').innerHTML = players.length ? `<table class="tbl"><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th>กำลังทำ</th><th>เงินในเกม</th><th>จัดการ</th></tr></thead><tbody>${players.map(([id]) => `<tr data-id="${esc(id)}"><td></td><td></td><td></td><td></td><td style="white-space:nowrap"><input type="number" value="1000" step="100" style="width:86px"> <button class="btn gold" data-a="give" style="min-height:30px;padding:3px 8px">💰 ให้</button> <button class="btn" data-a="kick" style="min-height:30px;padding:3px 8px">⏏ เตะ</button> <button class="btn red" data-a="ban" style="min-height:30px;padding:3px 8px">⛔ แบน</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">ยังไม่มีผู้เล่นออนไลน์ในห้องนี้</div>';
+  for (const tr of $('playersTable').querySelectorAll('tbody tr')) {
     const p = peers.get(tr.dataset.id), s = p.s, c = tr.children;
-    c[0].innerHTML = `<span class="dot" style="background:${colOf(tr.dataset.id)}"></span>${esc(String(s.name || '').slice(0, 20))}`;
+    c[0].innerHTML = `<span class="dot" style="background:${colOf(tr.dataset.id)};display:inline-block;margin-right:6px"></span><b>${esc(String(s.name || '').slice(0, 20))}</b>`;
     c[1].textContent = `ชั้น ${FLOORS[floorOf(num(s.fy))]?.name ?? '?'} · (${num(s.x).toFixed(0)}, ${(-num(s.z)).toFixed(0)})`;
     const sh = typeof s.sh === 'string' ? s.sh : '';
-    c[2].textContent = s.food ? '🍽 ' + String(s.food).slice(0, 30) : sh[0] === 'g' ? '🛍 ถือถุงช้อปปิ้ง' : sh[0] === 'p' ? '✋ โชว์สินค้าห้าง' : sh[0] === 'b' ? '📖 โชว์หนังสือ' : s.sit ? '🪑 นั่งอยู่' : num(s.held, -1) >= 0 ? '📖 ถือหนังสือ' : 'เดินดู';
-    c[3].textContent = s.wal == null ? '⚠ เวอร์ชันเก่า (ต้องรีเฟรช)' : '฿' + Math.round(num(s.wal)).toLocaleString();
+    c[2].textContent = s.food ? '🍽 ' + String(s.food).slice(0, 30) : sh[0] === 'g' ? '🛍 ถือถุงช้อปปิ้ง' : sh[0] === 'p' ? '✋ โชว์สินค้า' : sh[0] === 'b' ? '📖 โชว์หนังสือ' : s.sit ? '🪑 นั่งอยู่' : num(s.held, -1) >= 0 ? '📖 ถือหนังสือ' : 'เดินดู';
+    c[3].textContent = s.wal == null ? '⚠ เวอร์ชันเก่า' : baht(s.wal);
   }
-  $('stat').textContent = `ห้อง ${$('roomsel').value} · ออนไลน์ ${list.length} คน`;
+  $('playersTable').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.closest('tr').dataset.id; if (b.dataset.a === 'give') give(id, b.parentElement.querySelector('input').value); if (b.dataset.a === 'kick') kick(id); if (b.dataset.a === 'ban') ban(id); };
+  /* settings status */
+  const stBox = $('aiStatusBox'); const aiState = botsFeed.ai || null;
+  if (aiState) { const label = { online: '🟢 9router ออนไลน์', checking: '🟡 กำลังทดสอบ', fallback: '🟠 โหมดสมองจำลอง', disabled: '⚪ ปิด AI', idle: '⚪ ยังไม่เชื่อม' }[aiState.status] || aiState.status;
+    stBox.innerHTML = `<div class="kpi" style="margin:0"><b style="font-size:20px">${esc(label)}</b><span>${esc(aiState.model || '')}</span><em>${esc(aiState.endpoint || '')}</em><p class="hint" style="margin:8px 0 0">สำเร็จ ${aiState.ok || 0} · ล้มเหลว ${aiState.fail || 0} · คิว ${aiState.queued || 0}${aiState.lastLatency ? ` · ${aiState.lastLatency} ms` : ''}${aiState.lastError ? `<br>ล่าสุด: ${esc(aiState.lastError)}` : ''}</p></div>`; }
+  if (view === 'map') drawMap();
 }
-setInterval(render, 1000);
+function salesTableHtml(list, full = false) {
+  if (!list.length) return '<div class="empty">ยังไม่มียอดขาย</div>';
+  return `<table class="tbl"><thead><tr><th>เวลา</th><th>ลูกค้า</th><th>สินค้า</th>${full ? '<th>ร้าน</th>' : ''}<th style="text-align:right">ราคา</th></tr></thead><tbody>${list.map(s => `<tr><td class="mono">${new Date(s.t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td><b>${esc(s.bot)}</b></td><td>${esc(String(s.item || '').slice(0, 46))}</td>${full ? `<td>${esc(s.shop || '')}</td>` : ''}<td style="text-align:right">${baht(s.price)}</td></tr>`).join('')}</tbody></table>`;
+}
+$('botQuery').oninput = () => renderAll(); $('botState').onchange = () => renderAll();
+$('exportCsv').onclick = () => { const rows = [['time', 'bot', 'item', 'price', 'shop', 'zone'], ...salesNow().map(s => [new Date(s.t).toISOString(), s.bot, s.item, s.price, s.shop, s.zone || ''])]; const csv = '\uFEFF' + rows.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'bookstore-bot-sales.csv'; a.click(); toast('ดาวน์โหลด CSV แล้ว'); };
+$('logClear').onclick = () => { logLines.length = 0; $('logList').textContent = ''; };
 
-// map: halls and shelves of one floor from the store's layout, everyone on that floor as a dot
+/* ---------------------------------------------------------------- map */
 let fsel = 0;
 $('ftabs').innerHTML = FLOORS.map((f, i) => `<button data-f="${i}">ชั้น ${esc(f.name)}</button>`).join(' ');
-$('ftabs').onclick = e => { if (e.target.dataset.f != null) fsel = +e.target.dataset.f; };
-const g = $('map').getContext('2d'), W = 840, H = 600, MX = v => 10 + (v - BD[0]) / (BD[2] - BD[0]) * (W - 20), MY = v => H - 10 - (v - BD[1]) / (BD[3] - BD[1]) * (H - 20);
-(function draw() {
-  requestAnimationFrame(draw);
+$('ftabs').onclick = e => { if (e.target.dataset.f != null) { fsel = +e.target.dataset.f; drawMap(); } };
+function drawMap() {
+  const c = $('map'), g = c.getContext('2d'), W = c.width, H = c.height; const bx = BD; const pad = 36;
+  const MX = v => pad + (v - bx[0]) / (bx[2] - bx[0]) * (W - pad * 2), MY = v => H - pad - (v - bx[1]) / (bx[3] - bx[1]) * (H - pad * 2);
   for (const b of $('ftabs').children) b.classList.toggle('on', +b.dataset.f === fsel);
-  g.clearRect(0, 0, W, H); g.fillStyle = '#2a2018';
-  for (const h of LAY.halls || []) if ((h.fz || 0) === FLOORS[fsel].z) g.fillRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1));
-  g.fillStyle = '#6b5240'; for (const [a, b, c, d] of FLOORS[fsel].solids || []) g.fillRect(MX(a), MY(d), Math.max(1, MX(c) - MX(a)), Math.max(1, MY(b) - MY(d)));
+  g.clearRect(0, 0, W, H);
+  // subtle grid
+  g.strokeStyle = '#ffffff08'; g.lineWidth = 1; for (let x = pad; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = pad; y < H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#14332e';
+  for (const h of LAY.halls || []) if ((h.fz || 0) === FLOORS[fsel].z) { g.beginPath(); g.roundRect(MX(h.x0), MY(h.y1), MX(h.x1) - MX(h.x0), MY(h.y0) - MY(h.y1), 4); g.fill(); }
+  g.fillStyle = '#3b4e48';
+  for (const [a, b2, c2, d] of FLOORS[fsel].solids || []) g.fillRect(MX(a), MY(d), Math.max(1, MX(c2) - MX(a)), Math.max(1, MY(b2) - MY(d)));
+  g.fillStyle = '#ffe2ad'; g.font = '600 15px "Leelawadee UI",sans-serif'; g.textAlign = 'left'; g.fillText('ชั้น ' + FLOORS[fsel].name, 14, 24);
+  if (fsel === 0) for (const nb of botsFeed.bots || []) {
+    if (Date.now() - botsFeed.at > 10000) break;
+    const x = MX(nb.x), y = MY(nb.y), active = ['browse', 'chat', 'pay'].includes(nb.state);
+    g.fillStyle = nb.color || '#7be0c8'; g.globalAlpha = active ? 1 : .7; g.beginPath(); g.arc(x, y, active ? 6.5 : 4.5, 0, 7); g.fill();
+    g.globalAlpha = 1; if (active) { g.strokeStyle = '#ffffffcc'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
+    g.fillStyle = '#c8f7ea'; g.font = '600 11px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; g.fillText(nb.name, x, y - 11);
+  }
   for (const [id, p] of peers) {
     const s = p.s; if (s.admin || floorOf(num(s.fy)) !== fsel) continue;
     const x = MX(num(s.x)), y = MY(-num(s.z)), yaw = num(s.yaw);
-    g.fillStyle = g.strokeStyle = colOf(id); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+    g.fillStyle = g.strokeStyle = '#ffcf70'; g.beginPath(); g.arc(x, y, 6.5, 0, 7); g.fill();
     g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.sin(yaw) * 16, y - Math.cos(yaw) * 16); g.stroke();
-    g.fillStyle = '#fff'; g.font = '600 13px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; g.fillText(String(s.name || '').slice(0, 20), x, y - 10);
+    g.fillStyle = '#fff'; g.font = '600 12px "Leelawadee UI",sans-serif'; g.textAlign = 'center'; g.fillText(String(s.name || '').slice(0, 20), x, y - 11);
   }
-})();
+}
+
+/* ---------------------------------------------------------------- settings */
+function fillAI() { const c = aiCfg(); $('ai-end').value = c.endpoint; $('ai-key').value = c.key; $('ai-model').value = c.model; $('ai-en').checked = !!c.enabled; }
+$('ai-save').onclick = () => { const cfg = { endpoint: $('ai-end').value.trim() || AI_DEF.endpoint, key: $('ai-key').value.trim(), model: $('ai-model').value.trim() || AI_DEF.model, enabled: $('ai-en').checked }; localStorage.setItem(AI_KEY, JSON.stringify(cfg)); if (bc) bc.postMessage({ t: 'config', cfg }); $('ai-res').textContent = '✓ บันทึกและส่งไปหน้าร้านแล้ว'; toast('บันทึกค่า AI แล้ว'); };
+$('ai-test').onclick = async () => {
+  const cfg = aiCfg(); const base = cfg.endpoint.replace(/\/+$/, ''); $('ai-res').textContent = 'กำลังทดสอบ…';
+  try {
+    const h = cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}; const r = await fetch(base + '/models', { headers: h, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error('models HTTP ' + r.status);
+    const t0 = performance.now();
+    const res = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: 'ตอบแค่คำว่า พร้อม' }], max_tokens: 8, temperature: 0 }) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error?.message || ('HTTP ' + res.status));
+    $('ai-res').textContent = `✓ เชื่อมต่อได้ (${Math.round(performance.now() - t0)} ms): ${String(data?.choices?.[0]?.message?.content || '').slice(0, 40)}`; toast('9router พร้อมใช้งาน');
+  } catch (e) { $('ai-res').textContent = '✗ ' + (e?.name === 'TimeoutError' ? 'หมดเวลารอ' : (e.message || e)); toast('ทดสอบไม่สำเร็จ'); }
+};
+
+/* boot */
+fillAI(); renderAll(); setInterval(renderAll, 1500); setInterval(() => { if (view === 'map') drawMap(); }, 800);
+setTimeout(() => { if (bc) bc.postMessage({ t: 'ping' }); }, 600);
 </script>
 </body>
 </html>

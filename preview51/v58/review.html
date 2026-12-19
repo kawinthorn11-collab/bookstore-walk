@@ -1,0 +1,18 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Avenue • โถงเรือนกระจก</title>
+<style>*{box-sizing:border-box}body{background:#0b2524;color:#fff6e5;font:16px/1.6 Tahoma,sans-serif;max-width:1240px;margin:auto;padding:3vw}h1{font:clamp(35px,7vw,76px) Georgia;margin:.15em 0}h2{font-size:21px;margin:40px 0 6px}small,figcaption{color:#e5c38b}img{width:100%;display:block}section{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}figcaption{margin-bottom:.45em}a{color:#bde9df}button{cursor:pointer;color:inherit;background:none;border:1px solid #7da195;border-radius:20px;padding:.55em 1.2em;margin:5px;font:inherit}button[aria-pressed=true]{background:#ecc78e;color:#113332}nav{position:sticky;top:0;background:#0b2524ef;padding:10px 0;z-index:1}@media(max-width:780px){section{grid-template-columns:1fr}}</style>
+<small>BOOKSTORE WALK　 /　 3F　 /　 V58</small><h1>Sky Avenue</h1>
+<p>ภาพที่จับจากฉากจริงในเบราว์เซอร์ เวอร์ชันใหม่ใช้โครงหลังคาโค้งสีเขียวเข้ม ลายทองเหลือง และเงาโครงกระจกบนพื้นหิน มุมกล้องอาจต่างกันระหว่างรุ่น</p>
+<img src="foyer.jpg" alt="ทางเดินโถงเรือนกระจก"><nav><button aria-pressed="true">เดสก์ท็อป</button><button aria-pressed="false">มือถือจำลองแนวนอน</button> <a href="https://kawinthorn11-collab.github.io/bookstore-walk/?v=58">เปิดเว็บ</a></nav><details><summary>ร้านค้าและจำนวนสินค้าใน Sky Avenue</summary>
+<p>แต่ละร้านจัดแสดง 120 รายการต่อสาขา เลือกจากภาพสินค้าของร้านค้าในแค็ตตาล็อกเดิม โดยหมุนเวียนชุดสินค้าระหว่างสาขา จำนวนในตารางนับจากลิงก์สินค้าแยกตามหมวด ไม่นับภาพซ้ำหน้าร้าน และไม่ได้ยืนยันสต็อกที่สาขาเซ็นทรัลเวิลด์</p>
+<table style="text-align:left;border-spacing:1rem .3rem"><tr><th>หมวดร้าน</th><th>ต่อสาขา</th><th>แค็ตตาล็อก</th></tr>
+<tr><td>Sneakers</td><td>120</td><td>351</td></tr><tr><td>Running</td><td>120</td><td>260</td></tr><tr><td>Sport</td><td>120</td><td>220</td></tr><tr><td>Denim</td><td>120</td><td>137</td></tr><tr><td>Western</td><td>120</td><td>159</td></tr><tr><td>Casual</td><td>120</td><td>157</td></tr><tr><td>Lifestyle</td><td>120</td><td>220</td></tr></table></details><main></main>
+<script>
+function show(i){
+ const device=['desktop','mobile'][i];
+ document.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ const pic=(n,caption,dir='')=>'<figure><figcaption>'+caption+'</figcaption><a href="'+dir+device+'-'+n+'.jpg"><img loading="lazy" alt="'+caption+'" src="'+dir+device+'-'+n+'.jpg"></a></figure>';
+ document.querySelector('main').innerHTML=Object.entries({sky:'ทางเดินหลัก',entrance:'ซุ้มทางเข้า',shop:'ชั้นแสดงสินค้า',suite:'ห้องพัก',park:'เครื่องเล่น',avatar:'ห้องแต่งตัว',welcome:'หน้าต้อนรับ'}).map(([n,title])=>'<h2>'+title+'</h2><section>'+pic(n,'ก่อน · V57b','../v57/')+pic(n,'หลัง · V58')+'</section>').join('')+'<h2>มุมอื่นในโถงใหม่</h2><section>'+pic('canopy','โครงหลังคา')+pic('boutique','ทางเดินในร้าน')+'</section>';
+}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>show(i));show(0)
+</script></html>

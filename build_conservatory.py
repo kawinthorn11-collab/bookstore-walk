@@ -350,6 +350,27 @@ def theatre(studio):
     slab('Iron',x,12.482,2.05,.402,.42,3.37)
     for j in range(4):
      tube('Bright',[(x+.161*cos(a*pi/10),12.245,.894+j*.725+.161*sin(a*pi/10)) for a in range(21)],.014)
+ else:
+  # Playroom ceiling halo rings, showcase prize pedestals & lounge coffee tables
+  for r in [2.42,1.68]:
+   lathe('Bronze',0,7,[(r,3.92),(r,4.07),(r-.032,4.07)],56)
+   lathe('Cove',0,7,[(r,3.92),(r-.038,3.92),(r-.038,4.01)],56)
+  for s in [-1,1]:
+   # Sculpted prize display pedestals flanking the main screen
+   px,py=s*3.92,12.05
+   lathe('Oak',px,py,[(.44,0),(.44,.08),(.38,.12),(.36,.94),(.42,.98),(.42,1.04),(0,1.04)],28)
+   lathe('Bronze',px,py,[(.445,.08),(.445,.11),(.385,.11)],28)
+   lathe('Bronze',px,py,[(.425,.98),(.425,1.03),(.39,1.03)],28)
+   lathe('Cove',px,py,[(.30,1.042),(.30,1.055),(0,1.055)],24)
+   lathe('Frost',px,py,[(.34,1.04),(.34,1.52),(.30,1.66),(.18,1.76),(0,1.79)],24)
+   medallion('Bright',px,py,1.32,.14,16,.18)
+   # Lounge side tables with stacked game boxes beside seating bays
+   for ty in [4.8,7.6]:
+    lathe('Oak',s*2.32,ty,[(.36,.44),(.36,.49),(0,.49)],24)
+    lathe('Bronze',s*2.32,ty,[(.24,0),(.24,.035),(.045,.06),(.04,.44)],20)
+    slab('Jade',s*2.30,ty-.04,.525,.24,.17,.06)
+    slab('Velvet',s*2.34,ty+.02,.575,.20,.15,.045)
+    medallion('Bright',s*2.24,ty+.09,.535,.045,12,.08)
  export('studio' if studio else 'play',[(0,3,4,680),(0,11,4,680)])
 theatre(False);theatre(True)
 

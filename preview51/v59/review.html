@@ -1,0 +1,24 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bookstore Walk • เมนูและการเดินชม</title>
+<style>body{margin:4vw auto;background:#faf8f1;color:#103b39;font:16px/1.65 Tahoma,sans-serif;max-width:1200px;padding:0 4vw}
+h1{font:54px/1 Georgia,serif;letter-spacing:-2px;margin:20px 0 10px}
+h2{margin:30px 0 8px}a{color:#145955}img{display:block;width:100%;border-radius:10px}
+nav{position:sticky;top:0;z-index:1;background:#faf8f1ef;padding:12px 0}
+button{padding:9px 20px;margin-right:6px;border:1px solid #103b39;border-radius:24px;color:#103b39;background:none;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#103b39;color:white}
+section{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0}figcaption{margin:0 0 6px}
+@media(max-width:800px){section{grid-template-columns:1fr}}</style>
+<small>BOOKSTORE WALK　/　59</small><h1>Sky Avenue</h1><a href="https://kawinthorn11-collab.github.io/bookstore-walk/?v=59">เปิดเว็บจริง</a>　·　<a href="../v58/review.html">ดูงาน Blender และจำนวนสินค้า</a>
+<p>เข้าชมโถงได้ทันที หรือเลือกจุดเริ่มต้น 6 แห่ง ขณะเดินกด V เพื่อเปิดเมนูหรือ Tab เพื่อใช้เมาส์</p>
+<nav><button>มือถือแนวนอน</button><button>เดสก์ท็อป</button></nav><main></main>
+<script>
+function show(i){
+ const m=i?'desktop':'mobile';
+ document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+ function pic(name,caption,dir=''){
+   const path=dir+m+'-'+name+'.jpg';return '<figure><figcaption>'+caption+'</figcaption><a href="'+path+'"><img loading="lazy" alt="'+caption+'" src="'+path+'"></a></figure>'
+ }
+ document.querySelector('main').innerHTML='<h2>หน้าแรก</h2><section>'+pic('welcome','ก่อน · V58','../v58/')+pic('start','หลัง · V59')+'</section><h2>ขณะเดินชม</h2><section>'+pic('sky','ก่อน · V58','../v58/')+pic('sky','หลัง · V59')+'</section><h2>เมนู 4 หมวด</h2><section>'+pic('explore','สำรวจ')+pic('mine','ของฉัน')+pic('play','กิจกรรม')+pic('settings','ตั้งค่า')+'</section><h2>ทางลัดและบริการ</h2><section>'+pic('choose','เลือกจุดเริ่มต้น')+pic('directory','ชั้นและร้านค้า')+pic('search','ค้นหา')+pic('bag','กระเป๋า')+pic('avatar','แต่งตัว')+pic('library','ห้องสมุด')+'</section>';
+}
+document.querySelectorAll('button').forEach((b,k)=>b.onclick=()=>show(k));show(0)
+</script></html>

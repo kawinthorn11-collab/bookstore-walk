@@ -1,15 +1,45 @@
-// sw.js: keeps the store's own files (room, layout, shelf list, shelf textures) on disk so the app opens fast after the first visit.
+// sw.js: keeps the store's own files on disk so the app opens fast and stays resilient offline.
 // Covers loaded from the store's CDN are cached by the browser as usual.
-const CACHE = 'bookstore-v61';
+const CACHE = 'bookstore-v62';
 // shelf atlases are not precached: phones load the half-size set (atlas/m/), desktops the full one; both get cached when first fetched
-const FILES = ['./stock60.js','./unique60.js?v=61','./destinations60.js','./ui59.js','./ui59.css','./conservatory.js','./finish57.js?v=58','./life57/dishes.js','./retail57.js','./conservatory/foyer.jpg','./life57.js?v=60','./life57.css?v=58','./guest57.js?v=58','./pocket57.js','./call57.js','./sky57.js?v=60','./life57/wardrobe.js','./reading/free57.js','./lighting56.js','./atelier/irradiance56.png','./avenue55.js?v=60','./atelier/avenue55.js','./atelier/units55.json','./editions54/stock.js','./editions53/collection.js','./promenade.js?v=57','./atelier/islands.js','./editions52/catalog.js','./', './index.html', './main.js?v=61','./library.js?v=60','./collectibles.js','./retail-light.js?v=56','./stock-tickets.js?v=53','./reading.js?v=57','./reading/titles.js','./reading/editions.js','./district.js?v=60','./district.css?v=50', './bookstore-shelves.js?v=61', './bookstore-extension55.json', './surfaces.js?v=56', './mp.js?v=58', './vendor/rtc-0.27.0.js', './music.js?v=41', './market.js?v=57', './atelier.js?v=60', './atelier/plan.js?v=48', './atelier/photos.js', './gallery.js?v=58', './atelier/walls55.js', './market-ledger.js', './west-wing.json', './court-shops.json', './court-products.js?v=57', './court-interior.js?v=60', './food.json', './layout.json', './shelves.json', './mall.json', './manifest.webmanifest',
+const FILES = ['./stock60.js','./unique60.js?v=61','./destinations60.js','./ui59.js?v=62','./ui59.css?v=62','./conservatory.js','./finish57.js?v=58','./life57/dishes.js','./retail57.js','./conservatory/foyer.jpg','./life57.js?v=60','./life57.css?v=58','./guest57.js?v=62','./pocket57.js','./call57.js','./sky57.js?v=60','./life57/wardrobe.js','./reading/free57.js','./lighting56.js','./atelier/irradiance56.png','./avenue55.js?v=60','./atelier/avenue55.js','./atelier/units55.json','./editions54/stock.js','./editions53/collection.js','./promenade.js?v=57','./atelier/islands.js','./editions52/catalog.js','./', './index.html', './main.js?v=62','./library.js?v=60','./collectibles.js','./retail-light.js?v=56','./stock-tickets.js?v=53','./reading.js?v=57','./reading/titles.js','./reading/editions.js','./district.js?v=60','./district.css?v=50', './bookstore-shelves.js?v=61', './bookstore-extension55.json', './surfaces.js?v=56', './mp.js?v=62', './vendor/rtc-0.27.0.js', './music.js?v=41', './market.js?v=57', './atelier.js?v=60', './atelier/plan.js?v=48', './atelier/photos.js', './gallery.js?v=58', './atelier/walls55.js', './market-ledger.js', './west-wing.json', './court-shops.json', './court-products.js?v=57', './court-interior.js?v=60', './food.json', './layout.json', './bots62.js?v=62', './bots62.css?v=62', './conservatory/guest62.glb?v=62', './shelves.json', './mall.json', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './bags/casual.jpg', './bags/denim.jpg', './bags/lifestyle.jpg', './bags/sport.jpg', './bags/western.jpg'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.allSettled(FILES.map(f => c.add(f).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== 'GET') return;
-  // network first so updates show up; fall back to the cache when offline
-  // no-cache: ask the server every time (a 304 when unchanged), so a new version is never held back by the 10-minute HTTP cache
-  e.respondWith((e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request, { cache: 'no-cache' })).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)); } return r; }).catch(() => caches.match(e.request)));
+  // Network-first so updates show up immediately; fall back to cache on network failure.
+  // Never fail respondWith with undefined if an uncached asset fails offline.
+  e.respondWith((async () => {
+    const req = e.request.mode === 'navigate'
+      ? new Request(e.request.url, { cache: 'no-cache' })
+      : e.request;
+    try {
+      const r = await fetch(req, { cache: 'no-cache' });
+      if (r && r.ok) {
+        const clone = r.clone();
+        caches.open(CACHE).then(cc => cc.put(e.request, clone).catch(() => {})).catch(() => {});
+      }
+      return r;
+    } catch {
+      const hit = await caches.match(e.request) || await caches.match(e.request, { ignoreSearch: true });
+      return hit || new Response('', { status: 503, statusText: 'Offline' });
+    }
+  })());
 });
