@@ -58,3 +58,25 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - ลูกค้า 20 คน: spawn ครบ, กระจายตามโซน, มีสถานะ walk/browse/toTill/pay/eat/chat, ซื้อหนังสือได้จริง (ledger 21 รายการ ฿10,902 ในการทดสอบ), nav grid 173×118 ช่อง
 - แชท: เปิด/ส่งข้อความ/ตอบกลับได้ (ทั้งสมองจำลองและ LLM ผ่าน mock)
 - admin: รับข้อมูลสด 20 คน, การ์ด/ตาราง/แผนที่แสดงผลครบ
+
+
+---
+
+# V63 (19 Dec 2026) — 206-bone skinned character + remote 9router tunnel
+
+## AI gateway (9router remote, OpenAI-compatible)
+- Default endpoint in the app is now `https://yellow-edward-alerts-murphy.trycloudflare.com/v1` (9Router remote) with model `nvidia/nvidia/nemotron-3.5-lightning-30b-a3b` (confirmed working against `GET /v1/models` + `POST /v1/chat/completions` on the tunnel; 9Router's /v1/models lists the alias `nvidia/nemotron-...`, but the provider-namespaced id `nvidia/nvidia/...` is the one routed to NVIDIA NIM).
+- Per the gateway-key policy the **API key is never committed**: paste your 9Router Default Key once into **HUD → ตั้งค่า AI (9router)** or `admin.html → ตั้งค่า AI` (stored in that browser's localStorage, shared to store tabs via BroadcastChannel).
+- Remote 9router gates remote access and its OPTIONS preflight only returns CORS headers when the key is also in the query string → the client builds every request as `…/v1/chat/completions?key=<key>` **and** sends `Authorization: Bearer <key>`.
+- 9router appends `data: [DONE]` to non-stream JSON replies → the client parses replies tolerantly (strips the terminator / extracts the first balanced JSON object).
+- Nemotron Lightning is a thinking model: requests include `chat_template_kwargs: {thinking:false}` (with automatic retry without it if a provider rejects the field) and fall back to the last line of `reasoning_content` when `content` is empty.
+- Verified in the real browser against the tunnel: `status=online`, `ok=10 fail=0`, ~1.0–1.3 s latency, bots pick books via JSON decisions (`{"pick":"B","line":"…"}`) and chat in Thai in character; offline fallback still works.
+
+## Character V63 (`build_guest63.py` → `conservatory/guest63.glb`)
+- **206-bone armature** (`Rig`) written by script: 23 functional bones (root, hips, spine1/2, chest, neck, head, shoulder/upperarm/forearm/hand .L/.R, thigh/shin/foot/toe .L/.R) carry skin weights; the remaining 183 anatomical bones (skull, vertebrae C/T/L, ribs, sternum, carpals, metacarpals, phalanges, tarsals, metatarsals, patella, etc.) make up the full 206-bone skeleton and are parented to the functional bones.
+- **Skinning**: vertex groups assigned per garment part (torso blends hips→spine→chest by height, sleeves→upperarm, forearms→forearm→hand blend at wrist, trousers→thigh→shin blend at knee, shoes→foot→toe by toe-off, head/hair→head, skirt→hips+thigh) then 17 skinned meshes exported (`Body` 11 material primitives, `Portrait` morphable face, `Eyes`, `HairBase`, `Sweep0..9`, `Bun`, `Long`, `Skirt`).
+- **New clothes & details**: open-front cardigan (`Jacket` material with separate colour), pointed folded shirt collar, cardigan buttons & front trim (`Trim` accent), skirt option (shown with variants 2/5/8), trouser cuffs, sneaker side stripes + tongue/laces/toe-cap/heel, belt + bronze buckle, shirt snaps/placket/pocket.
+- **Face & skin**: stronger lip/cheek/nose/temple shading in the Portrait vertex tint, upper-eyelash ribbon geometry, shaped brows, darker lash line, smoother skin material.
+- **Motion (`guest57.js` rewritten)**: loads the GLB, clones skinned scenes with a custom skeleton-aware cloner (`cloneSkinned`, re-binds cloned bones), and drives the rig with procedural motion: 24 animated bones — hip sway, spine counter-twist, leg stride, knee flex, ankle/toe roll, opposing arm swing with elbow follow-through, head stabilisation, vertical bob, idle breathing, and a two-handed "hold/read" pose. All existing callers (staff, multiplayer peers, bots, wardrobe preview) keep the same `guest()` API.
+- Renders: `BOTS63-preview-front.png`, `BOTS63-preview-face.png`, `BOTS63-preview-back.png`. Rebuild with `blender -b --factory-startup --python build_guest63.py` (or `bash tools/rebuild_guest63.sh`).
+- Tested in Chromium: 20 bots × 29 skinned mesh primitives × 206 bones, no JS errors, ~31–32 fps; pose bones numerically change per frame while walking and the mesh deforms smoothly.

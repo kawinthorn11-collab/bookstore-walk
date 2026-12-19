@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=62';
+import { guest } from './guest57.js?v=63';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -114,8 +114,40 @@ const PERSONAS = [
 ];
 
 /* ------------------------------------------------------------------ LLM brain via 9router */
+// 9router / OpenAI proxies sometimes append an SSE terminator ("data: [DONE]") to non-stream JSON replies,
+// and reasoning models can return prose around JSON. Parse tolerantly instead of trusting JSON.parse.
+function parseChatJSON(text) {
+  let t = String(text || '').trim();
+  if (!t) return null;
+  try { return JSON.parse(t); } catch {}
+  t = t.replace(/data:\s*\[DONE\]\s*$/i, '').trim();
+  try { return JSON.parse(t); } catch {}
+  const s = t.indexOf('{'); if (s < 0) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = s; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; }
+    else if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) { try { return JSON.parse(t.slice(s, i + 1)); } catch { break; } }
+  }
+  return null;
+}
+
+// Remote 9router deployments gate "remote API access" behind a key; its OPTIONS preflight only passes when
+// the key is also in the query string (?key=), so build every gateway URL with the key carried both ways.
+function apiUrl(endpoint, path, key) {
+  const raw = String(endpoint || '');
+  const i = raw.indexOf('?');
+  const base = (i < 0 ? raw : raw.slice(0, i)).replace(/\/+$/, '');
+  const q = new URLSearchParams(i < 0 ? '' : raw.slice(i + 1));
+  if (key && !q.has('key')) q.set('key', key);
+  const qs = q.toString();
+  return base + path + (qs ? '?' + qs : '');
+}
+
 const AI_KEY = 'bots62.ai';
-const AI_DEFAULTS = { endpoint: 'http://localhost:20128/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
+const AI_DEFAULTS = { endpoint: 'https://yellow-edward-alerts-murphy.trycloudflare.com/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
 const AI = {
   cfg: null, status: 'idle', lastError: '', lastLatency: 0, okCount: 0, failCount: 0, queue: [], busy: false, cooldownUntil: 0, listeners: new Set(),
   load() {
@@ -148,12 +180,23 @@ const AI = {
     if (this.status !== 'online') { this.status = 'checking'; this.emit(); }
     const t0 = performance.now(); const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), job.timeout);
     try {
-      const url = this.cfg.endpoint.replace(/\/+$/, '') + '/chat/completions';
+      const url = apiUrl(this.cfg.endpoint, '/chat/completions', this.cfg.key);
       const headers = { 'Content-Type': 'application/json' }; if (this.cfg.key) headers.Authorization = 'Bearer ' + this.cfg.key;
-      const res = await fetch(url, { method: 'POST', headers, signal: ctrl.signal, body: JSON.stringify({ model: this.cfg.model, messages: job.messages, max_tokens: job.maxTokens, temperature: job.temperature, stream: false }) });
-      const text = await res.text(); let data = null; try { data = JSON.parse(text); } catch {}
+      const thinking = /nemotron/i.test(this.cfg.model) ? { chat_template_kwargs: { thinking: false } } : {};
+      const payload = { model: this.cfg.model, messages: job.messages, max_tokens: job.maxTokens, temperature: job.temperature, stream: false, ...thinking };
+      let res = await fetch(url, { method: 'POST', headers, signal: ctrl.signal, body: JSON.stringify(payload) });
+      let text = await res.text(); let data = parseChatJSON(text);
+      // a provider that rejects chat_template_kwargs gets one clean retry without it
+      if (!res.ok && thinking.chat_template_kwargs && (res.status === 400 || res.status === 422)) {
+        delete payload.chat_template_kwargs;
+        res = await fetch(url, { method: 'POST', headers, signal: ctrl.signal, body: JSON.stringify(payload) });
+        text = await res.text(); data = parseChatJSON(text);
+      }
       if (!res.ok) throw new Error((data?.error?.message || text || ('HTTP ' + res.status)).slice(0, 140));
-      const out = data?.choices?.[0]?.message?.content;
+      const msg = data?.choices?.[0]?.message || {};
+      let out = msg.content;
+      // reasoning-capable models may put the answer in reasoning_content when content is empty: take its last non-empty line
+      if (!out && msg.reasoning_content) { const lines = String(msg.reasoning_content).split(/\n+/).map(x => x.trim()).filter(Boolean); out = lines[lines.length - 1]; }
       if (!out) throw new Error('empty reply');
       this.lastLatency = Math.round(performance.now() - t0); this.okCount++; this.status = 'online'; this.lastError = '';
       job.resolve(String(out).trim());
@@ -168,11 +211,10 @@ const AI = {
   async test() {
     this.status = 'checking'; this.emit();
     try {
-      const base = this.cfg.endpoint.replace(/\/+$/, '');
       const headers = this.cfg.key ? { Authorization: 'Bearer ' + this.cfg.key } : {};
-      const r = await fetch(base + '/models', { headers, signal: AbortSignal.timeout(6000) });
+      const r = await fetch(apiUrl(this.cfg.endpoint, '/models', this.cfg.key), { headers, signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error('models HTTP ' + r.status);
-      const out = await this.ask([{ role: 'user', content: 'ตอบแค่คำว่า พร้อม' }], { maxTokens: 8, timeout: 12000, priority: 9 });
+      const out = await this.ask([{ role: 'user', content: 'ตอบแค่คำว่า พร้อม' }], { maxTokens: 40, timeout: 25000, priority: 9 });
       return out ? { ok: true, reply: out } : { ok: false, error: this.lastError || 'chat failed (key หรือผู้ให้บริการ?))' };
     } catch (e) { this.status = 'fallback'; this.lastError = e.message || String(e); this.emit(); return { ok: false, error: this.lastError }; }
   },
@@ -313,7 +355,9 @@ export function startBots62(opts) {
   const catalogCache = new Map();
   async function catalog(zone) {
     if (catalogCache.has(zone)) return catalogCache.get(zone);
-    const p = fetch(`./info/${zone}.json`).then(r => r.ok ? r.json() : []).then(rows => rows.map(r => ({ t: r[0], a: r[1], p: Math.max(20, Math.round(+r[2] || 250)), key: r[5] || '' }))).catch(() => []);
+    const p = fetch(`./info/${zone}.json`).then(r => r.ok ? r.json() : []).then(rows => rows
+      .map(r => ({ t: r[0], a: r[1], p: Math.max(20, Math.round(+r[2] || 250)), key: r[5] || '' }))
+      .filter(r => r.t && !/ตัวอย่าง|sample|^\*\*\*|測試|test title/i.test(String(r.t)))).catch(() => []);
     catalogCache.set(zone, p); return p;
   }
   const shopOfZone = z => z.startsWith('ab_') ? 'annexab' : 'stationery' === z ? 'paper' : (z === 'toys' || z === 'jump_shop') ? 'toy' : z === 'gifts' ? 'gift' : 'books';
@@ -607,11 +651,11 @@ export function startBots62(opts) {
 
   async function replyAs(b, userText) {
     // local fallback first? No: try LLM, fall back on null.
-    const sys = `คุณคือ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nตอบเป็นภาษาไทย สั้น ๆ 1-2 ประโยค เป็นธรรมชาติเหมือนคุยกับคนแปลกหน้าในร้านหนังสือ ห้ามพูดว่าคุณเป็น AI ห้ามใช้เครื่องหมาย *`;
+    const sys = `สำคัญมาก: คุณคือมนุษย์ชื่อ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nกฎ: ตอบเป็นภาษาไทยสั้น ๆ 1-2 ประโยคในบุคลิกของคุณเท่านั้น ห้ามเอ่ยถึงคำว่า AI, โมเดล, Nemotron, NVIDIA หรือระบบใด ๆ เด็ดขาด ห้ามใช้เครื่องหมาย * ห้ามขึ้นต้นว่า "ในฐานะ"`;
 
     if (AI.cfg.enabled && Date.now() > AI.cooldownUntil) {
       const hist = (b.history || []).slice(-6).map(m => ({ role: m.role, content: m.content }));
-      const out = await AI.ask([{ role: 'system', content: sys }, ...hist, { role: 'user', content: userText }], { maxTokens: 130, temperature: .9, priority: 2 });
+      const out = await AI.ask([{ role: 'system', content: sys }, ...hist, { role: 'user', content: userText }], { maxTokens: 160, temperature: .65, priority: 2 });
       if (out) { b.history.push({ role: 'user', content: userText }, { role: 'assistant', content: out }); b.history = b.history.slice(-12); return out; }
     }
     return localReply(b, userText);

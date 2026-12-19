@@ -13,13 +13,16 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 
 # gather bounds
-objs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+for _o in bpy.context.scene.objects:
+    if _o.name.startswith('Icosphere'): _o.hide_render = True   # glTF importer bone-shape helper
+objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.name.startswith('Icosphere')]
 mn = Vector((1e9, 1e9, 1e9)); mx = Vector((-1e9, -1e9, -1e9))
+from mathutils import Vector as _V
 for o in objs:
-    o.rotation_euler.z += 0  # keep
-    for c in o.bound_box:
-        w = o.matrix_world @ Vector(c)
-        mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
+    mw = o.matrix_world
+    for v in o.data.vertices:
+        w = mw @ v.co
+        mn = _V(map(min, mn, w)); mx = _V(map(max, mx, w))
 print('BOUNDS', tuple(round(v, 3) for v in mn), tuple(round(v, 3) for v in mx))
 h = mx.z - mn.z
 cz = (mn.z + mx.z) / 2

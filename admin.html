@@ -238,8 +238,8 @@
           <h2>สมองลูกค้า · 9router</h2>
           <div class="form">
             <p class="hint">ลูกค้า AI ใช้โมเดลเบาผ่าน 9router (OpenAI-compatible) เพื่อตัดสินใจว่าจะซื้ออะไร ทำอะไรต่อ และคุยกับผู้เล่น ตั้งค่าที่นี่แล้วบันทึก — หน้าร้านที่เปิดอยู่จะรับค่าใหม่ทันที ค่าถูกเก็บใน localStorage ของเบราว์เซอร์นี้เท่านั้น</p>
-            <label>Endpoint<input id="ai-end" placeholder="http://localhost:20128/v1"></label>
-            <label>API Key<input id="ai-key" type="password" placeholder="คีย์จาก Dashboard → API Keys"></label>
+            <label>Endpoint<input id="ai-end" placeholder="https://…trycloudflare.com/v1"></label>
+            <label>API Key<input id="ai-key" type="password" placeholder="Default Key จาก 9Router (หน้า Endpoint & Key)"></label>
             <label>Model<input id="ai-model" placeholder="nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"></label>
             <label class="chk"><input type="checkbox" id="ai-en"> เปิดใช้ AI คิดและคุย (ปิด = ใช้สมองจำลองตามบุคลิก)</label>
             <div class="row"><button class="btn gold" id="ai-save">บันทึกและส่งไปหน้าร้าน</button><button class="btn" id="ai-test">ทดสอบเชื่อมต่อ</button><span id="ai-res" class="hint"></span></div>
@@ -280,7 +280,7 @@ const floorOf = fy => fy < -8 ? 2 : fy < -3 ? 1 : 0;
 
 /* ---------------------------------------------------------------- AI / bots live feed */
 let botsFeed = { bots: [], totals: null, ai: null, at: 0 };
-const AI_KEY = 'bots62.ai', AI_DEF = { endpoint: 'http://localhost:20128/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
+const AI_KEY = 'bots62.ai', AI_DEF = { endpoint: 'https://yellow-edward-alerts-murphy.trycloudflare.com/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
 const aiCfg = () => { let s = null; try { s = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); } catch {} return { ...AI_DEF, ...(s || {}) }; };
 const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('bots62') : null;
 if (bc) bc.onmessage = ev => { const m = ev.data || {}; if (m.t === 'state') { botsFeed = { bots: m.bots || [], totals: m.totals || null, ai: m.ai || null, at: Date.now() }; renderAll(); } };
@@ -440,14 +440,20 @@ function drawMap() {
 /* ---------------------------------------------------------------- settings */
 function fillAI() { const c = aiCfg(); $('ai-end').value = c.endpoint; $('ai-key').value = c.key; $('ai-model').value = c.model; $('ai-en').checked = !!c.enabled; }
 $('ai-save').onclick = () => { const cfg = { endpoint: $('ai-end').value.trim() || AI_DEF.endpoint, key: $('ai-key').value.trim(), model: $('ai-model').value.trim() || AI_DEF.model, enabled: $('ai-en').checked }; localStorage.setItem(AI_KEY, JSON.stringify(cfg)); if (bc) bc.postMessage({ t: 'config', cfg }); $('ai-res').textContent = '✓ บันทึกและส่งไปหน้าร้านแล้ว'; toast('บันทึกค่า AI แล้ว'); };
+function apiUrl(endpoint, path, key) {
+  const raw = String(endpoint || ''); const i = raw.indexOf('?');
+  const base = (i < 0 ? raw : raw.slice(0, i)).replace(/\/+$/, ''); const q = new URLSearchParams(i < 0 ? '' : raw.slice(i + 1));
+  if (key && !q.has('key')) q.set('key', key); const qs = q.toString(); return base + path + (qs ? '?' + qs : '');
+}
 $('ai-test').onclick = async () => {
-  const cfg = aiCfg(); const base = cfg.endpoint.replace(/\/+$/, ''); $('ai-res').textContent = 'กำลังทดสอบ…';
+  const cfg = aiCfg(); $('ai-res').textContent = 'กำลังทดสอบ…';
   try {
-    const h = cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}; const r = await fetch(base + '/models', { headers: h, signal: AbortSignal.timeout(6000) });
+    const h = cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}; const r = await fetch(apiUrl(cfg.endpoint, '/models', cfg.key), { headers: h, signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error('models HTTP ' + r.status);
     const t0 = performance.now();
-    const res = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: 'ตอบแค่คำว่า พร้อม' }], max_tokens: 8, temperature: 0 }) });
-    const data = await res.json().catch(() => null);
+    const res = await fetch(apiUrl(cfg.endpoint, '/chat/completions', cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: 'ตอบแค่คำว่า พร้อม' }], max_tokens: 40, temperature: 0, ...(/nemotron/i.test(cfg.model) ? { chat_template_kwargs: { thinking: false } } : {}) }) });
+    const rawTxt = await res.text(); let data = null;
+    try { data = JSON.parse(rawTxt.replace(/data:\s*\[DONE\]\s*$/i, '').trim()); } catch { const s0 = rawTxt.indexOf('{'), s1 = rawTxt.lastIndexOf('}'); try { data = JSON.parse(rawTxt.slice(s0, s1 + 1)); } catch {} }
     if (!res.ok) throw new Error(data?.error?.message || ('HTTP ' + res.status));
     $('ai-res').textContent = `✓ เชื่อมต่อได้ (${Math.round(performance.now() - t0)} ms): ${String(data?.choices?.[0]?.message?.content || '').slice(0, 40)}`; toast('9router พร้อมใช้งาน');
   } catch (e) { $('ai-res').textContent = '✗ ' + (e?.name === 'TimeoutError' ? 'หมดเวลารอ' : (e.message || e)); toast('ทดสอบไม่สำเร็จ'); }
