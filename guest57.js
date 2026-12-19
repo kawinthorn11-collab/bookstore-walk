@@ -34,7 +34,7 @@ export function guest(){
  let look,model,old;
  let bones={}, poseArgs=[0,0,false], modelOffset=new T.Group();
  root.add(modelOffset);
- const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=63').catch(e=>{asset=null;throw e})).then(g=>{
+ const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=65').catch(e=>{asset=null;throw e})).then(g=>{
    model=cloneSkinned(g.scene);
    modelOffset.add(model);
    model.traverse(o=>{
@@ -43,6 +43,8 @@ export function guest(){
          for(const m of [].concat(o.material||[])){
            if(m.name==='Hair'){m.side=T.DoubleSide;m.roughness=.62}
            if(m.name==='Jacket'){m.side=T.DoubleSide;m.roughness=.84}
+           if(m.name==='Skirt'){m.side=T.DoubleSide;m.roughness=.82}
+           if(m.name==='Top'||m.name==='Bottom'){m.side=T.DoubleSide}
          }
        }
        if(/^Portrait/.test(o.name)){
@@ -122,8 +124,16 @@ export function guest(){
    const jacket=new T.Color(Top).lerp(botC,.38).multiplyScalar(.72).getHex();
    const hsl={}; topC.getHSL(hsl);
    const trim=new T.Color().setHSL((hsl.h+.52)%1,.46,.58).getHex();
-   const tone={Skin:skins[skin],Hair:hair[Math.floor(cut/10)],Top,Bottom,Shoe,Jacket:jacket,Trim:trim};
+   const skirtCol=new T.Color().setHSL((hsl.h+.06)%1,.28,.72).getHex();
+   const tone={Skin:skins[skin],Hair:hair[Math.floor(cut/10)],Top,Bottom,Shoe,Jacket:jacket,Trim:trim,Skirt:skirtCol};
    model.traverse(o=>{
+     const base=(o.name||'').replace(/_\d+$/,'');
+     const sw=/^Sweep(\d+)/.exec(base);
+     if(sw)o.visible=(+sw[1])===variant;
+     if(base==='Bun')o.visible=[2,5,8].includes(variant);
+     if(base==='Long')o.visible=[1,3,6,7,9].includes(variant);
+     if(base==='Skirt')o.visible=[2,5,8].includes(variant);
+     if(base==='Jacket')o.visible=![8,9].includes(variant);
      if(!(o.isMesh||o.isSkinnedMesh))return;
      const mats=[].concat(o.material||[]);
      for(const m of mats){const key=m.name;if(key in tone)m.color.setHex(tone[key]);}
@@ -138,11 +148,6 @@ export function guest(){
        }
        attr.needsUpdate=true; o.geometry.computeVertexNormals();
      }
-     const sw=/^Sweep(\d+)/.exec(o.name);
-     if(sw)o.visible=(+sw[1])===variant;
-     if(o.name==='Bun')o.visible=[2,5,8].includes(variant);
-     if(o.name==='Long')o.visible=[1,3,6,7,9].includes(variant);
-     if(o.name==='Skirt')o.visible=[2,5,8].includes(variant);
    });
  }
  function walk(t,speed,hold=false){applyPose(t,speed,hold);}

@@ -32,7 +32,7 @@ for key, h, rough in [('Skin', 'e0a583', .48), ('Lip', 'b96257', .5), ('Hair', '
                       ('Top', '3f7a70', .74), ('Bottom', '2a3d5c', .78), ('Shoe', 'f2ece2', .5), ('Sole', 'e6dfd2', .55),
                       ('Leather', '4a3126', .42), ('Bronze', 'ca9759', .26), ('Pearl', 'f0e6d6', .35),
                       ('Sock', 'f4efe6', .8), ('Denim', '31496b', .82), ('Thread', 'c8b48a', .7),
-                      ('Jacket', '3b5560', .82), ('Trim', 'd6a650', .55)]:
+                      ('Jacket', '3b5560', .82), ('Trim', 'd6a650', .55), ('Skirt', '6f86a8', .8)]:
     if key == 'Bronze': mat(key, h, rough, metal=.8)
     elif key == 'Trim': mat(key, h, rough, metal=.25)
     else: mat(key, h, rough)
@@ -262,43 +262,7 @@ def shade(x, y, z):
     return (max(.05, sh * (1 - .20 * lip)), max(.024, sh * (1 - .72 * lip - .16 * cheek)), max(.022, sh * (1 - .46 * lip - .09 * cheek)))
 colorfield(portrait, shade)
 
-# ---------------------------------------------------------------- garments
-# Shirt (soft cotton tee with a relaxed drape, slightly raised hem and gentle chest shape)
-loft('Jersey', 'Top', [
-    (.835, 0, .004, .203, .140), (.855, 0, .004, .206, .142), (.875, 0, .004, .202, .140),
-    (.92, 0, .004, .191, .135), (.975, 0, .002, .182, .130), (1.03, 0, .002, .178, .128),
-    (1.10, 0, .004, .181, .130), (1.18, 0, .004, .194, .134), (1.25, 0, .002, .208, .133),
-    (1.31, 0, -.002, .220, .130), (1.36, 0, -.006, .231, .126), (1.405, 0, -.008, .228, .119),
-    (1.43, 0, -.010, .212, .112), (1.452, 0, -.012, .152, .102), (1.470, 0, -.014, .096, .092),
-    (1.484, 0, -.016, .074, .082),
-], k=56, sub=4, amp=.0022)
-# Neck opening trim (ribbed collar band)
-loft('Collar', 'Top', [(1.462, 0, -.016, .082, .088), (1.472, 0, -.0165, .079, .086), (1.484, 0, -.017, .077, .084), (1.492, 0, -.017, .075, .082)], k=40, sub=2, amp=.0005, cap=False)
-
-# Short sleeves built horizontally then dropped onto the shoulders (T-pose -> A-pose)
-for s, j in ((-1, 0), (1, 1)):
-    tube_arm('Sleeve' + str(j), 'Top', [
-        (.196, 0, 1.386, .050, .058), (.224, -.002, 1.383, .058, .066), (.258, -.004, 1.377, .060, .068),
-        (.300, -.006, 1.370, .056, .064), (.335, -.008, 1.362, .053, .060), (.356, -.008, 1.357, .054, .061),
-    ], s, k=40, sub=3, amp=.0014)
-    # cuff band
-    tube_arm('SleeveCuff' + str(j), 'Top', [
-        (.350, -.008, 1.359, .055, .062), (.358, -.008, 1.357, .056, .063), (.366, -.008, 1.355, .053, .060),
-    ], s, k=40, sub=1)
-
-# Folded pointed collar: two soft triangular wings lying on the shirt front
-def collar_wing(side, sign):
-    pts = [(0.0, .094, 1.486), (.066 * side, .066, 1.470), (.124 * side, .080, 1.408),
-           (.070 * side, .132, 1.372), (.020 * side, .132, 1.430)]
-    back = [(x, y - .007, z + .003) for x, y, z in pts]
-    if side > 0:
-        faces = [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5), (0, 5, 6, 1), (1, 6, 7, 2), (2, 7, 8, 3), (3, 8, 9, 4), (4, 9, 5, 0)]
-    else:
-        faces = [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9), (0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8), (4, 0, 5, 9)]
-    return mesh('Collar' + sign, 'Top', pts + back, faces)
-collar_wing(-1, 'L'); collar_wing(1, 'R')
-
-# Open-front cardigan/jacket layer (material Jacket, recoloured in the browser) — partial rings leaving the front open
+# ---------------------------------------------------------------- garments (worn layers: shirt tucked in, cardigan on top, belt over skirt/trousers)
 def partial_loft(n, m, rings, k=44, sub=3, gap=.36, amp=0.0):
     R = [tuple(r) for r in rings]; dense = []
     for i in range(len(R) - 1):
@@ -318,58 +282,118 @@ def partial_loft(n, m, rings, k=44, sub=3, gap=.36, amp=0.0):
             u = j * cols + i; t = u + 1
             f.append((u, t, t + cols, u + cols))
     return mesh(n, m, v, f)
-partial_loft('Jacket', 'Jacket', [
-    (.775, 0, -.002, .222, .155), (.80, 0, 0, .224, .157), (.86, 0, .004, .217, .153),
-    (.93, 0, .004, .207, .146), (1.00, 0, .004, .197, .141), (1.08, 0, .006, .194, .141),
-    (1.16, 0, .006, .204, .144), (1.25, 0, .004, .220, .143), (1.32, 0, 0, .233, .139),
-    (1.38, 0, -.004, .243, .134), (1.43, 0, -.008, .234, .123), (1.455, 0, -.010, .150, .105),
-], k=48, sub=3, gap=.30, amp=.0035)
-for z in [1.36, 1.25, 1.14, 1.03, .92, .82]:
-    yf = (.146 if z < 1.10 else .143) - .004
-    oval('JButton', 'Pearl', -.045, yf, z, .0052, .003, .0052, 12, 8)
-for side in (-1, 1):
-    edge = []
-    for z, w, d in [(1.45, .150, .105), (1.38, .243, .134), (1.25, .220, .143), (1.08, .194, .141), (.86, .217, .153), (.78, .222, .155)]:
-        ang = (pi / 2 - .30) if side < 0 else (pi / 2 + .30)
-        edge.append((w * cos(ang), -.002 + d * sin(ang), z))
-    thread('JTrim' + ('L' if side < 0 else 'R'), 'Trim', edge, .0032)
 
-# Skirt option (shown for a few hair variants in the browser; sits over the trousers)
-loft('Skirt', 'Bottom', [(.868, 0, -.006, .203, .140), (.84, 0, -.008, .218, .152), (.76, 0, -.010, .236, .166),
-                         (.66, 0, -.012, .258, .184), (.56, 0, -.012, .272, .196), (.50, 0, -.012, .278, .200)],
-     k=56, sub=4, amp=.004, cap=False)
+def band_loft(n, m, rings, half=.09, k=10, sub=3, extra=.004):
+    """Narrow vertical strip down the garment front (button placket)."""
+    R = [tuple(r) for r in rings]; dense = []
+    for i in range(len(R) - 1):
+        for j in range(sub):
+            t = j / sub
+            a = R[max(0, i - 1)]; b = R[i]; c = R[i + 1]; d = R[min(len(R) - 1, i + 2)]
+            dense.append(tuple(catmull(a[q], b[q], c[q], d[q], t) for q in range(5)))
+    dense.append(R[-1])
+    v = []; f = []
+    for rz, cx, cy, w, d in dense:
+        for i in range(k + 1):
+            ang = pi / 2 - half + 2 * half * i / k
+            v.append((cx + (w + extra) * cos(ang), cy + (d + extra) * sin(ang), rz))
+    for j in range(len(dense) - 1):
+        for i in range(k):
+            u = j * (k + 1) + i; t = u + 1
+            f.append((u, t, t + k + 1, u + k + 1))
+    return mesh(n, m, v, f)
 
-# Placket seam and buttons
-thread('Placket', 'Thread', [(0.0, .129 + .002, 1.44), (0.0, .132, 1.30), (0.0, .137, 1.10), (0.0, .130, .90)], .0012)
-for z in [1.385, 1.315, 1.24, 1.165, 1.09, 1.015, .94, .875]:
-    yf = .128 + (.012 if 1.0 < z < 1.42 else 0.0)
-    oval('Snap', 'Pearl', 0, yf, z, .0045, .0028, .0045, 12, 8)
-# chest pocket (thin patch slightly raised)
-pk = box('Top', .075, .133, 1.215, .066, .006, .07, .004); pk.name = 'Pocket'; pk.rotation_euler.x = -.06
+# Shirt: fitted cotton tee, tucked into the waistband (stays on the body, no floating hem)
+loft('Jersey', 'Top', [
+    (.892, 0, .004, .192, .129), (.915, 0, .004, .190, .128), (.96, 0, .002, .184, .127),
+    (1.03, 0, .002, .178, .128), (1.10, 0, .004, .182, .130), (1.18, 0, .004, .194, .134),
+    (1.25, 0, .002, .208, .133), (1.31, 0, -.002, .220, .130), (1.36, 0, -.006, .231, .126),
+    (1.405, 0, -.008, .228, .119), (1.43, 0, -.010, .212, .112), (1.452, 0, -.012, .152, .102),
+    (1.470, 0, -.014, .096, .092), (1.484, 0, -.016, .074, .082),
+], k=56, sub=4, amp=.0014)
+# Ribbed crew-neck band that hugs the neck
+loft('Collar', 'Top', [(1.460, 0, -.015, .081, .088), (1.470, 0, -.0155, .078, .085), (1.482, 0, -.016, .0755, .082), (1.491, 0, -.016, .0735, .080)], k=40, sub=2, amp=.0005, cap=False)
+# Turn-down collar: continues from the neckband, folds over and lies on the shoulders (one continuous band)
+partial_loft('CollarFold', 'Top', [
+    (1.462, 0, -.015, .080, .087), (1.479, 0, -.015, .084, .091), (1.488, 0, -.014, .094, .101),
+    (1.485, 0, -.012, .115, .118), (1.470, 0, -.010, .134, .131), (1.452, 0, -.008, .148, .141),
+    (1.447, 0, -.008, .142, .134),
+], k=44, sub=2, gap=.10, amp=0)
 
-# Pants: pelvis + legs
-loft('PantHip', 'Bottom', [(.868, 0, -.010, .187, .124), (.845, 0, -.012, .192, .128), (.81, 0, -.014, .190, .127),
+# Short shirt sleeves built horizontally then dropped onto the shoulders (T-pose -> A-pose)
+for s, j in ((-1, 0), (1, 1)):
+    tube_arm('Sleeve' + str(j), 'Top', [
+        (.194, 0, 1.384, .048, .056), (.226, -.002, 1.381, .055, .063), (.262, -.004, 1.375, .056, .064),
+        (.308, -.006, 1.367, .052, .061), (.352, -.008, 1.357, .049, .057), (.392, -.010, 1.347, .046, .054),
+        (.414, -.010, 1.341, .046, .054),
+    ], s, k=40, sub=3, amp=.0012)
+    tube_arm('SleeveCuff' + str(j), 'Top', [
+        (.404, -.010, 1.344, .047, .055), (.412, -.010, 1.342, .048, .056), (.421, -.010, 1.339, .044, .051),
+    ], s, k=40, sub=1)
+
+# Closed knit cardigan worn over the shirt: hip length, crew neck, long sleeves, button placket, ribbed hem & cuffs
+JACKET_RINGS = [
+    (.900, 0, .004, .204, .139), (.925, 0, .004, .207, .141), (.97, 0, .002, .199, .138),
+    (1.03, 0, .002, .192, .137), (1.10, 0, .004, .195, .139), (1.18, 0, .004, .207, .143),
+    (1.25, 0, .002, .221, .142), (1.31, 0, -.002, .233, .139), (1.36, 0, -.006, .244, .134),
+    (1.405, 0, -.008, .234, .124), (1.426, 0, -.010, .218, .116), (1.442, 0, -.011, .168, .103),
+    (1.447, 0, -.012, .118, .095),
+]
+loft('Jacket', 'Jacket', JACKET_RINGS, k=56, sub=4, amp=.0016)
+loft('JacketHem', 'Jacket', [(.894, 0, .004, .205, .140), (.903, 0, .004, .208, .143), (.921, 0, .004, .207, .142)], k=48, sub=2, amp=.0006, cap=False)
+band_loft('JacketPlacket', 'Jacket', JACKET_RINGS[1:], half=.085, k=8, sub=3, extra=.004)
+placket_y = {}
+for z, cy, d in [(1.36, -.006, .134), (1.26, .002, .142), (1.16, .004, .143), (1.06, .002, .138), (.96, .002, .138)]:
+    oval('JacketButton', 'Pearl', 0, cy + d + .008, z, .0054, .0032, .0054, 14, 9)
+for s, j in ((-1, 0), (1, 1)):
+    tube_arm('JacketSleeve' + str(j), 'Jacket', [
+        (.180, 0, 1.382, .052, .062), (.214, -.002, 1.380, .060, .070), (.252, -.004, 1.374, .061, .071),
+        (.300, -.006, 1.366, .057, .067), (.348, -.008, 1.356, .053, .062), (.386, -.010, 1.347, .049, .057),
+        (.400, -.010, 1.343, .050, .058),
+    ], s, k=40, sub=3, amp=.0011)
+    tube_arm('JacketCuff' + str(j), 'Jacket', [
+        (.392, -.010, 1.345, .052, .060), (.400, -.010, 1.343, .052, .060), (.410, -.010, 1.340, .047, .055),
+    ], s, k=40, sub=1)
+
+# Shirt back yoke / nape band that closes the neckline behind the collar so no skin shows through a gap
+loft('NapeBand', 'Top', [(1.418, 0, -.006, .124, .110), (1.438, 0, -.008, .109, .101), (1.462, 0, -.012, .089, .093), (1.480, 0, -.014, .080, .088)], k=36, sub=2, cap=False)
+# Shirt button placket + snap buttons (visible when the cardigan variant is off)
+thread('Placket', 'Thread', [(0.0, .112, 1.442), (0.0, .128, 1.30), (0.0, .135, 1.12), (0.0, .131, .93)], .0011)
+for z, yf in [(1.405, .113), (1.34, .123), (1.27, .131), (1.20, .136), (1.13, .136), (1.06, .136), (.99, .132), (.925, .130)]:
+    oval('Snap', 'Pearl', 0, yf, z, .0042, .0026, .0042, 12, 8)
+
+# Trousers: fitted legs, waistband under the belt, cuffs, seams, belt loops
+loft('PantHip', 'Bottom', [(.872, 0, -.008, .186, .123), (.845, 0, -.012, .192, .128), (.81, 0, -.014, .190, .127),
                           (.78, 0, -.016, .184, .122), (.755, 0, -.018, .172, .112)], k=56, sub=3, amp=.0012)
 for s, j in ((-1, 0), (1, 1)):
     loft('Pant' + str(j), 'Bottom', [
-        (.842, s * .080, -.010, .094, .104), (.80, s * .082, -.010, .095, .106), (.74, s * .084, -.010, .092, .104),
+        (.842, s * .080, -.008, .094, .104), (.80, s * .082, -.010, .095, .106), (.74, s * .084, -.010, .092, .104),
         (.66, s * .086, -.010, .088, .100), (.56, s * .088, -.010, .082, .094), (.48, s * .090, -.010, .076, .088),
         (.44, s * .092, -.012, .073, .085), (.40, s * .093, -.012, .072, .083), (.34, s * .094, -.014, .068, .080),
         (.28, s * .096, -.016, .062, .074), (.22, s * .097, -.018, .056, .068), (.16, s * .098, -.018, .051, .063),
         (.115, s * .098, -.018, .048, .059), (.095, s * .098, -.018, .046, .057),
     ], k=40, sub=4, amp=.0012)
-    # hem cuff ring
     loft('PantHem' + str(j), 'Bottom', [(.092, s * .098, -.018, .049, .060), (.104, s * .098, -.018, .050, .061), (.112, s * .098, -.018, .048, .059)], k=32, sub=1, cap=False)
-    # side seam
     thread('Seam' + str(j), 'Thread', [(s * .168, -.010, .845), (s * .166, -.012, .44), (s * .146, -.018, .10)], .0009)
+# belt loops sewn onto the waistband
+for k, ang in enumerate([.42, 1.08, 2.05, 2.62, 3.92, 5.28]):
+    lx = .2105 * cos(ang); ly = .002 + .1435 * sin(ang)
+    lp = box('Bottom', lx, ly, .885, .017, .010, .052, .0035); lp.name = 'Loop' + str(k); lp.rotation_euler.z = ang
 
-# Waist belt: thin leather band that hugs the hip line, small bronze buckle
-loft('Belt', 'Leather', [(.835, 0, .002, .204, .144), (.845, 0, .002, .206, .146), (.862, 0, .002, .205, .145), (.870, 0, .002, .202, .142)], k=56, sub=2, cap=False)
-bkl = box('Bronze', 0, .142, .853, .042, .012, .03, .005); bkl.name = 'BeltBuckle'
+# Skirt (separate skinned mesh, shown for a few variants): A-line, waistband tucked under the belt, hem band
+loft('Skirt', 'Skirt', [
+    (.905, 0, -.002, .194, .127), (.888, 0, -.002, .196, .129), (.862, 0, -.004, .203, .136),
+    (.82, 0, -.006, .218, .148), (.74, 0, -.008, .240, .168), (.64, 0, -.008, .258, .184),
+    (.54, 0, -.008, .272, .196), (.47, 0, -.008, .278, .201),
+], k=56, sub=4, amp=.0028, cap=False)
+loft('SkirtHem', 'Trim', [(.482, 0, -.008, .279, .202), (.470, 0, -.008, .280, .203), (.456, 0, -.008, .278, .201)], k=48, sub=1, cap=False)
 
-# Ankle socks + new sneakers
+# Waist belt sits over the skirt/trouser waistband with a bronze buckle at the front
+loft('Belt', 'Leather', [(.868, 0, .002, .203, .136), (.876, 0, .002, .207, .140), (.892, 0, .002, .208, .141), (.902, 0, .002, .204, .138)], k=56, sub=2, cap=False)
+bkl = box('Bronze', 0, .145, .885, .044, .013, .030, .005); bkl.name = 'BeltBuckle'
+
+# Sneakers: sole, last, toe cap, heel counter, tongue, laces, heel tab
 for s, j in ((-1, 0), (1, 1)):
-    # sneaker last: heel at -.105, toe at .175
     sweep_y('SoleBase' + str(j), 'Sole', [
         (-.108, s * .098, .002, .030, .034), (-.100, s * .098, .0, .032, .046), (-.06, s * .098, 0, .033, .051),
         (.0, s * .098, 0, .033, .053), (.06, s * .098, 0, .031, .053), (.11, s * .098, .004, .030, .050),
@@ -380,15 +404,13 @@ for s, j in ((-1, 0), (1, 1)):
         (.0, s * .098, .033, .083, .052), (.055, s * .098, .032, .074, .052), (.10, s * .098, .031, .064, .050),
         (.135, s * .098, .028, .054, .045), (.155, s * .098, .024, .044, .036), (.165, s * .098, .020, .034, .018),
     ], k=32, sub=3)
-    # toe cap + heel counter + tongue + laces
     toe = oval('SoleToe' + str(j), 'Sole', s * .098, .150, .040, .040, .028, .018, 20); toe.rotation_euler.x = .12
     heel = oval('SoleHeel' + str(j), 'Shoe', s * .098, -.080, .055, .044, .034, .040, 20)
+    tab = oval('SoleTab' + str(j), 'Trim', s * .098, -.1055, .070, .020, .009, .020, 16, 10)
     tongue = box('Sole', s * .098, .024, .096, .052, .018, .052, .008); tongue.name = 'SoleTongue' + str(j); tongue.rotation_euler.x = .42
     for k in range(4):
         lc = box('Sole', s * .098, .038 + k * .019, .092 - k * .006, .054, .005, .004, .0018)
         lc.name = 'SoleLace' + str(k) + '_' + str(j); lc.rotation_euler.x = .30
-    stp = box('Trim', s * .150, .030, .058, .006, .105, .020, .004)
-    stp.name = 'Stripe' + str(j); stp.rotation_euler.x = .05
 
 # ---------------------------------------------------------------- hair
 # Scalp cap: an ellipsoid shell over the skull, cut away around the face so the hairline sits above the brow
@@ -541,23 +563,26 @@ def join_into(target, parts):
 join_into('HairBase', ['HairCap', 'Crown', 'Nape', 'Temple', 'Temple.001', 'BrowL', 'BrowR', 'LashL', 'LashR'])
 join_into('Iris', ['Iris.001']); join_into('Pupil', ['Pupil.001']); join_into('Light', ['Light.001'])
 join_into('Eyes', ['Iris', 'Pupil', 'Light'])
-join_into('Jersey', ['Collar', 'Pocket', 'CollarL', 'CollarR'])
+join_into('Jersey', ['Collar', 'CollarFold', 'NapeBand'])
 join_into('Sleeve0', ['SleeveCuff0']); join_into('Sleeve1', ['SleeveCuff1'])
 join_into('Wrist0', ['Palm0']); join_into('Wrist1', ['Palm1'])
 join_into('Pant0', ['PantHem0']); join_into('Pant1', ['PantHem1'])
 for j in (0, 1):
-    parts = [o.name for o in bpy.data.objects if o.name.startswith(('SoleHeel', 'SoleToe', 'SoleTongue')) and o.name.endswith(str(j))]
+    parts = [o.name for o in bpy.data.objects if o.name.startswith(('SoleHeel', 'SoleToe', 'SoleTongue', 'SoleTab')) and o.name.endswith(str(j))]
     parts += [o.name for o in bpy.data.objects if o.name.startswith('SoleLace') and o.name.endswith('_' + str(j))]
     join_into('Sole' + str(j), parts)
 snaps = sorted(o.name for o in bpy.data.objects if o.name.startswith('Snap'))
 join_into('Snaps', snaps)
 join_into('Seams', ['Seam0', 'Seam1'])
-jbtns = sorted(o.name for o in bpy.data.objects if o.name.startswith('JButton'))
-join_into('JButtons', jbtns)
-join_into('JT', ['JTrimL', 'JTrimR'])
+loops = sorted(o.name for o in bpy.data.objects if o.name.startswith('Loop'))
+join_into('Loops', loops)
+join_into('Skirt', ['SkirtHem'])
+# cardigan is its own skinned mesh so it can be hidden on shirt-only variants
+jkparts = sorted(o.name for o in bpy.data.objects if o.name.startswith('Jacket') and o.name != 'Jacket')
+join_into('Jacket', jkparts)
 
 body_parts = ['Sleeve0', 'Sleeve1', 'Wrist0', 'Wrist1', 'Pant0', 'Pant1', 'PantHip', 'Belt', 'BeltBuckle', 'Snaps', 'Seams',
-              'Placket', 'Sole0', 'Sole1', 'SoleBase0', 'SoleBase1', 'Jacket', 'JButtons', 'JT', 'Stripe0', 'Stripe1']
+              'Placket', 'Sole0', 'Sole1', 'SoleBase0', 'SoleBase1', 'Loops']
 join_into('Jersey', body_parts)
 bpy.data.objects['Jersey'].name = 'Body'
 
@@ -682,7 +707,9 @@ def lerp_dict(a, b, t):
 
 def weight_object(o):
     nm = o.name; sfx = '.L' if nm.endswith('0') else '.R'
-    if nm in ('Jersey', 'Collar', 'Pocket', 'Placket', 'Snaps', 'Seams', 'Jacket', 'JT') or nm.startswith('JButton') or nm.startswith('Collar'):
+    if nm.startswith('JacketSleeve') or nm.startswith('JacketCuff'):
+        fn = lambda co: {'upperarm' + sfx: 1}
+    elif nm.startswith('Jacket') or nm in ('Jersey', 'Collar', 'Pocket', 'Placket', 'Snaps', 'Seams', 'NapeBand') or nm.startswith('Collar'):
         fn = lambda co: torso_w(co.z)
     elif nm.startswith('Sleeve'):
         fn = lambda co: {'upperarm' + sfx: 1}
@@ -690,14 +717,12 @@ def weight_object(o):
         fn = lambda co: ({'forearm' + sfx: 1} if co.z > 1.075 else ({'hand' + sfx: 1} if co.z < 1.03 else {'forearm' + sfx: smooth((co.z - 1.03) / .045), 'hand' + sfx: 1 - smooth((co.z - 1.03) / .045)}))
     elif nm.startswith('Pant') and nm in ('Pant0', 'Pant1'):
         fn = lambda co: leg_w(co.z, sfx) or {'shin' + sfx: 1}
-    elif nm in ('PantHip', 'Belt', 'BeltBuckle'):
+    elif nm in ('PantHip', 'Belt', 'BeltBuckle') or nm.startswith('Loop'):
         fn = lambda co: {'hips': 1}
     elif nm.startswith('Skirt'):
-        fn = lambda co: {'hips': .72, 'thigh.L' if co.x > 0 else 'thigh.R': .28}
+        fn = lambda co: ({'hips': 1} if co.z > .84 else {'hips': .70, 'thigh.L' if co.x > 0 else 'thigh.R': .30})
     elif nm.startswith('Sole') or nm.startswith('SoleBase'):
         fn = lambda co: ({'foot' + sfx: 1 - smooth((abs(co.y) - .075) / .055) * (1 if co.y > 0 else 0), 'toe' + sfx: smooth((abs(co.y) - .075) / .055) * (1 if co.y > 0 else 0)})
-    elif nm.startswith('Stripe'):
-        fn = lambda co: ({'foot' + sfx: 1})
     elif nm == 'Portrait':
         fn = lambda co: ({'neck': 1} if co.z < 1.46 else ({'head': 1} if co.z > 1.53 else {'neck': 1 - smooth((co.z - 1.46) / .07), 'head': smooth((co.z - 1.46) / .07)}))
     else:  # HairBase, Sweep0-9, Bun, Long, Eyes

@@ -80,3 +80,14 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - **Motion (`guest57.js` rewritten)**: loads the GLB, clones skinned scenes with a custom skeleton-aware cloner (`cloneSkinned`, re-binds cloned bones), and drives the rig with procedural motion: 24 animated bones — hip sway, spine counter-twist, leg stride, knee flex, ankle/toe roll, opposing arm swing with elbow follow-through, head stabilisation, vertical bob, idle breathing, and a two-handed "hold/read" pose. All existing callers (staff, multiplayer peers, bots, wardrobe preview) keep the same `guest()` API.
 - Renders: `BOTS63-preview-front.png`, `BOTS63-preview-face.png`, `BOTS63-preview-back.png`. Rebuild with `blender -b --factory-startup --python build_guest63.py` (or `bash tools/rebuild_guest63.sh`).
 - Tested in Chromium: 20 bots × 29 skinned mesh primitives × 206 bones, no JS errors, ~31–32 fps; pose bones numerically change per frame while walking and the mesh deforms smoothly.
+
+## V63.1 — garments rebuilt as worn clothing (19 Dec 2026)
+ผู้ใช้ขอให้แก้เสื้อผ้าให้ "สวมใส่ ไม่ใช่เอามาแปะ" — ปรับ `build_guest63.py` + `guest57.js` ทั้งชุด:
+- **เลิกใช้แผงเปิดหน้า/ปีกปกที่แปะทับ**: เปลี่ยนเป็น **cardigan แบบใส่จริง** ปิดลำตัว (loft ต่อเนื่องจากไหล่ถึงชายเอว z≈0.90 มี ease +0.014 เหนือเสื้อเชิ้ต), แขนยาวถึงข้อศอกพร้อม **ribbed cuff** (b/c ต่อเนื่องในชุดเดียว), **placket แถบกระดุมหน้า** + กระดุมมุก 5 เม็ดเรียงบนแถบ, ชายเสื้อ **ribbed hem band** — ชุด cardigan เป็น skinned mesh แยก (`Jacket`) ซ่อนได้ราย variant (ซ่อนเฉพาะ variant 8–9 = ลุคเสื้อเชิ้ตอย่างเดียว)
+- **เสื้อเชิ้ต (Jersey)**: เก็บชายไว้ในewaistband (ไม่ชายล่างลอย), คอ rib band แน่นขึ้น, **ปกเชิ้ตพับลงนอนบนไหล่** (`CollarFold` เป็น partial ring ต่อเนื่องจากคอ), **NapeBand** ปิดช่องท้ายทอย, แขนเสื้อยาวขึ้นถึงข้อศอกพร้อม cuff (สำหรับลุคไม่มี cardigan), เอา **pocket ทรงสี่เหลี่ยมที่ดูเหมือนสติกเกอร์ออก**
+- **กระโปรง**: เปลี่ยนวัสดุเป็น `Skirt` (สีแยกจากกางเกง — โทนอ่อนจากสีเสื้อ), เอว tucked ใต้เข็มขัด, ทรง A-line เนียนขึ้น + **hem band (`Trim`)** — แสดงเฉพาะ variant 2/5/8; กางเกงด้านในเป็นเลgging
+- **เข็มขัด**: ย้ายขึ้นทับ waistband ของกระโปรง/กางเกง (z .868–.902), หัวเข็มขัดทองแดงตรงกลางหน้า, **belt loops** 6 อันเป็นผ้าเดนิมคาดทับเข็มขัด
+- **รองเท้า**: เอาแถบข้างที่แปะทับออก → เพิ่ม **heel tab** (`Trim`) เย็บติดส้น, ยังคง toe cap / heel counter / tongue / laces
+- `guest57.js`: เพิ่ม `Skirt` color map, `DoubleSide` ให้ Top/Bottom/Jacket/Skirt (ปก/ชายกระโปรงบาง), ตรวจจับชื่อ node แบบ base-name (`Jacket_1`, `Skirt_2`, `Skirt` group) เพื่อซ่อน/แสดงทั้ง garment ต่อ variant
+- ตรวจด้วย render 4 มุม (front/side/back/3-4 + face) และใน Chromium: 20 บอท, 31 skinned mesh primitives/บอท, 206 bones, `__errs=[]`, ลุค cardigan+skirt / shirt-only+skirt แสดงผลถูกต้อง — ดู `BOTS63-preview-{front,side,back,face}.png`
+
