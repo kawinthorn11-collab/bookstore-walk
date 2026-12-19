@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=65';
+import { guest } from './guest57.js?v=67';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -157,7 +157,7 @@ const AI = {
     return this.cfg;
   },
   save(patch) {
-    this.cfg = { ...this.cfg, ...patch }; localStorage.setItem(AI_KEY, JSON.stringify(this.cfg));
+    this.cfg = { ...this.cfg, ...patch }; try { localStorage.setItem(AI_KEY, JSON.stringify(this.cfg)); } catch {}
     this.cooldownUntil = 0; this.status = this.cfg.enabled ? 'idle' : 'disabled'; this.emit();
   },
   emit() { const d = this.snapshot(); for (const f of this.listeners) { try { f(d); } catch {} } window.dispatchEvent(new CustomEvent('bots62:ai', { detail: d })); },
@@ -387,7 +387,7 @@ export function startBots62(opts) {
       this.sayT = 0; this.sayObj = null; this.llmCooldown = 0; this.chatted = 0; this.lastActAt = 0;
 
       this.root = new THREE.Group(); this.root.visible = false; scene.add(this.root);
-      this.person = guest(); this.person.dress(this.look); this.root.add(this.person.root);
+      this.person = guest(); try { this.person.ready?.catch?.(() => {}); } catch {} this.person.dress(this.look); this.root.add(this.person.root);
       this.person.ready.catch(() => {});
       this.tag = makeTag(persona.name); this.root.add(this.tag);
       // spawn near an entrance / random spot in the front of the store
@@ -644,19 +644,40 @@ export function startBots62(opts) {
     return best;
   }
   function openChat(b) {
-    if (!b || !ui) return; chatState.bot = b; chatState.open = true; ui.openChat(b);
+    if (!b || !ui) return; chatEpoch++; chatState.bot = b; chatState.open = true; chatState.busy = false; ui.openChat(b); syncDialog();
     b.faceTo(camera.position.x, -camera.position.z, 1);
   }
-  function closeChat() { chatState.open = false; chatState.bot = null; ui?.closeChat(); }
+  function closeChat() { chatState.open = false; chatState.bot = null; ui?.closeChat(); syncDialog(); }
+  // dialogs need the free cursor & frozen walking; release the pointer lock on open and restore it on close
+  let modalOn = false, chatEpoch = 0;
+  function syncDialog() {
+    const anyOpen = !!(ui && (chatState.open || !ui.panel.hidden || !document.getElementById('b62-ai').hidden));
+    if (anyOpen && !modalOn) { modalOn = true; try { window.__storeUi?.suspend?.(); } catch {} setTimeout(() => { if (chatState.open) { try { document.getElementById('b62-input')?.focus({ preventScroll: true }); } catch {} } }, 60); }
+    else if (!anyOpen && modalOn) { modalOn = false; try { window.__storeUi?.resume?.(); } catch {} }
+  }
+  function closeAi() { document.getElementById('b62-ai').hidden = true; syncDialog(); }
+  function closePanel() { if (ui) ui.panel.hidden = true; syncDialog(); }
+  function openPanel() { if (!ui) return; ui.closePanels('panel'); ui.panel.hidden = false; ui.renderList(); syncDialog(); }
+  function openAi() { if (!ui) return; ui.closePanels('ai'); document.getElementById('b62-ai').hidden = false; ui.renderAI(); syncDialog(); }
 
+  function cleanReply(text) {
+    let t = String(text || '').replace(/\*/g, '').trim();
+    t = t.replace(/^ในฐานะ[^\n]{0,90}\n*/, '').trim();
+    t = t.replace(/\s*\n+\s*/g, ' ');
+    if (t.length > 240) {
+      const cut = t.slice(0, 240); const m = cut.match(/^.*[.!?…。！？]/);
+      t = m ? m[0].trim() : cut.slice(0, 210).trim() + '…';
+    }
+    return t;
+  }
   async function replyAs(b, userText) {
     // local fallback first? No: try LLM, fall back on null.
-    const sys = `สำคัญมาก: คุณคือมนุษย์ชื่อ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nกฎ: ตอบเป็นภาษาไทยสั้น ๆ 1-2 ประโยคในบุคลิกของคุณเท่านั้น ห้ามเอ่ยถึงคำว่า AI, โมเดล, Nemotron, NVIDIA หรือระบบใด ๆ เด็ดขาด ห้ามใช้เครื่องหมาย * ห้ามขึ้นต้นว่า "ในฐานะ"`;
+    const sys = `สำคัญมาก: คุณคือมนุษย์ชื่อ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nกฎ: ตอบเป็นภาษาไทยสั้นมาก 1-2 ประโยค ไม่เกิน 180 ตัวอักษร ในบุคลิกของคุณเท่านั้น ห้ามเอ่ยถึงคำว่า AI, โมเดล, Nemotron, NVIDIA หรือระบบใด ๆ เด็ดขาด ห้ามใช้เครื่องหมาย * ห้ามขึ้นต้นว่า "ในฐานะ"`;
 
     if (AI.cfg.enabled && Date.now() > AI.cooldownUntil) {
       const hist = (b.history || []).slice(-6).map(m => ({ role: m.role, content: m.content }));
-      const out = await AI.ask([{ role: 'system', content: sys }, ...hist, { role: 'user', content: userText }], { maxTokens: 160, temperature: .65, priority: 2 });
-      if (out) { b.history.push({ role: 'user', content: userText }, { role: 'assistant', content: out }); b.history = b.history.slice(-12); return out; }
+      const out = await AI.ask([{ role: 'system', content: sys }, ...hist, { role: 'user', content: userText }], { maxTokens: 120, temperature: .65, priority: 6, timeout: 12000 });
+      if (out) { const txt = cleanReply(out); b.history.push({ role: 'user', content: userText }, { role: 'assistant', content: txt }); b.history = b.history.slice(-12); return txt; }
     }
     return localReply(b, userText);
   }
@@ -711,11 +732,12 @@ export function startBots62(opts) {
       openChat(b) {
         $('b62-chat-name').textContent = b.p.name; $('b62-chat-sub').textContent = `${b.p.age} ปี · ${b.p.job}`;
         $('b62-story').querySelector('p').textContent = b.p.story + ' (ชอบ: ' + b.p.likes.map(l => l.startsWith('@') ? (l === '@food' ? 'ศูนย์อาหาร' : 'คาเฟ่') : (ZONE_TH[l] || l)).join(', ') + ')';
-        $('b62-msgs').replaceChildren(); chatState.bot = b; addMsg('bot', pick([`สวัสดี ฉัน${b.p.name}เอง`, `หวัดดี เพิ่งมาเดินร้านนี้เหมือนกัน`]), false);
-        this.chat.hidden = false; $('b62-input').focus();
-        this.renderChips(b); this.closePanels('chat');
+        $('b62-msgs').replaceChildren(); typingEl = null; chatState.bot = b; addMsg('bot', pick([`สวัสดี ฉัน${b.p.name}เอง`, `หวัดดี เพิ่งมาเดินร้านนี้เหมือนกัน`]), false);
+        this.chat.hidden = false; this.renderChips(b); this.closePanels('chat');
+        setSending(false);
+        setTimeout(() => { try { $('b62-input').focus({ preventScroll: true }); } catch {} }, 60);
       },
-      closeChat() { this.chat.hidden = true; chatState.open = false; chatState.bot = null; },
+      closeChat() { this.chat.hidden = true; chatState.open = false; chatState.bot = null; addTyping(false); setSending(false); },
       closePanels(except) {
         if (except !== 'panel') this.panel.hidden = true; if (except !== 'chat') this.chat.hidden = true; if (except !== 'ai') $('b62-ai').hidden = true;
       },
@@ -725,16 +747,22 @@ export function startBots62(opts) {
       },
       renderList() {
         if (this.panel.hidden) return;
-        const near = nearestBot(3.4);
-        const rows = bots.map(b => {
-          const d = b.distanceTo(camera.position.x, camera.position.z);
-          return `<button type="button" class="b62-row" data-bot="${b.id}">
+        const px = camera.position.x, pz = camera.position.z;
+        let sig = '', rows = '';
+        for (const b of bots) {
+          const d = b.distanceTo(px, pz), near = d < 3.5;
+          sig += b.id + '|' + b.state + '|' + b.activity + '|' + b.spend + '|' + b.bought.length + (near ? 'N' : '') + ';';
+          rows += `<button type="button" class="b62-row" data-bot="${b.id}">
             <span class="b62-ava" style="background:${b.look[3] ? '#' + b.look[3].toString(16).padStart(6, '0') : '#888'}"></span>
             <span class="b62-info"><b>${b.p.name} <i>${b.p.age}</i></b><small>${b.p.job}</small><em>${b.activity}</em></span>
-            <span class="b62-right">${d < 3.5 ? '<u>คุยได้</u>' : '฿' + b.spend}</span></button>`;
-        }).join('');
+            <span class="b62-right">${near ? '<u>คุยได้</u>' : '฿' + b.spend}</span></button>`;
+        }
+        const sub = `${bots.length} คนในร้าน · ซื้อแล้ว ${bots.reduce((a, b) => a + b.bought.length, 0)} เล่ม · จ่ายรวม ฿${bots.reduce((a, b) => a + b.spend, 0).toLocaleString()}`;
+        sig += '|' + sub;
+        if (sig === this._listSig) return;
+        this._listSig = sig;
         this.list.innerHTML = rows;
-        $('b62-sub').textContent = `${bots.length} คนในร้าน · ซื้อแล้ว ${bots.reduce((a, b) => a + b.bought.length, 0)} เล่ม · จ่ายรวม ฿${bots.reduce((a, b) => a + b.spend, 0).toLocaleString()}`;
+        $('b62-sub').textContent = sub;
       },
       renderAI() {
         const s = AI.snapshot();
@@ -745,33 +773,60 @@ export function startBots62(opts) {
       },
       renderHud() {
         const s = AI.snapshot(); const dot = { online: '#5be08f', checking: '#ffd76a', fallback: '#ff9f5a', disabled: '#8b8478', idle: '#8b8478' }[s.status] || '#8b8478';
+        const txt = `ลูกค้า ${bots.length} · ${s.status === 'online' ? 'AI 9router' : s.status === 'fallback' ? 'สมองจำลอง' : s.status === 'disabled' ? 'AI ปิด' : 'AI…'}`;
+        if (this._dot === dot && this._hudTxt === txt) return;
+        this._dot = dot; this._hudTxt = txt;
         $('b62-hud').querySelector('.b62-dot').style.background = dot;
-        $('b62-hud-txt').textContent = `ลูกค้า ${bots.length} · ${s.status === 'online' ? 'AI 9router' : s.status === 'fallback' ? 'สมองจำลอง' : s.status === 'disabled' ? 'AI ปิด' : 'AI…'}`;
+        $('b62-hud-txt').textContent = txt;
       },
     };
-    // events
-    const guard = e => e.stopPropagation();
-    for (const id of ['b62-chat', 'b62-ai', 'b62-panel']) { const n = $(id); ['keydown', 'keyup', 'keypress', 'click', 'mousedown', 'touchstart', 'pointerdown'].forEach(ev => n.addEventListener(ev, e => e.stopPropagation())); }
-    el.addEventListener('click', e => {
-      const close = e.target.closest?.('[data-close]')?.dataset.close; if (close) { if (close === 'chat') closeChat(); else if (close === 'ai') $('b62-ai').hidden = true; else if (close === 'panel') $('b62-panel').hidden = true; return; }
-      const chip = e.target.closest?.('[data-chip]'); if (chip) { $('b62-input').value = chip.dataset.chip; sendChat(); return; }
-      const row = e.target.closest?.('[data-bot]'); if (row) { const b = botById(row.dataset.bot); if (b) openChat(b); return; }
-    });
-    $('b62-hud').addEventListener('click', e => { e.stopPropagation(); if (ui.panel.hidden) { ui.closePanels('panel'); ui.panel.hidden = false; ui.renderList(); } else ui.panel.hidden = true; });
+    // events — dialog clicks are handled on the dialog itself (the guard stops them from bubbling past it)
+    const dialogClick = e => {
+      const close = e.target.closest?.('[data-close]')?.dataset.close;
+      if (close) { if (close === 'chat') closeChat(); else if (close === 'ai') closeAi(); else if (close === 'panel') closePanel(); e.stopPropagation(); return; }
+      const chip = e.target.closest?.('[data-chip]'); if (chip) { $('b62-input').value = chip.dataset.chip; sendChat(); e.stopPropagation(); return; }
+      const row = e.target.closest?.('[data-bot]'); if (row) { const b = botById(row.dataset.bot); if (b) openChat(b); e.stopPropagation(); return; }
+      e.stopPropagation();
+    };
+    for (const id of ['b62-chat', 'b62-ai', 'b62-panel']) {
+      const n = $(id);
+      for (const ev of ['keydown', 'keyup', 'keypress', 'click', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'touchstart', 'pointerdown', 'pointerup', 'contextmenu']) {
+        n.addEventListener(ev, ev === 'click' ? dialogClick : (e => e.stopPropagation()), (ev === 'touchstart' || ev === 'pointerdown') ? { passive: true } : false);
+      }
+    }
+    $('b62-hud').addEventListener('click', e => { e.stopPropagation(); if (ui.panel.hidden) openPanel(); else closePanel(); });
     $('b62-talk').addEventListener('click', e => { e.stopPropagation(); const b = nearestBot(3.4); if (b) openChat(b); });
-    $('b62-ai-btn').addEventListener('click', () => { ui.closePanels('ai'); $('b62-ai').hidden = false; ui.renderAI(); });
+    $('b62-ai-btn').addEventListener('click', () => { openAi(); });
     $('b62-ai-save').addEventListener('click', () => { AI.save({ endpoint: $('b62-ai-end').value.trim() || AI_DEFAULTS.endpoint, key: $('b62-ai-key').value.trim(), model: $('b62-ai-model').value.trim() || AI_DEFAULTS.model, enabled: $('b62-ai-en').checked }); $('b62-ai-res').textContent = 'บันทึกแล้ว'; ui.renderAI(); ui.renderHud(); });
     $('b62-ai-test').addEventListener('click', async () => { const save = $('b62-ai-save'); save.click(); $('b62-ai-res').textContent = 'กำลังทดสอบ…'; const r = await AI.test(); $('b62-ai-res').textContent = r.ok ? '✓ เชื่อมต่อได้: ' + r.reply : '✗ ' + (r.error || 'เชื่อมต่อไม่ได้'); ui.renderAI(); ui.renderHud(); });
     $('b62-form').addEventListener('submit', e => { e.preventDefault(); sendChat(); });
+    let typingEl = null;
+    function addTyping(on) {
+      if (!on) { try { typingEl?.remove(); } catch {} typingEl = null; return; }
+      if (typingEl) return;
+      typingEl = document.createElement('div'); typingEl.className = 'b62-msg bot b62-typing'; typingEl.textContent = '…กำลังพิมพ์';
+      const box = $('b62-msgs'); box.append(typingEl); box.scrollTop = box.scrollHeight;
+    }
+    function setSending(on) {
+      const btn = document.querySelector('#b62-form button');
+      if (btn) { btn.disabled = !!on; btn.textContent = on ? '…' : 'ส่ง'; }
+      const box = $('b62-msgs');
+      if (box) addTyping(!!on && chatState.open);
+    }
     async function sendChat() {
-      const b = chatState.bot; const input = $('b62-input'); const txt = input.value.trim(); if (!b || !txt || chatState.busy) return;
-      input.value = ''; addMsg('me', txt); chatState.busy = true;
-      const usedLLM = AI.cfg.enabled && AI.status !== 'fallback' && Date.now() > AI.cooldownUntil;
-      try {
-        const out = await replyAs(b, txt); addMsg('bot', out, true);
+      const b = chatState.bot; const input = $('b62-input'); if (!b || chatState.busy) return;
+      const txt = input.value.trim(); if (!txt) return;
+      const epoch = chatEpoch;
+      input.value = ''; addMsg('me', txt); chatState.busy = true; setSending(true);
+      let out = null;
+      try { out = await Promise.race([replyAs(b, txt), new Promise(r => setTimeout(() => r(null), 24000))]); } catch { out = null; }
+      chatState.busy = false;
+      if (chatState.open && chatState.bot === b && epoch === chatEpoch) {
+        addTyping(false); setSending(false);
+        addMsg('bot', out || localReply(b, txt), true);
         if (ui) ui.renderList();
-      } catch { addMsg('bot', 'ขอโทษนะ ฉันฟังไม่ทันเลย', true); }
-      chatState.busy = false; input.focus();
+        setTimeout(() => { try { $('b62-input').focus({ preventScroll: true }); } catch {} }, 30);
+      } else { addTyping(false); setSending(false); }
     }
     function addMsg(who, text, record) {
       const box = $('b62-msgs'); const m = document.createElement('div'); m.className = 'b62-msg ' + who; m.textContent = text; box.append(m); box.scrollTop = box.scrollHeight;
@@ -809,10 +864,21 @@ export function startBots62(opts) {
   }
   addEventListener('keydown', e => {
     if (e.repeat) return;
-    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-    if (e.code === 'KeyT' && !chatState.open) { const b = nearestBot(3.4); if (b) { e.stopPropagation(); openChat(b); } }
-    if (e.code === 'KeyL' && !chatState.open) { e.stopPropagation(); if (ui.panel.hidden) { ui.closePanels('panel'); ui.panel.hidden = false; ui.renderList(); } else ui.panel.hidden = true; }
-    if (e.code === 'Escape' && chatState.open) closeChat();
+    const t = e.target; const typing = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable));
+    if (chatState.open) {
+      if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); closeChat(); }
+      else if (e.code === 'KeyT' && !typing) { e.preventDefault(); e.stopPropagation(); closeChat(); }
+      return;
+    }
+    if (!ui) return;
+    if (!document.getElementById('b62-ai').hidden) {
+      if (e.code === 'Escape' || (e.code === 'KeyL' && !typing)) { e.preventDefault(); e.stopPropagation(); closeAi(); }
+      return;
+    }
+    if (!ui.panel.hidden && e.code === 'Escape') { e.preventDefault(); closePanel(); return; }
+    if (typing) return;
+    if (e.code === 'KeyT') { const b = nearestBot(3.4); if (b) { e.stopPropagation(); openChat(b); } }
+    if (e.code === 'KeyL') { e.stopPropagation(); if (ui.panel.hidden) openPanel(); else closePanel(); }
   }, true);
 
   /* ------------------------------------------------------------------ boot */
@@ -827,7 +893,7 @@ export function startBots62(opts) {
     for (const b of bots) { try { b.update(dt, now, tSec); } catch (err) { console.error('bot update', err); } }
     // remove out-of-date partner refs
     for (const b of bots) if (b.chatWith && !b.chatWith.alive) { b.chatWith = null; if (b.state === 'chat') { b.setState('walk'); } }
-    publish(now);
+    try { publish(now); } catch (err) { console.error('bots62 publish', err); }
   }
   // chat history sprite is owned by the bot; tab close cleanup
   addEventListener('pagehide', () => { running = false; try { bc?.close(); } catch {} });

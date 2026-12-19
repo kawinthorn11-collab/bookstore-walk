@@ -29,24 +29,28 @@ function cloneSkinned(src){
  return model;
 }
 
+// Materials are shared across every character (keyed by source material + tint) instead of cloned per bot/mesh:
+// 20 skinned customers keep one small material set, less memory churn and far fewer shader state changes at boot.
+const MAT_CACHE=new Map();
+const MAT_TWEAK={Hair:{side:T.DoubleSide,roughness:.62},Jacket:{side:T.DoubleSide,roughness:.84},Skirt:{side:T.DoubleSide,roughness:.82},Top:{side:T.DoubleSide},Bottom:{side:T.DoubleSide}};
+function matFor(src,hex){
+ const key=src.uuid+'|'+(hex??'b');
+ let m=MAT_CACHE.get(key); if(m)return m;
+ m=src.clone();
+ const tw=MAT_TWEAK[src.name]; if(tw)Object.assign(m,tw);
+ if(hex!=null)m.color.setHex(hex);
+ MAT_CACHE.set(key,m); return m;
+}
 export function guest(){
  const root=new T.Group(),swing=[];
  let look,model,old;
  let bones={}, poseArgs=[0,0,false], modelOffset=new T.Group();
  root.add(modelOffset);
- const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=65').catch(e=>{asset=null;throw e})).then(g=>{
+ const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=67').catch(e=>{asset=null;throw e})).then(g=>{
    model=cloneSkinned(g.scene);
    modelOffset.add(model);
    model.traverse(o=>{
      if(o.isMesh||o.isSkinnedMesh){
-       if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
-         for(const m of [].concat(o.material||[])){
-           if(m.name==='Hair'){m.side=T.DoubleSide;m.roughness=.62}
-           if(m.name==='Jacket'){m.side=T.DoubleSide;m.roughness=.84}
-           if(m.name==='Skirt'){m.side=T.DoubleSide;m.roughness=.82}
-           if(m.name==='Top'||m.name==='Bottom'){m.side=T.DoubleSide}
-         }
-       }
        if(/^Portrait/.test(o.name)){
          o.geometry=o.geometry.clone();
          o.userData.rest=o.geometry.attributes.position.array.slice();
@@ -135,8 +139,11 @@ export function guest(){
      if(base==='Skirt')o.visible=[2,5,8].includes(variant);
      if(base==='Jacket')o.visible=![8,9].includes(variant);
      if(!(o.isMesh||o.isSkinnedMesh))return;
-     const mats=[].concat(o.material||[]);
-     for(const m of mats){const key=m.name;if(key in tone)m.color.setHex(tone[key]);}
+     const srcs=o.userData.bm||(o.userData.bm=[].concat(o.material||[]));
+     if(srcs.length){
+       const mapped=srcs.map(sm=>matFor(sm,(sm.name in tone)?tone[sm.name]:null));
+       o.material=Array.isArray(o.material)?mapped:mapped[0];
+     }
      if(/^Portrait/.test(o.name)){
        const attr=o.geometry.attributes.position, src=o.userData.rest; if(!src)return;
        for(let i=0;i<src.length;i+=3){
@@ -150,10 +157,12 @@ export function guest(){
      }
    });
  }
- function walk(t,speed,hold=false){applyPose(t,speed,hold);}
+ function visChain(){let o=root;while(o){if(o.visible===false)return false;o=o.parent;}return true;}
+ function walk(t,speed,hold=false){if(model&&!visChain())return;applyPose(t,speed,hold);}
  function release(){
    if(!model)return;
-   model.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){for(const m of [].concat(o.material||[]))m?.dispose?.();if(o.userData.rest)o.geometry?.dispose?.();}});
+   // materials + geometry are shared/cached across characters, so only drop what this instance cloned
+   model.traverse(o=>{if((o.isMesh||o.isSkinnedMesh)&&o.userData.rest)o.geometry?.dispose?.();});
  }
  return {root,ready,dress,walk,release};
 }

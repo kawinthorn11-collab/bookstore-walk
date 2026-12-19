@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=65';
+import {startBots62} from './bots62.js?v=67';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -1419,7 +1419,7 @@ const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
 addEventListener('keydown', e => {
-  if (storeDialogOpen() || $('start').style.display !== 'none') return;
+  if (window.__uiBusy || storeDialogOpen() || $('start').style.display !== 'none') return;
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) jump();
   if (e.repeat) return;
@@ -1479,7 +1479,7 @@ const enterFull = lockAfter => {
 const toggleFull = lock => { if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } else enterFull(lock); };
 $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
-addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
+addEventListener('keydown', e => { if (window.__uiBusy) return; if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
 $('start').addEventListener('click', e => {
   if (e.target !== $('start') || e.isTrusted) return;
@@ -1502,17 +1502,39 @@ function toggleMouse() {
 function leaveStore() { setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock(); if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
 $('mousebtn').addEventListener('click', e => { e.stopPropagation(); toggleMouse(); });
 $('exitbtn').addEventListener('click', e => { e.stopPropagation(); leaveStore(); });
-renderer.domElement.addEventListener('mousedown', e => { if (mouseMode && e.button === 0) mDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
+renderer.domElement.addEventListener('mousedown', e => { if (!window.__uiBusy && mouseMode && e.button === 0) mDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
 addEventListener('mousemove', e => {
   mNdc = { x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 };
-  if (!mouseMode || !mDrag) return;
+  if (window.__uiBusy || !mouseMode || !mDrag) return;
   const dx = e.clientX - mDrag.x, dy = e.clientY - mDrag.y; mDrag.x = e.clientX; mDrag.y = e.clientY;
   if (held && !held.carry) { if (held.dir > 0) { held.ry += dx * 0.01; held.rx += dy * 0.01; } return; }
   eul.setFromQuaternion(camera.quaternion); eul.y -= dx * 0.004; eul.x = Math.max(-1.45, Math.min(1.45, eul.x - dy * 0.004)); camera.quaternion.setFromEuler(eul); camQ.copy(camera.quaternion);
 });
-addEventListener('mouseup', e => { if (!mouseMode || !mDrag) return; const d = mDrag; mDrag = null; if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) tapPick(mNdc); });
+addEventListener('mouseup', e => { if (window.__uiBusy || !mouseMode || !mDrag) return; const d = mDrag; mDrag = null; if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) tapPick(mNdc); });
+// bridge for in-page dialogs (customer chat / AI settings / roster): free the pointer & freeze walking while open
+let uiWasLocked = false; window.__uiBusy = false;
+window.__storeUi = {
+  suspend() {
+    if (window.__uiBusy) return;
+    window.__uiBusy = true; uiWasLocked = !!(controls.isLocked && !mouseMode);
+    for (const k in keys) keys[k] = false;
+    try { if (controls.isLocked) controls.unlock(); } catch {}
+    try { resetTouch?.(); } catch {}
+  },
+  resume() {
+    const relock = uiWasLocked; window.__uiBusy = false; uiWasLocked = false;
+    try { resetTouch?.(); } catch {}
+    if (TOUCH || document.hidden) return;
+    if (relock && !mouseMode && $('start').style.display === 'none') { try { controls.lock(); } catch {} }
+    // whichever way the browser answers the lock request, never leave the visitor unable to walk
+    setTimeout(() => {
+      if (window.__uiBusy || controls.isLocked || mouseMode) return;
+      if ($('start').style.display === 'none') { try { setMouse(true); } catch {} }
+    }, 420);
+  },
+};
 controls.addEventListener('unlock', () => {
-  if (readerOpen || mouseMode) return;
+  if (window.__uiBusy || readerOpen || mouseMode) return;
   if (held?.carry) carry(false);
   // the browser drops pointer lock while it switches to/from full screen: that is not the visitor leaving, so re-lock on the next click
   if (performance.now() - fsSwitchT < 800 && document.fullscreenElement) { status('คลิกเพื่อเดินต่อ'); $('start').style.display = 'grid'; return; }
@@ -1675,6 +1697,7 @@ const touchPanels = ['search', 'pay', 'menu', 'marks', 'bbcol', 'gacha', 'reader
 const storeDialogOpen = () => $('phone57').open || $('market').open || $('directory').open || $('court-lift').open || $('court-shop').open || $('annex-books').open;
 const touchPanelOpen = () => storeDialogOpen() || touchPanels.some(el => ['block', 'grid'].includes(el.style.display));
 renderer.domElement.addEventListener('pointerdown', e => {
+  if (window.__uiBusy) return;
   if (!touchOn || e.button !== 0 || touchPanelOpen()) return;
   if (e.clientX < innerWidth * 0.42 && joy.id === null) {
     Object.assign(joy, { id: e.pointerId, ox: e.clientX, oy: e.clientY, t: performance.now(), dragged: false });
@@ -2003,7 +2026,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=65';
+import {guest as staff57} from './guest57.js?v=67';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -2977,7 +3000,7 @@ function setGfx(name) {
 const gfxLabel = () => { $('gfx').textContent = `⚙ กราฟิก: ${Q.th}`; };
 const nextGfx = () => setGfx(gfxLevels[(gfxLevels.indexOf(gfxName) + 1) % gfxLevels.length]);
 $('gfx').addEventListener('click', e => { e.stopPropagation(); nextGfx(); });
-addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.repeat && !readerOpen && !storeDialogOpen()) nextGfx(); });
+addEventListener('keydown', e => { if (window.__uiBusy) return; if (e.code === 'KeyG' && !e.repeat && !readerOpen && !storeDialogOpen()) nextGfx(); });
 gfxLabel();
 
 // ---------- background music: 42 music-box pieces; each store, mall floor, the food court, sports and fashion shops have their own playlist ----------
@@ -3113,7 +3136,7 @@ $('scat').addEventListener('change', runSearch);
 for (const id of ['sq', 'scat']) $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') closeSearch(); if (e.code === 'Enter' && sResults[0]) guideTo(sResults[0]); });
 $('search').addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-s]'); if (b) guideTo(sResults[+b.dataset.s]); if (e.target.dataset.x != null) closeSearch(); });
 $('sbtn').addEventListener('click', e => { e.stopPropagation(); openSearch(); });
-addEventListener('keydown', e => { if (e.code === 'Slash' && !e.repeat && !readerOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); openSearch(); } });
+addEventListener('keydown', e => { if (window.__uiBusy) return; if (e.code === 'Slash' && !e.repeat && !readerOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); openSearch(); } });
 // the beacon: a soft glow over the item and a light column above it, seen through shelves and walls
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(120,240,255,.9)'); gr.addColorStop(1, 'rgba(60,200,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
@@ -3307,7 +3330,7 @@ renderer.setAnimationLoop(() => {
     if (joy.id !== null || look.id !== null) resetTouch();
     vel.set(0, 0, 0);
   }
-  if ((controls.isLocked || touchOn || mouseMode) && !touchPaused && (!held || held.carry)) {
+  if (!window.__uiBusy && (controls.isLocked || touchOn || mouseMode) && !touchPaused && (!held || held.carry)) {
     const sprint = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x,joy.y)>.91;
     const sp = crouch ? .83 : sprint ? 4.35 : 1.52;
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;

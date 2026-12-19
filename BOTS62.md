@@ -91,3 +91,17 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - `guest57.js`: เพิ่ม `Skirt` color map, `DoubleSide` ให้ Top/Bottom/Jacket/Skirt (ปก/ชายกระโปรงบาง), ตรวจจับชื่อ node แบบ base-name (`Jacket_1`, `Skirt_2`, `Skirt` group) เพื่อซ่อน/แสดงทั้ง garment ต่อ variant
 - ตรวจด้วย render 4 มุม (front/side/back/3-4 + face) และใน Chromium: 20 บอท, 31 skinned mesh primitives/บอท, 206 bones, `__errs=[]`, ลุค cardigan+skirt / shirt-only+skirt แสดงผลถูกต้อง — ดู `BOTS63-preview-{front,side,back,face}.png`
 
+## V63.2 — แก้บัคคุยกับลูกค้า + เพิ่มความเสถียร/ลื่น (19 Dec 2026)
+**บัค "คุยกับลูกค้าแล้วกดอะไรไม่ได้ ออกไม่ได้" — สาเหตุจริง 3 ข้อ:**
+1. ระหว่างเดินเกมใช้ Pointer Lock (`controls.lock()` ที่ `document.body`) → เปิดแชทแล้วตัวชี้ถูกจับ invisibly กดปุ่ม ✕ / ชิป / ส่ง ไม่ได้ และ Esc ถูก browser ใช้ปลดล็อกก่อนถึง handler.
+2. Handler ปิด/ชิป/รายชื่อเดิมผูกที่ `#bots62-root` (parent) แต่แต่ละ panel เรียก `stopPropagation()` ที่ click → click จาก ✕ / ชิป / แถวบอท ไม่เคยไปถึง handler เลย.
+3. `sendChat()` ไม่มี timeout กันเหนียว: ถ้า request ค้าง `chatState.busy` ค้าง → ส่งข้อความต่อไม่ได้อีก.
+
+**การแก้:** เพิ่มสะพาน `window.__storeUi.suspend()/resume()` ใน `main.js` (ปลด pointer lock + เคลียร์ปุ่มค้าง + ตั้ง `__uiBusy` กันเกมรับ키/เดิน/คลิกยิงของ), เปิด dialog ใดก็ตาม (แชท/แผงรายชื่อ/ตั้งค่า AI) → free cursor & freeze การเดิน, ปิดแล้วคืน pointer lock (ถ้า browser ปฏิเสธจะ fallback เป็นโหมดเมาส์อัตโนมัติใน 420ms — เดิน/คลิกได้ต่อเสมอ), ย้าย handler ปิด/ชิป/แถวบอทมาที่ตัว dialog เอง, เพิ่ม Esc/T ปิด, กันคีย์เกมระหว่างพิมพ์, `sendChat` มี typing indicator + ปุ่ม disabled + Promise.race 24 วิ + finally ปลด busy + chatEpoch กันคำตอบเก่าหลุดเข้าแชทใหม่, `cleanReply()` ตัดข้อความนำ "ในฐานะ…" และจำกัดคำตอบ ~240 ตัวอักษร, prompt สั้นลง (`max_tokens 120`) และ priority ของแชท = 6 (คิวตัดหน้าคำตัดสินของบอท). ทดสอบจริง: เปิดแชท→pointer หลุด, พิมพ์/Enter ได้, ตอบกลับไทย 1.4–6 วิ, ✕ ปิดแล้ว pointer lock กลับ, Esc ปิดได้, แผง L → ตั้งค่า AI → ทดสอบเชื่อมต่อขึ้น "✓ เชื่อมต่อได้: พร้อม", คลิกแถวบอทในแผงแล้วเปิดแชทได้, ปิดแล้วเดิน W ต่อได้ทันที, `__errs=[]`.
+
+**ความเสถียร/ลื่นขึ้น (ไม่ลดคุณภาพภาพ):**
+- `guest57.js`: แชร์ material ข้ามทุกตัวละครผ่าน `MAT_CACHE` (คีย์ = source material + สี tint) — จากเดิม clone ต่อ mesh ต่อคน (~620 material objects สำหรับ 20 บอท) เหลือ **~108 ชิ้นร่วมกัน**, `release()` ไม่ dispose material ที่แชร์, โหลด/สลับ material เร็วขึ้น + state sorting ดีขึ้น.
+- ข้ามการคำนวณ pose ของตัวละครที่ถูกซ่อน/อยู่นอกระยะ (`visChain()` check ใน `walk()`) → 20 บอทที่มองไม่เห็นไม่เปลือง CPU ต่อเฟรม.
+- `bots62.js`: `renderList()` เช็ค signature ก่อนเขียน DOM (ไม่ rebuild 20 แถวทุกวินาทีถ้าไม่มีอะไรเปลี่ยน), `renderHud()` เขียน DOM เฉพาะเมื่อค่าเปลี่ยน, `publish()` ครอบ try/catch กัน error เดียวทำให้ loop กระทบ, `AI.save()` กัน localStorage ล้มเหลว, กัน unhandled rejection จาก avatar.load, กันคำตอบ AI ที่มาช้าหลุดเข้าแชทใหม่ด้วย chatEpoch.
+- วัดผลใน Chromium: boot ถึง `__bots62` ~7–9 วิ, 20 บอท × 31 skinned primitives × 206 bones ไม่มี error, `renderer.info` ~147 calls ในฉากเริ่ม, unique materials = 108, chat roundtrip ปกติ 1.4 วิ.
+
