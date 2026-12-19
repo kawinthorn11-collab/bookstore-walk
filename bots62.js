@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=67';
+import { guest } from './guest57.js?v=68';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -147,6 +147,11 @@ function apiUrl(endpoint, path, key) {
 }
 
 const AI_KEY = 'bots62.ai';
+// phones / iOS Safari: 20 fully skinned 206-bone avatars at once can exhaust the tab's memory and make Safari reload it.
+// On touch devices the 3D bodies are created lazily for the few customers actually around you (logic still 20 bots).
+const MOBILE_LITE = (() => { try { return matchMedia('(any-pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || new URLSearchParams(location.search).has('mlite'); } catch { return false; } })();
+const MAX_LIVE_AVATARS = MOBILE_LITE ? 8 : 99;
+let liveAvatars = 0;
 const AI_DEFAULTS = { endpoint: 'https://yellow-edward-alerts-murphy.trycloudflare.com/v1', key: '', model: 'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b', enabled: true };
 const AI = {
   cfg: null, status: 'idle', lastError: '', lastLatency: 0, okCount: 0, failCount: 0, queue: [], busy: false, cooldownUntil: 0, listeners: new Set(),
@@ -387,14 +392,29 @@ export function startBots62(opts) {
       this.sayT = 0; this.sayObj = null; this.llmCooldown = 0; this.chatted = 0; this.lastActAt = 0;
 
       this.root = new THREE.Group(); this.root.visible = false; scene.add(this.root);
-      this.person = guest(); try { this.person.ready?.catch?.(() => {}); } catch {} this.person.dress(this.look); this.root.add(this.person.root);
-      this.person.ready.catch(() => {});
+      this.person = null; this.holding = false; this.bagShop = null;
+      if (!MOBILE_LITE) this.ensureAvatar();   // desktop keeps all 20 ready; phones add bodies only when nearby
       this.tag = makeTag(persona.name); this.root.add(this.tag);
       // spawn near an entrance / random spot in the front of the store
       const sp = this.spawnPoint(); this.pos.x = sp.x; this.pos.y = sp.y; this.yaw = rnd(-Math.PI, Math.PI);
       this.root.position.set(this.pos.x, 0, -this.pos.y);
       this.walkTo(pick(hotspots));
       this.setState('walk');
+    }
+    ensureAvatar(force = false) {
+      if (this.person || !this.alive) return;
+      if (!force && liveAvatars >= MAX_LIVE_AVATARS) return;
+      const p = guest(); try { p.ready?.catch?.(() => {}); } catch {}
+      p.dress(this.look); this.root.add(p.root); this.person = p; liveAvatars++;
+      if (this.holding && this.bookData) { const bd = this.bookData; this.bookData = null; this.attachBook(bd); }
+      if (this.bagShop) this.attachBag(this.bagShop);
+    }
+    dropAvatar() {
+      if (!this.person) return;
+      const wasHolding = this.holding;
+      this.detachBook(); this.detachBag(); this.holding = wasHolding;
+      try { this.root.remove(this.person.root); this.person.release?.(); } catch {}
+      this.person = null; liveAvatars = Math.max(0, liveAvatars - 1);
     }
     makeLook() {
       const palettes = [[0x3f7a70, 0x2a3d5c, 0xf2ece2], [0x8c3b45, 0x2f2a3a, 0x2f2a2a], [0xc9a24a, 0x34465a, 0xf5efe6], [0x5b6f8a, 0x2a2a32, 0xe8e0d2], [0x7c5a8c, 0x3b4a5a, 0xf0e8dc], [0x2f6a58, 0x6b5a44, 0xe6ddd0], [0xb25d3c, 0x2c3b4c, 0xf0ece4], [0x46708a, 0x4a3f3a, 0xe9e2d6], [0x9a7b4f, 0x33475e, 0xf4eee4], [0x6b7b3a, 0x3a3a46, 0xefe9df]];
@@ -421,7 +441,8 @@ export function startBots62(opts) {
       return !!this.path;
     }
     attachBook(item) {
-      this.detachBook();
+      this.detachBook(); this.bookData = item; this.holding = true;
+      if (!this.person) return;
       const g = new THREE.Group();
       const col = new THREE.Color().setHSL((item.key || item.t).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7) / 360, .5, .42);
       const mat = new THREE.MeshStandardMaterial({ color: col, roughness: .7 });
@@ -430,13 +451,15 @@ export function startBots62(opts) {
       g.position.set(.21, .88, -.16); g.rotation.set(-.55, .25, .1);
       this.person.root.add(g); this.book = g; this.bookData = item;
     }
-    detachBook() { if (this.book) { this.person.root.remove(this.book); this.book.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.book = null; } }
+    detachBook() { this.holding = false; if (this.book && this.person) { this.person.root.remove(this.book); this.book.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.book = null; } }
     attachBag(shopId) {
+      this.bagShop = shopId;
+      if (!this.person) return;
       this.detachBag();
       if (!shopBagMesh || !shops[shopId]) return;
       try { const bag = shopBagMesh(shopId, .7); bag.position.set(.27, .55, .0); bag.rotation.y = .2; this.person.root.add(bag); this.bag = bag; } catch {}
     }
-    detachBag() { if (this.bag) { this.person.root.remove(this.bag); this.bag = null; } }
+    detachBag() { if (this.bag && this.person) { this.person.root.remove(this.bag); this.bag = null; } }
     say(text, sec = 4.2) {
       if (!text) return;
       if (this.sayObj) { this.root.remove(this.sayObj); this.sayObj.material.map?.dispose(); this.sayObj.material.dispose(); }
@@ -448,10 +471,17 @@ export function startBots62(opts) {
       this.tState += dt;
       // speech bubble lifetime
       if (this.sayObj && (this.sayT -= dt) <= 0) { this.root.remove(this.sayObj); this.sayObj.material.map?.dispose(); this.sayObj.material.dispose(); this.sayObj = null; }
-      // visibility / LOD
+      // visibility / LOD (phones: create the skinned avatar only near the player, release it when they walk away)
       const px = camera.position.x, pz = camera.position.z; const d = Math.hypot(this.pos.x - px, this.pos.y + pz);
       const sameFloor = Math.abs(floorZ()) < .5;
-      const vis = sameFloor && d < 30; this.root.visible = vis;
+      if (MOBILE_LITE) {
+        const inTalk = !!(chatState.open && chatState.bot === this);
+        const started = document.getElementById('start')?.style.display === 'none';
+        const near = sameFloor && (d < 19 || inTalk) && (started || inTalk);
+        if (near && !this.person) this.ensureAvatar(inTalk);
+        else if (this.person && !inTalk && (!sameFloor || d > 21)) this.dropAvatar();
+      }
+      const vis = !!this.person && sameFloor && d < (MOBILE_LITE ? 19 : 30); this.root.visible = vis;
       if (vis) { this.person.walk(tSec + this.idx * .37, this.moving ? this.speedNow : 0, this.state === 'browse' && this.book); }
       // death/rotation
       if (now - this.born > this.life && this.state !== 'leaving') this.leave();
@@ -619,7 +649,7 @@ export function startBots62(opts) {
   let running = true;
   function removeBot(b) {
     const i = bots.indexOf(b); if (i >= 0) bots.splice(i, 1);
-    try { b.root.removeFromParent(); b.person.release?.(); } catch {}
+    try { b.dropAvatar?.(); b.root.removeFromParent(); } catch {}
     // hire a fresh customer after a short pause, keep the store at 20
     if (running) setTimeout(() => spawnNext(), rnd(4000, 12000));
   }
@@ -644,7 +674,7 @@ export function startBots62(opts) {
     return best;
   }
   function openChat(b) {
-    if (!b || !ui) return; chatEpoch++; chatState.bot = b; chatState.open = true; chatState.busy = false; ui.openChat(b); syncDialog();
+    if (!b || !ui) return; chatEpoch++; chatState.bot = b; chatState.open = true; chatState.busy = false; b.ensureAvatar?.(true); ui.openChat(b); syncDialog();
     b.faceTo(camera.position.x, -camera.position.z, 1);
   }
   function closeChat() { chatState.open = false; chatState.bot = null; ui?.closeChat(); syncDialog(); }
@@ -672,7 +702,7 @@ export function startBots62(opts) {
   }
   async function replyAs(b, userText) {
     // local fallback first? No: try LLM, fall back on null.
-    const sys = `สำคัญมาก: คุณคือมนุษย์ชื่อ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nกฎ: ตอบเป็นภาษาไทยสั้นมาก 1-2 ประโยค ไม่เกิน 180 ตัวอักษร ในบุคลิกของคุณเท่านั้น ห้ามเอ่ยถึงคำว่า AI, โมเดล, Nemotron, NVIDIA หรือระบบใด ๆ เด็ดขาด ห้ามใช้เครื่องหมาย * ห้ามขึ้นต้นว่า "ในฐานะ"`;
+    const sys = `สำคัญมาก: คุณคือมนุษย์ชื่อ "${b.p.name}" อายุ ${b.p.age} อาชีพ ${b.p.job} บุคลิก: ${b.p.traits.join(', ')} สไตล์การพูด: ${b.p.style}\nประวัติส่วนตัว: ${b.p.story}\nตอนนี้คุณอยู่ในร้านหนังสือ Sky Avenue กำลัง: ${b.activity}. งบที่เหลือ ฿${Math.round(b.budgetLeft)} ของที่ซื้อวันนี้: ${b.bought.map(x => x.t.slice(0, 20)).join(', ') || 'ยังไม่ได้ซื้อ'}\nกฎ: ตอบเป็นภาษาไทยสั้นมาก 1-2 ประโยค ไม่เกิน 180 ตัวอักษร ในบุคลิกของคุณเท่านั้น ห้ามเอ่ยถึงคำว่า AI, โมเดล, Nemotron, NVIDIA หรือระบบใด ๆ เด็ดขาด ห้ามใช้เครื่องหมาย * ห้ามตอบภาษาอื่นนอกจากไทย (ยกเว้นชื่อหนังสือ/ชื่อเฉพาะ) ห้ามขึ้นต้นว่า "ในฐานะ"`;
 
     if (AI.cfg.enabled && Date.now() > AI.cooldownUntil) {
       const hist = (b.history || []).slice(-6).map(m => ({ role: m.role, content: m.content }));

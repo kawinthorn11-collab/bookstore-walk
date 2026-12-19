@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=67';
+import {startBots62} from './bots62.js?v=68';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -298,6 +298,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && typeof dropSheets === 'function' && typeof clock !== 'undefined') {
     dropSheets(clock.elapsedTime + (TOUCH || gfxName === 'low' ? 35 : 15));
   }
+  if (document.hidden) { try { savePoseNow(); } catch {} }
 });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
@@ -1499,7 +1500,7 @@ function toggleMouse() {
   if (mouseMode) { controls.lock(); return; }
   setMouse(true); $('start').style.display = 'none'; if (controls.isLocked) controls.unlock(); flash('โหมดเมาส์: คลิกของได้เลย · ลากเมาส์เพื่อหันมอง · Tab กลับโหมดเดิน');
 }
-function leaveStore() { setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock(); if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+function leaveStore() { try { localStorage.removeItem('bwPose'); } catch {} setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock(); if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
 $('mousebtn').addEventListener('click', e => { e.stopPropagation(); toggleMouse(); });
 $('exitbtn').addEventListener('click', e => { e.stopPropagation(); leaveStore(); });
 renderer.domElement.addEventListener('mousedown', e => { if (!window.__uiBusy && mouseMode && e.button === 0) mDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
@@ -2026,7 +2027,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=67';
+import {guest as staff57} from './guest57.js?v=68';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3010,7 +3011,13 @@ const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn =
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
 let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
-let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX;
+let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX, poseSaveT = 0;
+// iOS Safari can drop the tab under memory pressure and reload the page: keep a light checkpoint so we come back where you were
+function savePoseNow() {
+  if (document.getElementById('start').style.display !== 'none') return;
+  const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  try { localStorage.setItem('bwPose', JSON.stringify({ x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), fl, fz: curFZ, lvl, yaw: +e.y.toFixed(3), pitch: +e.x.toFixed(3), at: Date.now() })); } catch {}
+}
 function adapt(dt) {   // smoothness first: drop render scale when frames run long, restore it when there's headroom
   if(stableSurface59)return;
   if (dt > 0.0185) { slowT += dt; fastT = 0; } else if (dt < 0.0175) { fastT += dt; slowT = 0; }
@@ -3245,6 +3252,7 @@ renderer.setAnimationLoop(() => {
   if (!window.__life57 || contextLost || document.hidden) return;
   try {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if ((poseSaveT += dt) > 2.5) { poseSaveT = 0; try { savePoseNow(); } catch {} }
   if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
   if(!district.active&&camera.position.x< -33)gallery.load().catch(console.warn);
   gallery.update(district.active?0:camera.position.x,-camera.position.z,fl);
@@ -3581,6 +3589,26 @@ document.body.classList.add('ready57');
 window.__dbg = { westRooms,avenue,annexes,loadAnnex,annexHit,tapPick,buyURL,get held(){return held},arcade53, arcade, tickets51, pickCourtProduct, collectibles,pickModel,prodAimed,openNextBox,closePay,stacks,skyBooks,gallery,canGo,travelTo,loadWing,district,openFull,SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการ บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
+// phones: if the tab was reloaded (Safari memory kill / accidental refresh) while walking, slip straight back in at the same spot
+(function resumeTouchRun() {
+  if (!TOUCH) return;
+  let s = null; try { s = JSON.parse(localStorage.getItem('bwPose') || 'null'); } catch {}
+  if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Date.now() - (s.at || 0) > 180000) return;
+  setTimeout(() => {
+    try {
+      if (document.body.classList.contains('entered59')) return;
+      document.body.classList.add('entered59');
+      $('start').style.display = 'none';
+      const f = Math.max(0, Math.min(FLOORS.length - 1, s.fl | 0));
+      fl = f; curFZ = Number.isFinite(s.fz) ? s.fz : FLOORS[f].z; floorZ = curFZ; if (Number.isFinite(s.lvl)) lvl = s.lvl;
+      camera.position.set(s.x, floorZ + (crouch ? 0.85 : 1.6), s.z);
+      if (Number.isFinite(s.yaw) && Number.isFinite(s.pitch)) { camera.quaternion.setFromEuler(new THREE.Euler(s.pitch, s.yaw, 0, 'YXZ')); camQ.copy(camera.quaternion); }
+      try { startTouch(); } catch {}
+      try { music.start(); } catch {}
+      flash?.('ยินดีต้อนรับกลับมา · เล่นต่อจากจุดที่เดินค้างไว้');
+    } catch (err) { console.warn('resume failed', err); }
+  }, 700);
+})();
 
 bakeContacts(FLOORS,COURT,courtShops);
 galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn);

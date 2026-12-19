@@ -105,3 +105,19 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - `bots62.js`: `renderList()` เช็ค signature ก่อนเขียน DOM (ไม่ rebuild 20 แถวทุกวินาทีถ้าไม่มีอะไรเปลี่ยน), `renderHud()` เขียน DOM เฉพาะเมื่อค่าเปลี่ยน, `publish()` ครอบ try/catch กัน error เดียวทำให้ loop กระทบ, `AI.save()` กัน localStorage ล้มเหลว, กัน unhandled rejection จาก avatar.load, กันคำตอบ AI ที่มาช้าหลุดเข้าแชทใหม่ด้วย chatEpoch.
 - วัดผลใน Chromium: boot ถึง `__bots62` ~7–9 วิ, 20 บอท × 31 skinned primitives × 206 bones ไม่มี error, `renderer.info` ~147 calls ในฉากเริ่ม, unique materials = 108, chat roundtrip ปกติ 1.4 วิ.
 
+## V63.3 — แก้หน้าเว็บรีโหลดเองบน iPhone/iOS + ประหยัดหน่วยความจำมือถือ (19 Dec 2026)
+อาการ: เล่นบน iPhone 17 แล้วเดินนิดเดียวหน้าเว็บรีโหลดเองถี่ ๆ = Safari (WebKit) kill/reload แท็บเพราะหน่วยความจำเกิน (jetsam) จาก avatar ลูกค้า 20 ตัวที่ถือ skinned mesh 206 กระดูก × 31 primitive = 620 skinned meshes โหลดครบตั้งแต่เปิดร้าน (ของใหม่ V62/V63) ซ้อนกับโหลดฉาก/atlas ของเกมบนมือถือ.
+
+**แก้ใน `bots62.js` (mobile-lite = touch/coarse pointer/iPhone/iPad/Android; override ทดสอบด้วย `?mlite=1`):**
+- **โหลด avatar แบบ lazy**: เปิดร้าน/หน้าเริ่ม = ไม่สร้างตัวละคร 3D เลย (0 skinned mesh); ระหว่างเล่นสร้างเฉพาะลูกค้าที่อยู่ใกล้-player ≤19 ม. (คืนทรัพยากรเมื่อไกล >21 ม. หรือคนละชั้น) — logic 20 คน, AI, การเดิน/หยุด/ซื้อ/คุยเหมือนเดิมครบ
+- **เพดาน avatar พร้อมกัน = 8** (กันหน่วยความจำพุ่งแม้ยืนกลางโซนคนเยอะ); ถ้าคุยกับลูกค้าคนไหนจะ force สร้างตัวให้ก่อนเสมอ (`openChat → ensureAvatar(true)`) และคงตัวไว้ระหว่างแชท
+- `attachBook/detachBook/attachBag/detachBag` ทำงานได้ตอนไม่มี avatar (เก็บ holding/bookData/bagShop ไว้แล้ว re-attach เมื่อ avatar กลับมา), `removeBot` ใช้ `dropAvatar()`
+- Desktop (non-touch) ยังมี avatar ครบ 20 ตัวเหมือนเดิมทุกอย่าง
+
+**แก้ใน `main.js` (กู้เซสชันอัตโนมัติเมื่อ Safari รีโหลด):**
+- บันทึก checkpoint ตำแหน่ง/ชั้น/ทิศทาง (`bwPose`) ทุก 2.5 วิ และตอน `visibilitychange` ซ่อนหน้า; `leaveStore()` (กดออกจากร้านเอง) ลบ checkpoint
+- บนมือถือ (`TOUCH`): ถ้าหน้าเพิ่งถูก reload/เปิดใหม่ภายใน 3 นาที → **เข้าสู่โถงอัตโนมัติที่จุดเดิม** (ไม่ต้องแตะหน้าเริ่มใหม่) + toast "ยินดีต้อนรับกลับมา · เล่นต่อจากจุดที่เดินค้างไว้"
+- Desktop ไม่ auto-enter (ต้องมี user gesture อยู่แล้ว) — ยังเริ่มจากหน้าเดิมตามปกติ
+
+**ผลทดสอบ (`?mlite=1` จำลองมือถือ, Chromium):** หน้าเริ่ม avatar 0 / skinned meshes 0 (เดิม 20 / 620); เข้าร้าน → avatars 7 ตัวใกล้ player, 217 skinned meshes, unique materials 56, programs 151 (เดิม 258), geometries 373 (เดิม 500), textures 113 (เดิม 147), `errs=[]`; teleport ไปใกล้ bot ไกลสุด → สร้าง avatar เป้าหมายถูกต้องและไม่เกินเพดาน 8; สั่งคุยกับ bot ที่ไม่มีตัว → force avatar + เปิดแชทได้; checkpoint ถูกเขียน (`bwPose` x/z/fl/yaw/pitch); desktop ปกติ avatar 20 ตัวและแชททำงานเหมือนเดิม.
+
