@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=81';
+import {startBots62} from './bots62.js?v=82';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -318,8 +318,8 @@ document.addEventListener('visibilitychange', () => {
 });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
-// phones: cap big textures to 512px (384 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
-const TEXCAP = TOUCH ? (SAFE_MODE ? 384 : 512) : 0;
+// phones: cap big textures to 384px (320 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
+const TEXCAP = TOUCH ? (SAFE_MODE ? 320 : 384) : 0;
 const _texDone = new WeakSet(); let _texNextAt = 0;
 function shrinkTexturesStep(now) {
   if (!TEXCAP || now < _texNextAt) return;
@@ -2124,7 +2124,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=81';
+import {guest as staff57} from './guest57.js?v=82';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{

@@ -162,4 +162,6 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 
 **v81:** แก้เงื่อนไข cap ให้จับ texture ที่ **กว้างหรือสูงเกิน 512px ด้านใดด้านหนึ่ง** (v80 จับเฉพาะที่ทั้งกว้างและสูงเกิน → พลาด texture แบน 2048×486 หลายชุด); วัดซ้ำมือถือจำลอง: texture estimate ~85–105 MB, heap ~227–243 MB, skinned 93 (มี 2 avatar), calls ~218, tris 1.42M, fps ~33, `errs []`; cache `?v=81` / `bookstore-v81`
 
+**v82:** ลดเพดาน texture มือถืออีกเป็น **384px (320 ใน SAFE_MODE)** — วัดมือถือจำลอง tex estimate **~89 MB** (จาก 431.6 MB เดิม = ลด ~79%), heap ~228–278 MB, avatars ≤3, fps ~33, `errs []`; cache `?v=82` / `bookstore-v82`
+
 
