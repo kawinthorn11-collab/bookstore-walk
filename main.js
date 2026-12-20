@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=82';
+import {startBots62} from './bots62.js?v=83';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -318,8 +318,8 @@ document.addEventListener('visibilitychange', () => {
 });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
-// phones: cap big textures to 384px (320 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
-const TEXCAP = TOUCH ? (SAFE_MODE ? 320 : 384) : 0;
+// phones: cap big textures to 256px (224 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
+const TEXCAP = TOUCH ? (SAFE_MODE ? 224 : 256) : 0;
 const _texDone = new WeakSet(); let _texNextAt = 0;
 function shrinkTexturesStep(now) {
   if (!TEXCAP || now < _texNextAt) return;
@@ -352,6 +352,48 @@ function shrinkTexturesStep(now) {
     } catch {}
   }
   if (groups.size) _texNextAt = now + 300;
+}
+// phones: drop GPU copies (geometry/textures) of things that are hidden or outside the camera frustum; three re-uploads from kept CPU data when they come back
+const _streamT0 = performance.now();
+const _resGeo = new WeakSet(), _resTex = new WeakSet();
+let _resAt = 0;
+const _frustum = new THREE.Frustum(), _projScreen = new THREE.Matrix4();
+function streamResidency(now) {
+  if (!TOUCH || now < _resAt) return;
+  _resAt = now + 4000;
+  if (now - _streamT0 < 12000) return;
+  try {
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_projScreen);
+    const nearGeo = new Set(), nearTex = new Set();
+    let dg = 0, dt = 0;
+    scene.traverse(o => {
+      if (!(o.isMesh || o.isSkinnedMesh || o.isInstancedMesh)) return;
+      let vis = true; for (let q = o; q; q = q.parent) if (q.visible === false) { vis = false; break; }
+      if (!vis || !_frustum.intersectsObject(o)) return;
+      if (o.geometry) { nearGeo.add(o.geometry); _resGeo.delete(o.geometry); }
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) if (m) for (const k in m) {
+        const t = m[k];
+        if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture) { nearTex.add(t); _resTex.delete(t); }
+      }
+    });
+    if (scene.background?.isTexture) nearTex.add(scene.background);
+    if (scene.environment?.isTexture) nearTex.add(scene.environment);
+    scene.traverse(o => {
+      if (!(o.isMesh || o.isSkinnedMesh || o.isInstancedMesh)) return;
+      if (o.geometry && !nearGeo.has(o.geometry) && !_resGeo.has(o.geometry)) { try { o.geometry.dispose(); _resGeo.add(o.geometry); dg++; } catch {} }
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) if (m) for (const k in m) {
+        const t = m[k];
+        if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && !nearTex.has(t) && !_resTex.has(t)) { try { t.dispose(); _resTex.add(t); dt++; } catch {} }
+      }
+    });
+    window.__bwStream = { at: Date.now(), dg, dt, geoMem: renderer.info.memory.geometries, texMem: renderer.info.memory.textures };
+    return;
+  } catch (e) { window.__bwStream = { err: String(e && e.message || e) }; }
 }
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
@@ -2124,7 +2166,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=82';
+import {guest as staff57} from './guest57.js?v=83';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3398,6 +3440,7 @@ renderer.setAnimationLoop(() => {
   if (TOUCH && frameNow - lastFrameAt < 28) return;   // phones: 30 fps cap saves GPU/CPU without changing game speed
   lastFrameAt = frameNow;
   try { shrinkTexturesStep(frameNow); } catch {}
+  try { streamResidency(frameNow); } catch {}
   try {
   const dt = Math.min(clock.getDelta(), 0.05);
   if ((poseSaveT += dt) > 2.5) { poseSaveT = 0; try { savePoseNow(); } catch {} }

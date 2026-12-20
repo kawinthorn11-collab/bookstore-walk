@@ -164,4 +164,12 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 
 **v82:** ลดเพดาน texture มือถืออีกเป็น **384px (320 ใน SAFE_MODE)** — วัดมือถือจำลอง tex estimate **~89 MB** (จาก 431.6 MB เดิม = ลด ~79%), heap ~228–278 MB, avatars ≤3, fps ~33, `errs []`; cache `?v=82` / `bookstore-v82`
 
+## V83 — โหมดมือถือเบาพิเศษ: ป้ายชื่อล้วน + texture 256px + residency streaming (19 Dec 2026)
+ผู้ใช้เลือกแนวทางลดแรมฝั่งเว็บต่อ (ไม่ย้ายไป Rust) — ทำครบ 3 ข้อ:
+- **มือถือใช้ป้ายชื่อลูกค้าอย่างเดียว**: `ensureAvatar()` ถูกปิดบน `MOBILE_LITE` (เปิด 3D body ได้เฉพาะ `?avatars=1` / `window.__bwAvatarsOn=true`) — ไม่มี skinned avatar ถูกสร้างบนมือถือเลย; ลูกค้าในระยะ ≤26 ม. แสดง tag ชื่อ/กิจกรรม; เปิดแชท/ส่งข้อความ/เข้ากลุ่มทำงานได้ปกติโดยไม่มีตัว 3D (ทดสอบคุยกับป้าเพ็ญได้ตอบกลับ, `avatars 0`, `errs []`)
+- **texture มือถือ 256px (224 ใน SAFE_MODE)**: tex estimate **~65 MB** (จาก 431.6 MB เดิม = ลด ~85%), top texture เหลือ 256px class; ยังคง cap เฉพาะมือถือ (เดสก์ท็อปไม่แตะ)
+- **residency streaming**: `streamResidency()` ทุก 4 วิ บนมือถือ — คืน GPU buffer (`geometry.dispose()` / `texture.dispose()`) ของ mesh ที่ซ่อนหรืออยู่นอก frustum (three re-upload จาก CPU data เดิมเมื่อกลับมาเห็น), เก็บ texture ที่ใช้ร่วมกับ object ใกล้/background/environment; debug `window.__bwStream {dg,dt,geoMem,texMem}`
+- **แก้บั๊ก scope**: `started` ถูกประกาศในบล็อก `if (MOBILE_LITE)` แต่ถูกใช้ใน `tagOnly` นอกบล็อก (ทำให้ bot update throw เงียบ ๆ ผ่าน console.error) — ย้าย `const started` ออกมา; ตอนนี้ bot เดิน/คิด/เข้าสังคมได้ (ทดสอบพิกัดขยับ 3.5 ม. ใน 2.5 วิ; `stats groups 8 / conversations 66 / turns 140`, `tickErr null`, `errs []`)
+- ผลวัดมือถือจำลอง v83: avatars **0**, tags ~11, skinned 31 (โครงฉากเดิม), textures **~65 MB**, heap ~224 MB, calls ~219, tris 1.42M, fps ~33, `errs []`; cache `?v=83` / `bookstore-v83`
+
 

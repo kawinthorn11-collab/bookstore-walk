@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=82';
+import { guest } from './guest57.js?v=83';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -675,6 +675,7 @@ export function startBots62(opts) {
       this.setState('walk');
     }
     ensureAvatar(force = false) {
+      if (MOBILE_LITE && !window.__bwAvatarsOn) return;   // phones: name tags only (no skinned avatar bodies) unless ?avatars=1
       if (this.person || !this.alive) return;
       if (!force && liveAvatars >= MAX_LIVE_AVATARS) return;
       const p = guest(); try { p.ready?.catch?.(() => {}); } catch {}
@@ -760,9 +761,9 @@ export function startBots62(opts) {
       // visibility / LOD (phones: create the skinned avatar only near the player, release it when they walk away)
       const px = camera.position.x, pz = camera.position.z; const d = Math.hypot(this.pos.x - px, this.pos.y + pz);
       const sameFloor = Math.abs(floorZ()) < .5;
+      const started = document.getElementById('start')?.style.display === 'none';
       if (MOBILE_LITE) {
         const inTalk = !!(chatState.open && chatState.bot === this);
-        const started = document.getElementById('start')?.style.display === 'none';
         const near = sameFloor && (d < AVATAR_NEAR || inTalk) && (started || inTalk);
         if (near && !this.person) this.ensureAvatar(inTalk);
         else if (this.person && !inTalk && (!sameFloor || d > AVATAR_FAR)) this.dropAvatar();
