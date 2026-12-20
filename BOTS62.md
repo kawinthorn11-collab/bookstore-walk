@@ -182,4 +182,11 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - หมายเหตุความจริง: ใน VM ทดสอบ (software GPU) ได้ ~11 fps จึงยืนยัน 120 ไม่ได้จากเครื่องนี้; บน iPhone Safari/WebKit อาจ cap rAF ที่ 60Hz แม้จอ ProMotion (ถ้า badge ขึ้น ~60 = ข้อจำกัดเบราว์เซอร์ ไม่ใช่ฉาก) — ต้องดูค่าจริงบนเครื่องผู้ใช้
 - asset bump `?v=84` / `bookstore-v84`
 
+## V85–V86 — ลดของตกแต่งหนักใน boost + บอกวิธีปลด 120fps บน iPhone (19 Dec 2026)
+- **boost ซ่อน mesh ตกแต่งหนัก** (`applyBoostLite()` ก่อน render ทุกเฟรม): 3D ตัวอักษรป้าย (`sign_text` 246k tris, `sign_ink` 104k, `Warm ivory lettering`), เก้าอี้ศูนย์อาหาร instanced (`dining_chair_02` 160k), กระถาง/ต้นไม้ (`potted_plant_*`), ป้ายสินค้า (`label_white`), `down_glow` — รวม 47 mesh; ใน boost drawn triangles **~1.5M → 570k** (ตัวอักษรป้าย/เก้าอี้ decorations ที่มองแทบไม่เห็น), textures 59, `errs []`
+- **แผงลูกค้าเพิ่มบรรทัด Hz/FPS**: `เฟรมเรต NN fps · จอ HHHz (วัดได้ …)` + คำใบ้บน iPhone ถ้าได้ ≤60: `Safari จำกัด 60fps — ปลดได้ที่ ตั้งค่า > แอป > Safari > ขั้นสูง > Feature Flags → ปิด "Prefer Page Rendering Updates near 60fps" แล้วเปิด Safari ใหม่`
+- **ข้อเท็จจริง Plataforma**: iOS Safari by default cap `requestAnimationFrame` ที่ ~60Hz แม้จอ ProMotion 120Hz (WebKit feature flag "Prefer Page Rendering Updates near 60fps" เปิดอยู่); WKWebView/แอป Home screen ก็ติด 60 เป็นค่าเริ่มต้น; ต้องปิด flag นี้ใน Settings จึงจะได้ rAF 120 ใน Safari (Android Chrome / จอ 120Hz บนคอมได้ 120 ตามปกติ). ของเราไม่ cap แล้ว (เหลือแค่ `?fpscap=` ถ้าอยากล็อก) — เหลือแค่ฮาร์ดแวร์/เบราว์เซอร์ผู้ใช้อย่างเดียว
+- ทดสอบใน VM (software GPU) ได้ ~11 fps จึงยืนยัน 120 ไม่ได้จากเครื่องนี้; ตัวเลขจริงดูที่ปุ่ม `⚙ บูส 120 · NN fps` / แผงลูกค้า
+- asset bump `?v=86` / `bookstore-v86`
+
 

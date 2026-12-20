@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=84';
+import { guest } from './guest57.js?v=86';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -1146,6 +1146,7 @@ export function startBots62(opts) {
         <div class="b62-tools"><button id="b62-ai-btn">⚙ ตั้งค่า AI (9router)</button><button id="b62-ai-state" disabled></button></div>
         <div class="b62-soc"><div class="b62-soc-h"><b>สังคมในร้าน</b><small>AI ลูกค้าคุยกันเอง</small><span id="b62-soc-n"></span></div><div id="b62-soc-list"></div></div>
         <div class="b62-reload" id="b62-reload"></div>
+        <div class="b62-reload" id="b62-hz"></div>
         <div id="b62-list"></div>
       </aside>
       <section id="b62-chat" hidden role="dialog" aria-label="คุยกับลูกค้า">
@@ -1367,6 +1368,13 @@ export function startBots62(opts) {
           const up = Math.max(0, Math.round((Date.now() - (window.__bwBootAtMs || Date.now())) / 60000));
           rl.textContent = lr ? `รีโหลดล่าสุด ${tb(lr.at)} · ${lr.scr} · เล่นไป ${Math.round(lr.dur / 1000)} วิ (เปิดรอบนี้ ${up} น.)` : `ยังไม่พบการโหลดใหม่เองในเครื่องนี้ · เปิดรอบนี้ ${up} น.`;
           rl.dataset.bad = lr ? '1' : '0';
+        }
+        const hzEl = $('b62-hz');
+        if (hzEl) {
+          const f = window.__bwFps, h = window.__bwDisplayHz, hraw = window.__bwHzRaw;
+          const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+          hzEl.textContent = `เฟรมเรต ${f || '-'} fps · จอ ${h || '?'}Hz${hraw ? ' (วัดได้ ' + hraw + ')' : ''}` + (ios && h && h <= 60 ? ' · Safari จำกัด 60fps — ปลดได้ที่ ตั้งค่า > แอป > Safari > ขั้นสูง > Feature Flags → ปิด "Prefer Page Rendering Updates near 60fps" แล้วเปิด Safari ใหม่' : '');
+          hzEl.dataset.bad = (ios && h && h <= 60) ? '1' : '0';
         }
       }
     }

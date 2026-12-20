@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=84';
+import {startBots62} from './bots62.js?v=86';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -397,6 +397,23 @@ function streamResidency(now) {
     window.__bwStream = { at: Date.now(), dg, dt, geoMem: renderer.info.memory.geometries, texMem: renderer.info.memory.textures };
     return;
   } catch (e) { window.__bwStream = { err: String(e && e.message || e) }; }
+}
+// 120-boost: skip the heaviest decorative meshes (3D sign lettering, food-court chairs/plants, shelf labels, ceiling glow)
+let _boostHide = null;
+function applyBoostLite() {
+  if (!window.__bwBoost) return;
+  if (!_boostHide) {
+    _boostHide = [];
+    const HIDE = /^(sign_text|sign_ink|down_glow|dining_chair|potted_plant|label_white|Bar Chair|Warm ivory lettering)/i;
+    scene.traverse(o => {
+      if (!(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const nm = ((m && m.name) || '') + ' ' + (o.name || '');
+      if (HIDE.test(nm)) _boostHide.push(o);
+    });
+    window.__bwBoostHidden = _boostHide.length;
+  }
+  for (const o of _boostHide) o.visible = false;
 }
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
@@ -2170,7 +2187,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=84';
+import {guest as staff57} from './guest57.js?v=86';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3649,6 +3666,7 @@ renderer.setAnimationLoop(() => {
     }
   }
   updateFloorLight(gfxName,curFZ,[camera,held?.obj,beacon,courtMeal?.g]);
+  try { applyBoostLite(); } catch {}
   if (Q.ao) renderAO(); else renderer.render(scene, camera);
   } catch (err) {
     const now = performance.now();
