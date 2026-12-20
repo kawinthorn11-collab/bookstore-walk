@@ -43,10 +43,13 @@ function matFor(src,hex){
 }
 export function guest(){
  const root=new T.Group(),swing=[];
- let look,model,old;
+ let look,model,old,released=false;
  let bones={}, poseArgs=[0,0,false], modelOffset=new T.Group();
  root.add(modelOffset);
- const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=68').catch(e=>{asset=null;throw e})).then(g=>{
+ const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=78')
+   .catch(()=>new GLTFLoader().loadAsync('./conservatory/guest62.glb?v=78'))
+   .catch(e=>{asset=null;throw e})).then(g=>{
+   if(released)return;
    model=cloneSkinned(g.scene);
    modelOffset.add(model);
    model.traverse(o=>{
@@ -160,6 +163,7 @@ export function guest(){
  function visChain(){let o=root;while(o){if(o.visible===false)return false;o=o.parent;}return true;}
  function walk(t,speed,hold=false){if(model&&!visChain())return;applyPose(t,speed,hold);}
  function release(){
+   released=true;
    if(!model)return;
    // materials + geometry are shared/cached across characters, so only drop what this instance cloned
    model.traverse(o=>{if((o.isMesh||o.isSkinnedMesh)&&o.userData.rest)o.geometry?.dispose?.();});
@@ -174,14 +178,16 @@ export function wardrobePreview(container){
  scene.add(avatar.root,key,new T.HemisphereLight(0xe6f3ff,0xd6baa0,1.7));
  renderer.domElement.className='mannequin';container.append(renderer.domElement);
  let active=true,lost=false,lastArgs=null;
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
- renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;if(active&&lastArgs)draw(...lastArgs)});
+ const onLost=e=>{e.preventDefault();lost=true};
+ const onRestored=()=>{lost=false;if(active&&lastArgs)draw(...lastArgs)};
+ renderer.domElement.addEventListener('webglcontextlost',onLost);
+ renderer.domElement.addEventListener('webglcontextrestored',onRestored);
  function draw(look,zoom,turn){
    lastArgs=[look,zoom,turn];
    avatar.dress(look);
    cam.position.set(0,zoom?1.6:1,zoom?-.81:-3.66);
    cam.lookAt(0,zoom?1.59:.9,0);avatar.root.rotation.y=turn;
-   avatar.ready.then(()=>{if(active&&!lost)renderer.render(scene,cam)}).catch(()=>{container.textContent='โหลดตัวละครไม่ได้ กรุณาเปิดใหม่'});
+   avatar.ready.then(()=>{if(active&&!lost)renderer.render(scene,cam)}).catch(()=>{if(active)container.textContent='โหลดตัวละครไม่ได้ กรุณาเปิดใหม่'});
  }
- return {draw,stop(){active=false;renderer.dispose();renderer.forceContextLoss();avatar.release()}};
+ return {draw,stop(){active=false;renderer.domElement.removeEventListener('webglcontextlost',onLost);renderer.domElement.removeEventListener('webglcontextrestored',onRestored);renderer.domElement.remove();renderer.dispose();renderer.forceContextLoss();avatar.release()}};
 }

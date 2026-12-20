@@ -2,7 +2,7 @@ import plan60 from './stock60.js';
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import * as T from 'three';
 import units from './atelier/avenue55.js';
-import {projectScan} from './district.js?v=58';
+import {projectScan} from './district.js?v=60';
 
 // Coordinates are metres in the Blender floor plan. North is -Z in the browser.
 export function createAvenue({scene,loader,stock,layouts,finish,scan,lit,makeCase,quality}){

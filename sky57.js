@@ -5,7 +5,7 @@ const names=['Harborland','Centara','Studio Live','Sneakers','Running','Sport','
 const zones=['bb_shoes','run_shoes','football','denim','western','casual','lifestyle'];
 const bay=x=>Math.floor((x-first)/10);
 const center=i=>first+i*10+5;
-export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,quality}){
+export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,quality,half}){
  const cache={},pieces=new Map(),rooms=new Map(),panels=new Map(),goods=[],maps=new Map();
  const root=new T.Group();scene.add(root);
  function asset(k){
@@ -57,7 +57,8 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
    }
    for(const [sheet,list] of byPage){
      if(!maps.has(sheet)){
-       const map=new T.TextureLoader().load('./mall/'+(['veryHigh','ultra'].includes(quality())?'':'m/')+'p'+sheet+'.jpg');map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;maps.set(sheet,map);
+       const useHalf=half?!!half():!['veryHigh','ultra'].includes(quality());
+       const map=new T.TextureLoader().load('./mall/'+(useHalf?'m/':'')+'p'+sheet+'.jpg');map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;maps.set(sheet,map);
      }
      const geo=new T.BoxGeometry(.51,.55,.26),m=new T.MeshStandardMaterial({map:maps.get(sheet),roughness:.73});
      // One shared sheet for the retail labels of each batch. Keep original photo pixels on the front.
@@ -125,7 +126,7 @@ export function skyline({scene,camera,loader,stock,retail,finish,flash,scan,qual
  function remove(pool,i){
    const g=pool.get(i);pool.delete(i);if(!g)return;
    root.remove(g);g.traverse(m=>{
-     if(m.userData.stock){goods.splice(goods.indexOf(m),1);m.dispose();m.geometry.dispose();m.material.userData.ink.dispose();m.material.dispose()}
+     if(m.userData.stock){const gi=goods.indexOf(m);if(gi>=0)goods.splice(gi,1);m.dispose();m.geometry.dispose();m.material.userData.ink.dispose();m.material.dispose()}
      if(m.userData.panorama){m.geometry.dispose();m.material.dispose()}
      if(m.userData.price){
        const key=m.material.userData.panel;

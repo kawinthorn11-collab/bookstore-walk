@@ -1,4 +1,4 @@
-import {counter60} from './unique60.js';
+import {counter60} from './unique60.js?v=61';
 import * as THREE from 'three';
 import { loadCourtProducts } from './court-products.js?v=57';
 
@@ -17,6 +17,7 @@ async function drawProduct(context, item, x, y) {
   image.src = item.image;
   await image.decode();
   const w = image.naturalWidth, h = image.naturalHeight;
+  if (!w || !h) throw new Error('Empty image');
   const scale = (CELL - 8) / Math.max(w, h);
   context.drawImage(image, x + (CELL - w * scale) / 2, y + (CELL - h * scale) / 2, w * scale, h * scale);
 }

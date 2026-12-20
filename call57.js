@@ -5,14 +5,14 @@ export function connectCalls(room,peers){
  api?.dispose();
  const signal=room.makeAction('voice57');
  const audio=new Audio();audio.autoplay=true;
- let call=null,timer,stream;
+ let call=null,timer,stream,disposed=false;
  const notify=()=>window.dispatchEvent(new Event('phone57'));
  const send=(c,type)=>signal.send({type,nonce:c.nonce},{target:c.peer}).catch(()=>{if(call===c)end(false)});
  function end(tell=true){
    const old=call;call=null;clearTimeout(timer);
    if(stream){
      stream.getTracks().forEach(t=>t.stop());
-     try{room.removeStream(stream,{target:old.peer})}catch{}
+     try{room.removeStream(stream,{target:old?.peer})}catch{}
      stream=null;
    }
    audio.pause();audio.srcObject=null;
@@ -20,18 +20,25 @@ export function connectCalls(room,peers){
    notify();
  }
  async function start(c){
-   if(call!==c)return;
+   if(call!==c||disposed)return;
    c.phase='connecting';notify();
    try{
      const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
-     if(call!==c){s.getTracks().forEach(t=>t.stop());return}
+     if(call!==c||disposed){s.getTracks().forEach(t=>t.stop());return}
      stream=s;
-     if(c.pending){listen(c.pending);delete c.pending}
      if(c.incoming)await send(c,'accept');
-     if(call!==c)return;
+     if(call!==c||disposed)return;
      await room.addStream(s,{target:c.peer,metadata:{nonce:c.nonce}});
+     if(call!==c||disposed)return;
+     if(c.pending){listen(c.pending);delete c.pending}
      if(c===call&&audio.srcObject){clearTimeout(timer);c.phase='live';notify()}
-   }catch{if(c===call){end();alert('เปิดไมโครโฟนหรือเชื่อมต่อสายไม่ได้ ลองตรวจสิทธิ์ไมโครโฟน')}}
+   }catch{
+     if(c===call){
+       end();
+       const el=document.getElementById('toast');
+       if(el){el.textContent='เปิดไมโครโฟนหรือเชื่อมต่อสายไม่ได้ ลองตรวจสิทธิ์ไมโครโฟน';el.style.opacity=1;setTimeout(()=>{el.style.opacity=0},4000)}
+     }
+   }
  }
  function ring(id,nonce,incoming,peer){
    if(!peer)return;
@@ -39,8 +46,8 @@ export function connectCalls(room,peers){
    timer=setTimeout(()=>end(),45000);notify();
    if(!incoming)send(call,'ring');
  }
- signal.onMessage((m,{userId:id,peerId:peer})=>{
-   if(!peer||!peers.has(id)||typeof m?.nonce!=='string'||m.nonce.length>50)return;
+ const offMsg=signal.onMessage((m,{userId:id,peerId:peer})=>{
+   if(disposed||!peer||!peers.has(id)||typeof m?.nonce!=='string'||m.nonce.length>50)return;
    if(m.type==='ring'){if(!call)ring(id,m.nonce,true,peer);else send({id,peer,nonce:m.nonce},'end');return}
    if(call?.id!==id||call.peer!==peer||call.nonce!==m.nonce)return;
    if(m.type==='end')end(false);
@@ -48,10 +55,10 @@ export function connectCalls(room,peers){
  });
  function listen(s){
    audio.srcObject=s;audio.play().catch(notify);
-   if(stream){clearTimeout(timer);call.phase='live';notify()}
+   if(stream&&call?.phase==='connecting'){clearTimeout(timer);call.phase='live';notify()}
  }
- room.onPeerStream((s,{userId,peerId,metadata})=>{
-   if(!call||userId!==call.id||peerId!==call.peer||metadata?.nonce!==call.nonce||!s.getAudioTracks().length)return;
+ const offStream=room.onPeerStream((s,{userId,peerId,metadata})=>{
+   if(disposed||!call||userId!==call.id||peerId!==call.peer||metadata?.nonce!==call.nonce||!s.getAudioTracks().length)return;
    if(call.phase==='ringing'){call.pending=s;return}
    if(call.phase==='connecting')listen(s);
  });
@@ -60,6 +67,6 @@ export function connectCalls(room,peers){
  window.addEventListener('pagehide',stop);
  api={get state(){return call},peers,dial(id){if(!call&&peers.has(id))ring(id,crypto.randomUUID(),false,room.getUsers()[id]?.peerIds?.[0])},
    accept(){if(call?.phase==='incoming')start(call)},play(){audio.play().catch(()=>{})},
-   end:stop,left(id){if(call?.id===id)end(false)},dispose(){if(typeof unbind==='function')unbind();window.removeEventListener('pagehide',stop);end(false);api=null}};
+   end:stop,left(id){if(call?.id===id)end(false)},dispose(){disposed=true;if(typeof offMsg==='function')offMsg();if(typeof offStream==='function')offStream();if(typeof unbind==='function')unbind();window.removeEventListener('pagehide',stop);end(false);api=null}};
  notify();
 }

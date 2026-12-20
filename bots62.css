@@ -86,6 +86,22 @@ body.touch #b62-hud{top:calc(var(--t,14px) + 92px);font-size:12px;padding:5px 10
 .b62-typing{opacity:.68;font-style:italic}
 #b62-panel,#b62-chat,#b62-ai{touch-action:manipulation;-webkit-user-select:text;user-select:text}
 .b62-note{display:block;padding:0 14px 12px;font-size:11.5px;color:#cdbfa9;line-height:1.45}
+/* ---------- society feed (AI customers talking among themselves) ---------- */
+.b62-soc{margin:0 12px 8px;border:1px solid #ffffff1c;border-radius:12px;background:#ffffff0a;overflow:hidden;flex:none}
+.b62-soc-h{display:flex;align-items:center;gap:8px;padding:8px 12px 4px}
+.b62-soc-h b{font-size:13px;color:#ffe7b8;white-space:nowrap}
+.b62-soc-h small{font-size:11px;color:#cdbfa9;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b62-soc-h span{font-size:11px;color:#f2d29b;opacity:.9;white-space:nowrap}
+#b62-soc-list{max-height:124px;overflow:auto;padding:2px 10px 8px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#f2d29b55 transparent}
+#b62-soc-list::-webkit-scrollbar{width:6px}#b62-soc-list::-webkit-scrollbar-thumb{background:#f2d29b44;border-radius:6px}
+.b62-soc-row{border-left:2px solid #f2d29b66;padding:2px 8px;display:flex;flex-direction:column;gap:1px}
+.b62-soc-row b{font-size:12.5px;color:#fff8e9;font-weight:700}
+.b62-soc-row b i{font-style:normal;color:#f2d29b;margin:0 2px}
+.b62-soc-row span{font-size:11px;color:#cdbfa9}
+.b62-soc-row em{font-size:11.5px;color:#e9dfcd;font-style:normal;line-height:1.4}
+.b62-soc-empty{font-size:11.5px;color:#cdbfa9;padding:2px 4px}
+body.touch #b62-input{font-size:16px}
+@media (max-width:560px){ #b62-panel{max-height:min(84dvh,720px)} #b62-soc-list{max-height:96px} }
 
 /* ---------- AI settings ---------- */
 #b62-ai{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:16;width:min(440px,93vw);max-height:88dvh;overflow:auto;overflow-x:hidden;padding-bottom:14px}
@@ -103,7 +119,7 @@ body.touch #b62-hud{top:calc(var(--t,14px) + 92px);font-size:12px;padding:5px 10
 
 /* ---------- small screens ---------- */
 @media(max-width:660px){
-  #b62-panel{width:min(340px,94vw);right:12px;top:calc(var(--t,14px) + 58px)}
+  #b62-panel{width:min(340px,94vw);right:12px;top:calc(var(--t,14px) + 104px)}
   #b62-chat{width:94vw;bottom:max(8px,env(safe-area-inset-bottom));max-height:70dvh}
   #b62-talk{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);font-size:14px;padding:7px 12px 7px 7px}
   .b62-msg{font-size:13.5px}
@@ -115,6 +131,13 @@ body.touch #b62-hud{top:calc(var(--t,14px) + 92px);font-size:12px;padding:5px 10
   #b62-talk{bottom:66px}
 }
 
-/* the in-game map sheet sits on the same corner as the HUD — hide the HUD while it is open */
-body:has(#map[style*="display: block"]) #b62-hud{display:none}
-body:has(#start:not([style*="display: none"])) #b62-talk{display:none}
+/* the in-game map sheet sits on the same corner as the HUD — hide the HUD while it or other overlays are open */
+body:has(#map[style*="display: block"]) #b62-hud,
+body:has(:is(#search,#bbcol,#marks,#menu)[style*="display: block"]) #b62-hud{display:none}
+body:has(#start:not([style*="display: none"])) :is(#b62-talk,#b62-hud){display:none}
+
+
+/* V64: group circles & town gossip in the society panel */
+.b62-soc-row.group{border-left:2px solid #7fd6b0; background:#7fd6b012}
+.b62-soc-row.group b{color:#cdf6e2}
+.b62-soc-news{border-left:2px solid #f2d29b;background:#f2d29b14;padding:4px 8px;font-size:11.5px;color:#ffe7b8;line-height:1.35}

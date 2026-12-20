@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=68';
+import {startBots62} from './bots62.js?v=78';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -227,7 +227,7 @@ const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json(
   const p = items.findIndex(it => it.z === z); rows.forEach(([t, v, pr, i, im, h, u], k) => Object.assign(items[p + k], { t, v, p: pr, i, im, h, u }));
 }).catch(() => { delete infoP[z]; });
 // phones/tablets: touch controls, half-size shelf atlases (atlas/m/) and shorter view distance
-const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent));
+const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent)) || new URLSearchParams(location.search).has('touch');
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
 const GFX = {
   veryLow: { th: 'ต่ำมาก', pr: .65, far: [10, 6], half: true, covers: 0, coverR: 0, coverWidth: 128, aniso: 1, surface: 0 },
@@ -245,12 +245,27 @@ if (TOUCH) {
   Object.assign(GFX.veryHigh, { pr: 1.35, half: true, covers: 22, coverWidth: 512, ao: false });
   Object.assign(GFX.ultra, { pr: 1.45, half: true, covers: 24, coverWidth: 650, ao: false });
 }
-// crash guard: 'gfxRun' is cleared whenever the page is left normally; still set at start = the last visit died (out of memory) -> back to low
-if (localStorage.getItem('gfxRun') && gfxLevels.indexOf(localStorage.getItem('gfx')) > 1) { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); }
-localStorage.setItem('gfxRun', '1');
-addEventListener('pagehide', () => localStorage.removeItem('gfxRun'));
-document.addEventListener('visibilitychange', () => { if (document.hidden) localStorage.removeItem('gfxRun'); else localStorage.setItem('gfxRun', '1'); });
-let gfxName = gfxLevels.includes(localStorage.getItem('gfx')) ? localStorage.getItem('gfx') : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
+// crash guard: 'gfxRun' + 'bwAlive' are cleared only on a clean exit (pagehide / leaving the store). If they are still
+// here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
+let prevCrash = false, prevAliveAt = 0; try { prevCrash = !!(localStorage.getItem('gfxRun') || localStorage.getItem('bwAlive')); prevAliveAt = +(JSON.parse(localStorage.getItem('bwAlive') || 'null')?.at || 0); } catch {}
+let crashN = 0; try { crashN = +(localStorage.getItem('bwCrashN') || 0); } catch {}
+// count a kill only if the previous heartbeat is fresh (<10 min) and the page never hid cleanly
+if (prevCrash && Date.now() - prevAliveAt < 600000) { crashN++; try { localStorage.setItem('bwCrashN', String(crashN)); } catch {} }
+else if (prevCrash) crashN = Math.min(crashN, 1);
+const SAFE_MODE = TOUCH && (crashN >= 2 || new URLSearchParams(location.search).has('safe'));
+if (prevCrash && TOUCH) { try { localStorage.setItem('gfxFell', SAFE_MODE ? '2' : '1'); } catch {} }
+try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {}
+addEventListener('pagehide', e => { if (document.visibilityState === 'visible' && !e.persisted) { try { localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive'); } catch {} } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {} } });
+let storedGfx = null; try { storedGfx = localStorage.getItem('gfx'); } catch {}
+if (TOUCH) {   // phones never run heavier than 'low'; repeated kills drop straight to SAFE_MODE
+  if (!gfxLevels.includes(storedGfx) || gfxLevels.indexOf(storedGfx) > gfxLevels.indexOf('low')) storedGfx = 'low';
+  if (crashN >= 1) storedGfx = 'low';
+  if (SAFE_MODE) storedGfx = 'veryLow';
+  try { localStorage.setItem('gfx', storedGfx); } catch {}
+} else if (prevCrash && gfxLevels.indexOf(storedGfx) > 1) { storedGfx = 'low'; try { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); } catch {} }
+window.__bwSafe = SAFE_MODE;
+let gfxName = gfxLevels.includes(storedGfx) ? storedGfx : TOUCH ? 'low' : 'medium', Q = GFX[gfxName];
 setSurfaceQuality(Q.surface ?? 1);
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
@@ -264,7 +279,7 @@ const ZONE_TH = { manga_en: 'การ์ตูนภาษาอังกฤษ
   kids_more: 'นิทาน · หนังสือเด็ก', gifts: 'ของขวัญ · เครื่องเขียน',
   ab_fiction: 'นิยายภาษาอังกฤษ', ab_nonfiction: 'สารคดี', ab_children: "Children's Books", ab_arts: 'ศิลปะ · ออกแบบ', ab_business: 'ธุรกิจ',
   ab_lifestyle: 'ไลฟ์สไตล์', ab_thailand: 'ไทย · อาเซียน', ab_travel: 'ท่องเที่ยว · แผนที่', ab_languages: 'พจนานุกรม · ภาษา', ab_thai_fic: 'นิยาย · วรรณกรรมไทย',
-  ab_thai_non: 'หนังสือไทยความรู้', ab_thai_kids: 'หนังสือเด็กภาษาไทย', ab_magazines: 'นิตยสาร', ab_gifts: 'ของขวัญ · เครื่องเขียน' };
+  ab_thai_non: 'หนังสือไทยความรู้', ab_thai_kids: 'หนังสือเด็กภาษาไทย', ab_magazines: 'นิตยสาร', ab_gifts: 'ของขวัญ · Asia Books' };
 const ZONE_H = { manga_en: [0.18, 0.2], manga_th: [0.17, 0.19], manga_jp: [0.17, 0.19], light_novel: [0.15, 0.19], japanese: [0.15, 0.21], chinese: [0.2, 0.23],
   art_design: [0.24, 0.29], children: [0.19, 0.28], food_travel: [0.22, 0.27],
   jp_bunko: [0.15, 0.16], jp_general: [0.18, 0.21], cn_more: [0.2, 0.23], thai_novels: [0.19, 0.21], kids_more: [0.19, 0.28], young_adult: [0.2, 0.23], arts_media: [0.23, 0.29],
@@ -277,7 +292,7 @@ const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz
   (h.name === 'round-court' ? courtRadius(x, y) < COURT.outer : x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1));
 
 // ---------- renderer & stability guards ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !SAFE_MODE, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
 let contextLost = false, lastLoopErrAt = 0;
 renderer.domElement.addEventListener('webglcontextlost', e => {
@@ -293,6 +308,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   if (t) { t.textContent = 'กู้คืนการแสดงผล 3D สำเร็จ'; t.style.opacity = 1; setTimeout(() => { t.style.opacity = 0; }, 2200); }
 }, false);
 addEventListener('unhandledrejection', e => { console.warn('Unhandled rejection:', e.reason); });
+addEventListener('pagehide', () => { try { savePoseNow(); } catch {} });
 addEventListener('error', e => { if (e.error) console.warn('Runtime error:', e.error); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && typeof dropSheets === 'function' && typeof clock !== 'undefined') {
@@ -479,8 +495,8 @@ function wantSheet(name, now) {
   }).catch(() => {}).finally(() => { sh.busy = false; sheetLoads--; });
 }
 function dropSheets(now) {   // free idle sheets and enforce an LRU cap to keep GPU/RAM bounded
-  const ttl = TOUCH || gfxName === 'low' ? 28 : 55;
-  const maxSheets = TOUCH ? 10 : gfxName === 'low' ? 14 : 28;
+  const ttl = SAFE_MODE ? 14 : TOUCH || gfxName === 'low' ? 28 : 55;
+  const maxSheets = SAFE_MODE ? 5 : TOUCH ? 10 : gfxName === 'low' ? 14 : 28;
   let changed = false;
   const active = [];
   for (const [, sh] of sheets) {
@@ -1107,11 +1123,13 @@ $('promenade-entry').onclick=()=>{
 };
 $('gallery-entry').onclick=async()=>{
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  if(sit||ladder||held)return;
   const ticket=++travel;
   try{
     const [ok]=await Promise.all([loadWing(),gallery.load()]);
     if(ticket!==travel)return;
     if(ok===false)throw Error();
+    district.clear();endGuide();vel.set(0,0,0);lvl=0;
     fl=1;curFZ=floorZ=FLOORS[1].z;gallery.level=2;
     camera.position.set(-32,-4,3);face(Math.PI);
     flash('เดินตรงข้ามโถงไปลิฟต์ C แล้วเลือกชั้น 6');
@@ -1419,22 +1437,34 @@ const blockedOn = (k, x, y) => {
 const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
 const keys = {};
+const clearKeys = () => { for (const k in keys) keys[k] = false; };
 addEventListener('keydown', e => {
-  if (window.__uiBusy || storeDialogOpen() || $('start').style.display !== 'none') return;
-  keys[e.code] = true;
-  if (e.code === 'Space' && !e.repeat) jump();
-  if (e.repeat) return;
+  if (window.__uiBusy || readerOpen || storeDialogOpen() || $('start').style.display !== 'none') return;
+  if (e.repeat) { if (e.code === 'Space') return; keys[e.code] = true; return; }
   if (payC) { if (e.code === 'KeyC' || e.code === 'Enter') { if ($('pay').querySelector('[data-g=paynow]')) payNow(); else if (!$('pay').querySelector('.done[hidden]')) closePay(); } else if (['KeyE', 'Escape'].includes(e.code)) closePay(); return; }
+  if (gacha.open) { if (e.code === 'KeyB') openNextBox(gacha.zone) || openNextBox(); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
+  if (e.code === 'Escape') {
+    clearKeys();
+    if ($('marks').style.display === 'block') { $('marks').style.display = 'none'; return; }
+    if ($('bbcol').style.display === 'block') { $('bbcol').style.display = 'none'; return; }
+    if (menuOpen) { closeMenu(); return; }
+    if ($('map').style.display === 'block') { $('map').style.display = 'none'; return; }
+    if ($('search').style.display === 'block') { closeSearch(); return; }
+    if (prodSel) { closeProd(); return; }
+    if (held) { putBack(); return; }
+    if (mouseMode) leaveStore();
+    return;
+  }
+  keys[e.code] = true;
+  if (e.code === 'Space') jump();
   if (e.code === 'KeyC') doCtx();
   if (e.code === 'KeyX') duck();
   if (e.code === 'Tab') { e.preventDefault(); toggleMouse(); }
-  if (e.code === 'Escape' && mouseMode) leaveStore();
   if (e.code === 'KeyN') music.toggle();
   if (menuOpen && /^Digit\d$/.test(e.code)) order((+e.code.slice(5) + 9) % 10);   // 1-9, then 0 for the 10th dish
   if (e.code === 'KeyK') { if (held && !held.carry) toggleMark(); else toggleMarks(); }
   if (e.code === 'KeyQ' && held) carry(!held.carry);
   if (e.code === 'KeyM') $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block';
-  if (gacha.open) { if (e.code === 'KeyB') openNextBox(gacha.zone) || openNextBox(); else if (['KeyE', 'KeyC', 'Escape'].includes(e.code)) closeGacha(); return; }
   if (e.code === 'KeyI') toggleCollection();
   if (e.code === 'KeyH' && courtMeal) toggleCourtMeal(courtMeal.key).catch(showCourtError);
   else if (e.code === 'KeyH' && (showing || carrying)) { carrying = null; setShowing(null); flash('เก็บของเข้ากระเป๋าแล้ว'); }
@@ -1480,7 +1510,10 @@ const enterFull = lockAfter => {
 const toggleFull = lock => { if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } else enterFull(lock); };
 $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
 $('fullbtn').addEventListener('click', e => { e.stopPropagation(); toggleFull(false); });
-addEventListener('keydown', e => { if (window.__uiBusy) return; if (e.code === 'KeyF' && !e.repeat && !readerOpen) toggleFull(false); });
+addEventListener('keydown', e => {
+  if (window.__uiBusy || readerOpen || storeDialogOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFull(false);
+});
 document.addEventListener('fullscreenchange', () => { fsSwitchT = performance.now(); $('fullbtn').textContent = document.fullscreenElement ? '⤡ ออกจากเต็มจอ' : '⛶ เต็มจอ'; });
 $('start').addEventListener('click', e => {
   if (e.target !== $('start') || e.isTrusted) return;
@@ -1495,12 +1528,28 @@ controls.addEventListener('lock', () => { $('start').style.display = 'none'; set
 // mouse mode (Tab / 🖱): the cursor is free, click things where it points, drag to look; WASD still walks
 let mouseMode = false, mNdc = { x: 0, y: 0 }, mDrag = null;
 function setMouse(on) { mouseMode = on; document.body.classList.toggle('mouse', on); $('mousebtn').textContent = on ? '🚶 กลับโหมดเดิน (Tab)' : '🖱 ใช้เมาส์ (Tab)'; }
+function safeLock() {
+  try {
+    const p = renderer.domElement.requestPointerLock?.();
+    if (p && typeof p.catch === 'function') p.catch(() => { if ($('start').style.display === 'none') enterWithMouse(); });
+    else if (!renderer.domElement.requestPointerLock) enterWithMouse();
+  } catch { if ($('start').style.display === 'none') enterWithMouse(); }
+}
 function toggleMouse() {
   if (touchOn || readerOpen) return;
-  if (mouseMode) { controls.lock(); return; }
+  if (mouseMode) { safeLock(); return; }
   setMouse(true); $('start').style.display = 'none'; if (controls.isLocked) controls.unlock(); flash('โหมดเมาส์: คลิกของได้เลย · ลากเมาส์เพื่อหันมอง · Tab กลับโหมดเดิน');
 }
-function leaveStore() { try { localStorage.removeItem('bwPose'); } catch {} setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock(); if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); } $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ'); }
+function leaveStore() {
+  clearKeys();
+  $('map').style.display = 'none'; $('marks').style.display = 'none'; $('bbcol').style.display = 'none';
+  if (menuOpen) closeMenu();
+  if ($('search').style.display === 'block') closeSearch();
+  try { localStorage.removeItem('bwPose'); localStorage.removeItem('bwAlive'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwCrashN'); } catch {}
+  setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock();
+  if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); }
+  $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ');
+}
 $('mousebtn').addEventListener('click', e => { e.stopPropagation(); toggleMouse(); });
 $('exitbtn').addEventListener('click', e => { e.stopPropagation(); leaveStore(); });
 renderer.domElement.addEventListener('mousedown', e => { if (!window.__uiBusy && mouseMode && e.button === 0) mDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
@@ -1526,7 +1575,7 @@ window.__storeUi = {
     const relock = uiWasLocked; window.__uiBusy = false; uiWasLocked = false;
     try { resetTouch?.(); } catch {}
     if (TOUCH || document.hidden) return;
-    if (relock && !mouseMode && $('start').style.display === 'none') { try { controls.lock(); } catch {} }
+    if (relock && !mouseMode && $('start').style.display === 'none') { safeLock(); }
     // whichever way the browser answers the lock request, never leave the visitor unable to walk
     setTimeout(() => {
       if (window.__uiBusy || controls.isLocked || mouseMode) return;
@@ -1602,14 +1651,14 @@ async function pickUp(hit) {
   obj.position.copy(p); obj.quaternion.copy(q); scene.add(obj);
   mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true;
   const dist = Math.max(0.4, Math.max(w, h) * 1.55);
-  held = { mesh, i, m, obj, it, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0, dist, img: 0, frontMat, backMat, tex: [] };
+  held = { mesh, i, m, obj, it, from: { p, q }, t: 0, dir: 1, rx: 0, ry: 0, dist, img: 0, frontMat, backMat, tex: [], sharedMap: null };
   // full-size images straight from the store's CDN: image 0 on the front; for books the 2nd image (usually the back cover) on the back
   const loadImg = (k, mat) => texLoader.load(it.local||imgURL(it, k), tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (held?.obj === obj) { held.tex.push(tx); mat.map = tx; mat.color.set(0xffffff); mat.needsUpdate = true; } else tx.dispose(); });
   const fallback = it.c >= 0 ? coverWin(it.c) : null;
   if (fallback) { held.tex.push(fallback); frontMat.map = fallback; }
   else frontMat.color.copy(body);
   if(it.spineOnly&&noCors(it)){frontMat.map=labelTex(it.t);held.tex.push(frontMat.map)}
-  else if(it.classic){frontMat.map=mesh.material.map;frontMat.color.set(0xffffff)}
+  else if(it.classic){held.sharedMap=mesh.material.map;frontMat.map=mesh.material.map;frontMat.color.set(0xffffff)}
   else if (!noCors(it)) { loadImg(0, frontMat); if (it.im.length > 1) loadImg(1, backMat); }
   else {
     const photo = it.photo || originalCoverIndex?.get(it.n);
@@ -1635,8 +1684,8 @@ function infoPanel() {
     ${it.local?`<a href="${esc(safeURL(it.u))}" target="_blank" rel="noopener">Standard Ebooks</a>`:''}
     ${held.mesh.count>1?`<div class="tbar"><button data-a="adjacent" data-dir="-1">‹ เล่มก่อนหน้า [</button><button data-a="adjacent" data-dir="1">] เล่มถัดไป ›</button></div>`:''}
     ${touchOn ? `<div class="tbar">${n > 1 ? '<button data-a="prev">◀</button><button data-a="next">▶</button>' : ''}${!edition(it.t)&&it.i ? '<button data-a="read">📖 ตัวอย่าง</button>' : ''}<button data-a="carry">🚶 ถือเดิน</button>${it.n >= 0 ? `<button data-a="mark">${isMarked(it.n) ? '★ เลิกมาร์ค' : '⭐ มาร์ค'}</button>` : ''}<button data-a="back">วางคืน</button></div>
-    <small>โซน ${ZONE_TH[it.z] || it.z} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
-    : `<small>โซน ${ZONE_TH[it.z] || it.z} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
+    <small>โซน ${esc(ZONE_TH[it.z] || it.z)} · ${n > 1 ? `ภาพ ${held.img + 1}/${n} · ` : ''}ลากนิ้วหมุนดูรอบ</small>`
+    : `<small>โซน ${esc(ZONE_TH[it.z] || it.z)} · ${extras} · ขยับเมาส์หมุนดูรอบ · คลิก/E วางคืน</small>`}`;
   $('info').style.display = 'block'; $('tPick').textContent = 'วาง';
 }
 function showImage(k) {
@@ -1695,7 +1744,7 @@ function resetJoy() {
 }
 function resetTouch() { resetJoy(); look.id = null; }
 const touchPanels = ['search', 'pay', 'menu', 'marks', 'bbcol', 'gacha', 'reader'].map($);
-const storeDialogOpen = () => $('phone57').open || $('market').open || $('directory').open || $('court-lift').open || $('court-shop').open || $('annex-books').open;
+const storeDialogOpen = () => $('phone57').open || $('market').open || $('directory').open || $('court-lift').open || $('court-shop').open || $('annex-books').open || $('places59')?.open || $('manual59')?.open;
 const touchPanelOpen = () => storeDialogOpen() || touchPanels.some(el => ['block', 'grid'].includes(el.style.display));
 renderer.domElement.addEventListener('pointerdown', e => {
   if (window.__uiBusy) return;
@@ -1732,8 +1781,8 @@ const endPointer = tap => e => {
 };
 addEventListener('pointerup', endPointer(true)); addEventListener('pointercancel', endPointer(false));
 renderer.domElement.addEventListener('lostpointercapture', endPointer(false));
-resetJoy(); addEventListener('resize', resetTouch); addEventListener('blur', resetTouch);
-document.addEventListener('visibilitychange', () => { if (document.hidden) resetTouch(); });
+resetJoy(); addEventListener('resize', resetTouch); addEventListener('blur', () => { resetTouch(); clearKeys(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetTouch(); clearKeys(); } });
 $('tBag').onclick = () => toggleCollection(); $('tPick').onclick = () => tapPick(); $('tAct').onclick = () => doCtx(); $('tMarks').onclick = () => toggleMarks(); $('tMus').onclick = () => music.toggle(); $('tJump').onclick = jump; $('tDuck').onclick = duck; $('tMenu').onclick = stopTouch;
 $('tMap').onclick = () => { $('map').style.display = $('map').style.display === 'block' ? 'none' : 'block'; };
 $('info').addEventListener('click', e => {
@@ -1746,12 +1795,21 @@ if (TOUCH && !document.fullscreenEnabled) $('fullbtn').hidden = true;
 // ---------- sample pages: Google Books embedded viewer (only books Google offers a preview for) ----------
 let gbReady = null;
 function loadGB() {
-  return gbReady ||= new Promise((res, rej) => {
+  if (gbReady) return gbReady;
+  gbReady = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = 'https://www.google.com/books/jsapi.js';
-    s.onload = () => { google.books.load(); const t0 = Date.now(), poll = setInterval(() => {   // the load callback is unreliable; wait for the viewer class
-      if (google.books.DefaultViewer) { clearInterval(poll); res(); } else if (Date.now() - t0 > 15000) { clearInterval(poll); rej(); } }, 100); };
-    s.onerror = rej; document.head.appendChild(s);
+    const fail = err => { gbReady = null; try { s.remove(); } catch {} rej(err || new Error('Google Books unavailable')); };
+    s.onload = () => {
+      if (!window.google?.books?.load) return fail();
+      try { google.books.load(); } catch (e) { return fail(e); }
+      const t0 = Date.now(), poll = setInterval(() => {   // the load callback is unreliable; wait for the viewer class
+        if (window.google?.books?.DefaultViewer) { clearInterval(poll); res(); }
+        else if (Date.now() - t0 > 15000) { clearInterval(poll); fail(); }
+      }, 100);
+    };
+    s.onerror = () => fail(); document.head.appendChild(s);
   });
+  return gbReady;
 }
 async function openReader() {
   const it = held?.it; if(!it)return;const id=edition(it.t);if(id)return openFull(id);if(!it.i)return;
@@ -1886,20 +1944,23 @@ function duck() { if (sit || ladder) return; crouch = !crouch; eyeH = crouch ? 0
 // ---------- food court and café: order, carry the plate, sit down and eat (play money, not real payments) ----------
 const FOOD = await fetch('./food.json').then(r => r.json()).catch(() => ({}));
 for(const [stall,menu] of Object.entries(FOOD))menu.forEach((row,i)=>{row.img='./editions53/food/'+stall+'-'+i+'.jpg'});
-recoverMarketJournal(localStorage);
-let wallet = +(localStorage.getItem('wallet') ?? 1000), reserved = reservedFunds(localStorage);
+const safeSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+const safeWallet = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 1000; };
+try { recoverMarketJournal(localStorage); } catch (e) { console.warn('recoverMarketJournal failed:', e); }
+let wallet = safeWallet(localStorage.getItem('wallet')), reserved = 0;
+try { reserved = reservedFunds(localStorage); } catch {}
 const availableWallet = () => wallet - reserved;
 // play money is earned by browsing: looking at a shelf up close or holding a book pays 20 baht a minute (1 baht every 3 s)
 let browseT = 0;
 const showWallet = (earning) => { $('wal').dataset.balance='฿'+availableWallet().toLocaleString(); $('wal').textContent = `💰 ฿${wallet.toLocaleString()} (เงินในเกม)${reserved ? ' · ใช้ได้ ฿' + availableWallet().toLocaleString() + ' · กันไว้ ฿' + reserved.toLocaleString() : ''}${earning ? ' · กำลังเลือกดู +20฿/นาที' : ''}`; $('wal').classList.toggle('on', !!earning); };
 function earn(dt, browsing) {
-  if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; wallet += 1; localStorage.setItem('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการเลือกดูสินค้า'); } }
+  if (browsing) { browseT += dt; if (browseT >= 3) { browseT -= 3; const stored = localStorage.getItem('wallet'); wallet = (stored == null ? wallet : safeWallet(stored)) + 1; safeSet('wallet', wallet); if (wallet % 20 === 0) flash('+20 ฿ จากการเลือกดูสินค้า'); } }
   showWallet(browsing);
 }
 showWallet(false);
 // money added from the admin page in another tab of this browser: take the new amount instead of overwriting it
 addEventListener('storage', e => {
-  if (e.key === 'wallet' && e.newValue != null) { wallet = +e.newValue || 0; showWallet(false); }
+  if (e.key === 'wallet' && e.newValue != null) { wallet = safeWallet(e.newValue); showWallet(false); }
   if (e.key === PENDING) updateReserved();
   if (e.key === 'bag' && e.newValue !== null) {
     const fresh = loadJSON('bag', {});
@@ -1948,7 +2009,7 @@ function closeGacha() { gacha.open = false; clearTimeout(gacha.t); $('gacha').st
 // ---------- bag: everything bought with play money (books, shop goods, blind-box figures); one thing can be held up to show ----------
 // bag: { 'b<item n>' | 'p<mall idx>': [count, title, image url, price] }
 const bag = loadJSON('bag', null) || Object.fromEntries(Object.entries(bbCol()).filter(([i]) => MALL?.items?.[i]).map(([i, c]) => ['p' + i, [c, MALL.items[i][0], MALL.items[i][2], MALL.items[i][1]]]));
-const saveBag = () => localStorage.setItem('bag', JSON.stringify(bag));
+const saveBag = () => safeSet('bag', JSON.stringify(bag));
 function addToBag(key, t, img, pr) { bag[key] = [(bag[key]?.[0] || 0) + 1, String(t).slice(0, 120), img, pr]; saveBag(); window.__market?.inventoryChanged(); }
 // ---------- shops, cashiers and staff: carry what you want to the shop's counter, pay, the staff bag it in the shop's bag ----------
 // bag: paper or plastic, in the shop's colours; img: the front of the brand's real paper bag (photo, cropped), printed on the 3D bag
@@ -2027,7 +2088,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=68';
+import {guest as staff57} from './guest57.js?v=78';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -2357,7 +2418,9 @@ function disposeFoodMesh(g) {
 function order(i) {
   const stall = menuOpen?.name;i=plan60.food[stall]?.[i];const d=foodMenuItem(stall,i); if (!d) return;
   if (availableWallet() < d.p) { flash('เงินในเกมที่ใช้ได้ไม่พอ'); return; }
-  wallet -= d.p; localStorage.setItem('wallet', wallet); showWallet(false); closeMenu();
+  const nextWallet = wallet - d.p;
+  if (!safeSet('wallet', nextWallet)) { flash('บันทึกยอดเงินไม่สำเร็จ'); return; }
+  wallet = nextWallet; showWallet(false); closeMenu();
   if (food) dropFood();
   if (courtMeal) toggleCourtMeal(courtMeal.key).catch(showCourtError);
   const g = foodMesh(stall, i);
@@ -2436,7 +2499,7 @@ const myPins = new Map();
 function syncPins() {
   for (const [n, sp] of myPins) if (!isMarked(n)) { scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); myPins.delete(n); }
   for (const m of marks) if (!myPins.has(m.n)) { const sp = makePin('#ffcf40'); sp.position.set(m.p[0], m.p[1] + 0.2, m.p[2]); scene.add(sp); myPins.set(m.n, sp); }
-  localStorage.setItem('marks7', JSON.stringify(marks));
+  safeSet('marks7', JSON.stringify(marks));
 }
 function toggleMark() {
   if (!held || held.it.n < 0) return; const n = held.it.n, i = marks.findIndex(m => m.n === n);
@@ -2446,12 +2509,17 @@ function toggleMark() {
 async function toggleMarks() {
   const el = $('marks'); if (el.style.display === 'block') { el.style.display = 'none'; return; }
   await Promise.all(marks.map(m => ensureInfo(items[m.n]?.z)));
-  el.innerHTML = `<b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b>` + (marks.length ? marks.map(m => { const it = items[m.n] || {};
-    return `<div class="mk"><span>${esc((it.t || '').slice(0, 60))}</span><a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒</a><button data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>🔖 สินค้าที่มาร์คไว้ (${marks.length})</b><button type="button" data-close-marks="1" aria-label="ปิด">✕</button></div>` + (marks.length ? marks.map(m => { const it = items[m.n] || {};
+    return `<div class="mk"><span>${esc((it.t || '').slice(0, 60))}</span><a href="${esc(safeURL(buyURL(it)))}" target="_blank" rel="noopener">🛒</a><button type="button" data-u="${m.n}">✕</button></div>`; }).join('') : '<p>ยังไม่มี — หยิบสินค้าแล้วกด ⭐ มาร์ค</p>')
     + `<small>ดาวสีทองบนแผนที่ (M) คือของที่มาร์ค · ดาวสีอื่นคือของที่เพื่อนมาร์ค</small>`;
   el.style.display = 'block';
 }
-$('marks').addEventListener('click', e => { const u = e.target.dataset?.u; if (u == null) return; marks.splice(marks.findIndex(m => m.n === +u), 1); syncPins(); toggleMarks(); toggleMarks(); });
+$('marks').addEventListener('click', e => {
+  if (e.target.dataset?.closeMarks) { $('marks').style.display = 'none'; return; }
+  const u = e.target.dataset?.u; if (u == null) return;
+  const idx = marks.findIndex(m => m.n === +u); if (idx < 0) return;
+  marks.splice(idx, 1); syncPins(); $('marks').style.display = 'none'; toggleMarks();
+});
 syncPins();
 
 // ---------- carry a book around (to a seat, to a friend) ----------
@@ -2934,7 +3002,7 @@ function ovTexture(it, now) {
 function updateCovers() {
   const want = [];
   const now = clock.elapsedTime;
-  if (!district.active && fl === 0 && camera.position.x > 28 && camera.position.y > -.1) loadOriginalCovers(now);
+  if (!district.active && fl === 0 && camera.position.x > 28 && -camera.position.z > -.1 && camera.position.x < 100) loadOriginalCovers(now);
   if (Q.covers) {
     camera.getWorldDirection(_of); const cp = camera.position, R2 = Q.coverR ** 2;
     for (const m of bookMeshes) {
@@ -2983,10 +3051,10 @@ function renderAO() {
   aoPass.blendIntensity = gfxName === 'ultra' ? .94 : .78;
   composer.render();
 }
-const reloadForGfx59=nq=>nq.half!==Q.half ||
-  (stableSurface59 && Math.min(devicePixelRatio,nq.pr)!==renderer.getPixelRatio());
+let gfxUserSwitch = false;
+const reloadForGfx59=nq=>gfxUserSwitch && nq.half!==Q.half;
 function setGfx(name) {
-  const nq = GFX[name]; localStorage.setItem('gfx', name);
+  const nq = GFX[name]; gfxUserSwitch = true; localStorage.setItem('gfx', name);
   if (reloadForGfx59(nq)) { location.reload(); return; }   // a different atlas size: start again with it
   gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; if(!stableSurface59)renderer.setPixelRatio(pr);
   setSurfaceQuality(Q.surface ?? 1);
@@ -3011,8 +3079,16 @@ const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn =
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
 let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
-let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX, poseSaveT = 0;
+let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX, poseSaveT = 0, beatT = 0, runGood = 0, crashReset = SAFE_MODE;
 // iOS Safari can drop the tab under memory pressure and reload the page: keep a light checkpoint so we come back where you were
+try {
+  const nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+  const hist = JSON.parse(localStorage.getItem('bwBoots.v1') || '[]').filter(x => Date.now() - x.t < 600000);
+  hist.push({ t: Date.now(), nav, href: location.pathname });
+  localStorage.setItem('bwBoots.v1', JSON.stringify(hist.slice(-20)));
+  window.__bwBoot = { reloads: hist.length, nav, rapid: hist.length >= 3 && hist.slice(-3).every(x => Date.now() - x.t < 90000) };
+  if (window.__bwBoot.rapid) console.warn('[bw] page reloaded rapidly (crash/OS reload?) —', hist.length, 'times in 10 min');
+} catch {}
 function savePoseNow() {
   if (document.getElementById('start').style.display !== 'none') return;
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
@@ -3253,6 +3329,14 @@ renderer.setAnimationLoop(() => {
   try {
   const dt = Math.min(clock.getDelta(), 0.05);
   if ((poseSaveT += dt) > 2.5) { poseSaveT = 0; try { savePoseNow(); } catch {} }
+  if ((beatT += dt) > 3) {
+    beatT = 0;
+    try {
+      localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE }));
+      if (!runGood && !document.hidden) runGood = performance.now();
+      if (runGood && performance.now() - runGood > 90000 && !crashReset) { crashReset = true; localStorage.setItem('bwCrashN', '0'); }
+    } catch {}
+  }
   if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
   if(!district.active&&camera.position.x< -33)gallery.load().catch(console.warn);
   gallery.update(district.active?0:camera.position.x,-camera.position.z,fl);
@@ -3412,7 +3496,7 @@ renderer.setAnimationLoop(() => {
     held.obj.position.lerpVectors(held.from.p, tgtP, e); held.obj.quaternion.slerpQuaternions(held.from.q, tgtQ, e);
     if (held.dir < 0 && held.t === 0) {
       held.mesh.setMatrixAt(held.i, held.m); held.mesh.instanceMatrix.needsUpdate = true; scene.remove(held.obj);
-      held.tex.forEach(t => t.dispose()); held.obj.material.forEach(m => { m.map?.dispose(); if (m !== pageMat) m.dispose(); }); held = null;
+      held.tex.forEach(t => { if (t !== held.sharedMap) t.dispose(); }); held.obj.material.forEach(m => { if (m.map && m.map !== held.sharedMap) m.map.dispose(); if (m !== pageMat) m.dispose(); }); held = null;
       if(nextSlot55){const next=nextSlot55;nextSlot55=null;pickUp(next)}
     }
   }
@@ -3423,7 +3507,7 @@ renderer.setAnimationLoop(() => {
     if (now - lastLoopErrAt > 5000) { lastLoopErrAt = now; console.error('Render loop error:', err); }
   }
 });
-if (localStorage.getItem('gfxFell')) { localStorage.removeItem('gfxFell'); flash('ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
+if (localStorage.getItem('gfxFell')) { const fell = localStorage.getItem('gfxFell'); localStorage.removeItem('gfxFell'); flash(fell === '2' ? 'ตรวจพบการโหลดซ้ำหลายครั้ง · เปิดโหมดเสถียรสำหรับมือถือ (ลดโหลดพิเศษ) ให้แล้ว' : 'ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 // what friends see of me, and helpers mp.js uses to draw them
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: courtMeal?.name || food?.name || '',
   courtDish: courtMeal ? [courtMeal.key, courtMeal.bites] : null,
@@ -3568,9 +3652,9 @@ const market = createMarket({
 });
 window.__market = market;
 const cityLife=window.__life57=life({
-  scene,camera,loader:roomLoader,stock:MALL,finish:finishSurface,scan:galleryMap,quality:()=>gfxName,bag,flash,shops:avenue.shops,
+  scene,camera,loader:roomLoader,stock:MALL,finish:finishSurface,scan:galleryMap,quality:()=>gfxName,half:()=>Q.half,bag,flash,shops:avenue.shops,
   face,titles,readBook:openFull,canGo,settle:settleMarket,available:availableWallet,ground:()=>floorZ,
-  gfx59:{levels:gfxLevels.map(k=>[k,GFX[k].th]),get:()=>gfxName,set:setGfx,restart:k=>reloadForGfx59(GFX[k])},
+  gfx59:{levels:gfxLevels.map(k=>[k,GFX[k].th]),get:()=>gfxName,set:setGfx,restart:k=>{ gfxUserSwitch = true; setGfx(k); }},
   active:()=>!district.active&&!fl,
   escape(){if(controls.isLocked)toggleMouse();resetTouch();for(const k of Object.keys(keys))keys[k]=false},
   async travel(x,y,a,t){
@@ -3590,13 +3674,13 @@ window.__dbg = { westRooms,avenue,annexes,loadAnnex,annexHit,tapPick,buyURL,get 
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการ บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);
 window.bookstoreStartupReady?.();
 // phones: if the tab was reloaded (Safari memory kill / accidental refresh) while walking, slip straight back in at the same spot
-(function resumeTouchRun() {
+function resumeTouchRun() {
   if (!TOUCH) return;
   let s = null; try { s = JSON.parse(localStorage.getItem('bwPose') || 'null'); } catch {}
-  if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Date.now() - (s.at || 0) > 180000) return;
+  if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Date.now() - (s.at || 0) > 300000) return;
   setTimeout(() => {
     try {
-      if (document.body.classList.contains('entered59')) return;
+      if (document.body.classList.contains('entered59') || document.getElementById('start').style.display === 'none') return;
       document.body.classList.add('entered59');
       $('start').style.display = 'none';
       const f = Math.max(0, Math.min(FLOORS.length - 1, s.fl | 0));
@@ -3605,22 +3689,29 @@ window.bookstoreStartupReady?.();
       if (Number.isFinite(s.yaw) && Number.isFinite(s.pitch)) { camera.quaternion.setFromEuler(new THREE.Euler(s.pitch, s.yaw, 0, 'YXZ')); camQ.copy(camera.quaternion); }
       try { startTouch(); } catch {}
       try { music.start(); } catch {}
-      flash?.('ยินดีต้อนรับกลับมา · เล่นต่อจากจุดที่เดินค้างไว้');
+      flash?.(window.__bwSafe ? 'ยินดีต้อนรับกลับมา · เล่นต่อจากจุดเดิม (โหมดเสถียรสำหรับมือถือ)' : 'ยินดีต้อนรับกลับมา · เล่นต่อจากจุดที่เดินค้างไว้');
     } catch (err) { console.warn('resume failed', err); }
   }, 700);
-})();
+}
+resumeTouchRun();
+addEventListener('pageshow', e => { if (e.persisted) resumeTouchRun(); });
+addEventListener('visibilitychange', () => {
+  if (!document.hidden && TOUCH) {
+    try { const q = JSON.parse(localStorage.getItem('bwPose') || 'null'); if (q && Date.now() - (q.at || 0) < 600000) setTimeout(resumeTouchRun, 1200); } catch {}
+  }
+});
 
 bakeContacts(FLOORS,COURT,courtShops);
-galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn);
-roomLoader.loadAsync('./district/front.glb?v=50').then(({scene:front})=>{front.traverse(district.decorate);scene.add(front)}).catch(console.warn);
+if (!SAFE_MODE) galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn);
+if (!SAFE_MODE) roomLoader.loadAsync('./district/front.glb?v=50').then(({scene:front})=>{front.traverse(district.decorate);scene.add(front)}).catch(console.warn);
 attachFit(promenade.scene);
-loadFrame58(roomLoader,'bays',finishSurface).then(model=>{
+if (!SAFE_MODE) loadFrame58(roomLoader,'bays',finishSurface).then(model=>{
   for(const x of [-23.5,1.5,26.5,49.5]){
     const g=mount58(model,scene,x,0,3,x===49.5 ? .84 : 1,.717);
     g.scale.z=.774;g.userData.level=0;atriumParts.push(g);
   }
 }).catch(console.warn);
-installAtrium().catch(()=>setTimeout(()=>installAtrium().catch(console.warn),5000));
+if (!SAFE_MODE) installAtrium().catch(()=>setTimeout(()=>installAtrium().catch(console.warn),5000));
 
 // ---- AI customers (V62): 20 living visitors on the main floor, walking the store's own collision map.
 setTimeout(() => {

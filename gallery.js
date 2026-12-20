@@ -1,5 +1,5 @@
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
-import {projectScan} from './district.js?v=58';
+import {projectScan} from './district.js?v=60';
 import {galleryLight} from './retail-light.js?v=56';
 import * as THREE from 'three';
 import plan from './atelier/walls55.js';

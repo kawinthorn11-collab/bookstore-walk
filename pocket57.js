@@ -2,11 +2,13 @@
 export function pocket(host,city){
  const c=document.createElement('canvas');c.width=640;c.height=336;c.className='game57';host.append(c);
  const ctx=c.getContext('2d'),help=document.createElement('p');host.append(help);
- const blocks=new Map(JSON.parse(localStorage.getItem('tiles57')||'[]'));
+ let savedTiles=[];try{const parsed=JSON.parse(localStorage.getItem('tiles57')||'[]');if(Array.isArray(parsed))savedTiles=parsed}catch{}
+ const blocks=new Map(savedTiles);
  let x=0,y=0,dx=1,dy=0,score=0,goal=[4,3],action='วาง',active=true;
  const key=(a,b)=>a+','+b;
  const hash=(i,j)=>Math.abs(Math.floor(Math.sin(i*41+j*79)*48317));
  function frame(){
+   ctx.font='bold 17px Arial';
    const size=32;
    for(let i=-10;i<=10;i++)for(let j=-5;j<=5;j++){
      const a=x+i,b=y+j,X=304+size*i,Y=152+size*j,k=hash(a,b);
@@ -45,7 +47,7 @@ export function pocket(host,city){
    }else if(!city){
      const id=key(x+dx,y+dy),n= Math.min(4,(blocks.get(id)||0)+(k==='Space'?1:-1));
      if(n>0)blocks.set(id,n);else blocks.delete(id);
-     localStorage.setItem('tiles57',JSON.stringify([...blocks]));
+     try{localStorage.setItem('tiles57',JSON.stringify([...blocks]))}catch{}
    }
    frame()
  }
@@ -59,7 +61,7 @@ export function pocket(host,city){
 export function ride(host,spin){
  const c=document.createElement('canvas');c.width=640;c.height=320;c.className='game57';host.append(c);
  const ctx=c.getContext('2d'),b=document.createElement('button');host.append(b);
- let time=0,score=0,turns=0,raf,angle;
+ let time=0,score=0,turns=0,raf,angle=0;
  const start=performance.now();
  function draw(now){
    time=(now-start)/1000;angle=time*(spin?2.3:3.2);ctx.fillStyle='#0e2b41';ctx.fillRect(0,0,640,320);

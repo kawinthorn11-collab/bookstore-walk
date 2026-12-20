@@ -1,7 +1,7 @@
 import plan60 from './stock60.js';
-import {navigation} from './ui59.js';
+import {navigation} from './ui59.js?v=78';
 import {photo} from './retail57.js';
-import {guest,normalizeLook,wardrobePreview} from './guest57.js?v=68';
+import {guest,normalizeLook,wardrobePreview} from './guest57.js?v=78';
 import {currentCall} from './call57.js';
 import {pocket,ride} from './pocket57.js';
 import wardrobe from './life57/wardrobe.js';
@@ -16,6 +16,7 @@ export function life(options){
  const retail=stock?plan60.retail.all:[],sky=skyline({...options,retail:plan60.retail.sky});
  const phone=$('phone57'),host=$('apps57'),status=$('notify57');
  let cleanup,screen='',courier,order,orderTimer,turn=0;
+ const dirScratch=new T.Vector3();
  let look=normalizeLook(read('look57',null));
  function node(tag,text,parent=host){
    const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n
@@ -152,7 +153,7 @@ export function life(options){
    if(!order)return;
    const left=(order.at-Date.now())/1000;
    if(left<=0){arrive();return}
-   if(left>6)return;
+   if(left>6||!options.active()){if(courier)courier.root.visible=false;return}
    if(!courier){
      courier=guest();courier.dress([21,53,1,0xf05c24,0x202631,0xffffff]);scene.add(courier.root);
      courier.ready.catch(()=>{});
@@ -160,7 +161,7 @@ export function life(options){
      parcel.position.set(0,1.05,-.31);courier.root.add(parcel);
    }
    const p=camera.position;
-   const f=camera.getWorldDirection(new T.Vector3());f.y=0;f.normalize();
+   const f=camera.getWorldDirection(dirScratch);f.y=0;f.normalize();
    let r=.2;
    for(;r<1.28+left*1.26;r+=.15)if(!canGo(p.x+f.x*r,-p.z-f.z*r,p.x+f.x*(r-.15),-p.z-f.z*(r-.15)))break;
    courier.root.visible=r>.98;
@@ -177,7 +178,7 @@ export function life(options){
  }
  function studio(){
    node('h2','Studio Live • คาราโอเกะ');button('ไปที่ห้อง',()=>visit(2));
-   const q=node('input');q.placeholder='เพลง หรือ URL ของ YouTube';q.type='search';
+   const q=node('input');q.placeholder='ชื่อเพลง / ลิงก์ YouTube';q.type='search';
    const tv=node('div');
    function watch(id){
      if(!/^[\w-]{11}$/.test(id))return;
@@ -198,16 +199,24 @@ export function life(options){
  function suite(){
    node('h2','Centara • Skyline Suite');
    node('p','ห้องพักจำลองพร้อมวิวกรุงเทพฯ');button('ไปที่หน้าห้อง',()=>visit(1));
-   const i=1+10*Math.min(99,Math.max(0,Math.floor((camera.position.x-560)/100)));
    if(options.active()&&sky.room(camera.position.x,-camera.position.z)===1)
      button('พักบนเตียง • มองวิว',()=>{sit('rest');options.face(1.2,-.07)});
-   button('ลุกจากเตียง',()=>go(sky.center(i),13,Math.PI/2))
+   if(seat?.mode==='rest')button('ลุกจากเตียง',()=>go(sky.center(1),13,Math.PI/2))
  }
- phone.onclose=()=>{clear();screen=''};
- phone.onkeydown=e=>e.stopPropagation();phone.onpointerdown=e=>e.stopPropagation();
+ phone.onclose=()=>{if(!phone.open){clear();screen=''}};
+ phone.onkeydown=e=>{
+   if(e.code==='KeyV'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select')){
+     e.preventDefault();phone.close();
+   }
+   e.stopPropagation();
+ };phone.onpointerdown=e=>e.stopPropagation();
  $('home57').onclick=()=>show();$('off57').onclick=()=>phone.close();
  $('launch57').onclick=()=>show();
- window.addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!phone.open&&!e.target.closest('input,textarea,dialog')&&$('start').style.display==='none')show()});
+ window.addEventListener('keydown',e=>{
+   if(e.code==='KeyV'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!window.__uiBusy&&!e.target.closest('input,textarea,dialog')&&$('start').style.display==='none'&&$('reader').style.display!=='grid'){
+     if(phone.open)phone.close();else show();
+   }
+ });
  function context(x,y){
    const i=sky.room(x,y);
    if(i<0||!options.active())return;

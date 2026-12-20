@@ -67,8 +67,13 @@ function compose(k) {
 }
 
 export class Music {
-  constructor() { this.on = localStorage.getItem('music') !== '0'; this.label = ''; this.group = null; this.ctx = null; this.cur = null; this.idx = {}; }
+  constructor() {
+    this.on = localStorage.getItem('music') !== '0'; this.label = ''; this.group = null; this.ctx = null; this.cur = null; this.idx = {};
+    this.tickT = 0; this.swapT = 0;
+    const b = document.getElementById('tMus'); if (b) b.textContent = this.on ? '🔊' : '🔇';
+  }
   start() {
+    if (!this.on) return;
     if (this.ctx) { this.ctx.resume().catch(() => {}); return; }
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
@@ -81,23 +86,37 @@ export class Music {
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
     this.verb = C.createConvolver(); this.verb.buffer = ir; const wet = C.createGain(); wet.gain.value = 0.32; this.verb.connect(wet); wet.connect(this.master);
     this.dry = C.createGain(); this.dry.gain.value = 0.8; this.dry.connect(this.master); this.dry.connect(this.verb);
-    setInterval(() => this.tick(), 100);
+    if (this.tickT) clearInterval(this.tickT);
+    this.tickT = setInterval(() => this.tick(), 100);
     if (this.group) this.play(this.next(this.group));
   }
   toggle() {
-    this.on = !this.on; localStorage.setItem('music', this.on ? '1' : '0');
-    if (this.ctx) { this.ctx.resume().catch(() => {}); this.fade(this.on && this.cur ? VOL : 0, 0.8); }
+    this.on = !this.on; try { localStorage.setItem('music', this.on ? '1' : '0'); } catch {}
+    if (this.on) {
+      if (!this.ctx) this.start();
+      else { this.ctx.resume().catch(() => {}); if (this.cur) this.fade(VOL, 0.8); }
+    } else if (this.ctx) {
+      this.fade(0, 0.4);
+      setTimeout(() => { if (!this.on && this.ctx?.state === 'running') this.ctx.suspend().catch(() => {}); }, 450);
+    }
     const b = document.getElementById('tMus'); if (b) b.textContent = this.on ? '🔊' : '🔇';
   }
   zone(g) {
     if (!LISTS[g]) g = 'mall';
     if (g === this.group) return; this.group = g;
-    if (!this.ctx) return;
-    this.fade(0, 1.2); clearTimeout(this.swapT); this.swapT = setTimeout(() => this.play(this.next(g)), 1300);
+    if (!this.ctx || !this.on) return;
+    this.fade(0, 1.2); clearTimeout(this.swapT); this.swapT = setTimeout(() => { if (this.on && this.ctx) this.play(this.next(g)); }, 1300);
   }
   next(g) { const l = LISTS[g]; this.idx[g] = ((this.idx[g] ?? (Math.random() * l.length | 0) - 1) + 1) % l.length; return l[this.idx[g]]; }
-  fade(v, s) { const t = this.ctx.currentTime, gn = this.master.gain; gn.cancelScheduledValues(t); gn.setValueAtTime(gn.value, t); gn.linearRampToValueAtTime(v, t + s); }
+  fade(v, s) {
+    const t = this.ctx.currentTime, gn = this.master.gain;
+    const cur = gn.value;
+    if (gn.cancelAndHoldAtTime) gn.cancelAndHoldAtTime(t);
+    else { gn.cancelScheduledValues(t); gn.setValueAtTime(cur, t); }
+    gn.linearRampToValueAtTime(v, t + s);
+  }
   play(k) {
+    clearTimeout(this.swapT);
     const C = this.ctx; this.stopPad();
     const [name, , , bpm, bpb, beat] = PIECES[k], root = ROOTS[(k * 5) % ROOTS.length], song = compose(k);
     this.cur = { k, song, i: 0, t0: C.currentTime + 0.3, spb: 60 / bpm, root, loops: 0 };
@@ -105,22 +124,36 @@ export class Music {
     // binaural pad: root an octave down on the left, a few Hz higher on the right
     const m = C.createChannelMerger(2), g = C.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(0.06, C.currentTime + 4);
     const oL = C.createOscillator(), oR = C.createOscillator(); oL.frequency.value = root / 2; oR.frequency.value = root / 2 + beat;
-    oL.connect(m, 0, 0); oR.connect(m, 0, 1); m.connect(g); g.connect(this.master); oL.start(); oR.start(); this.pad = { oL, oR, g };
+    oL.connect(m, 0, 0); oR.connect(m, 0, 1); m.connect(g); g.connect(this.master); oL.start(); oR.start(); this.pad = { oL, oR, g, m };
     if (this.on) this.fade(VOL, 1.5);
   }
-  stopPad() { if (!this.pad) return; const { oL, oR, g } = this.pad, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.4); oL.stop(t + 2); oR.stop(t + 2); this.pad = null; }
+  stopPad() {
+    if (!this.pad) return;
+    const { oL, oR, g, m } = this.pad, t = this.ctx.currentTime;
+    try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.35); } catch {}
+    if (this.ctx.state === 'running') { try { oL.stop(t + 2.2); oR.stop(t + 2.2); } catch {} }
+    else { try { oL.stop(); oR.stop(); oL.disconnect(); oR.disconnect(); m?.disconnect(); g.disconnect(); } catch {} }
+    this.pad = null;
+  }
   tick() {   // schedule notes ~0.3 s ahead
-    const c = this.cur; if (!c || !this.ctx) return;
-    const ev = c.song.events, end = c.t0 + c.song.beats * c.spb;
+    const c = this.cur; if (!c || !this.ctx || !this.on || this.ctx.state !== 'running') return;
+    const ev = c.song.events, end = c.t0 + c.song.beats * c.spb, now = this.ctx.currentTime;
     while (true) {
       if (c.i >= ev.length) {
-        if (++c.loops >= 2) { this.cur = null; setTimeout(() => { if (this.group) this.play(this.next(this.group)); }, 3000); return; }
-        c.i = 0; c.t0 = end;
+        if (++c.loops >= 2) {
+          this.cur = null;
+          clearTimeout(this.swapT);
+          this.swapT = setTimeout(() => { if (this.group && this.on && this.ctx) this.play(this.next(this.group)); }, 3000);
+          return;
+        }
+        c.i = 0; c.t0 = Math.max(end, now + 0.05);
         return;
       }
       const [b, d, v, len] = ev[c.i], t = c.t0 + b * c.spb * (1 + (Math.random() - 0.5) * 0.006);
-      if (t > this.ctx.currentTime + 0.3) return;
-      this.tine(this.freq(c, d), t, v * 0.6, Math.min(3, 1.4 + len * c.spb)); c.i++;
+      if (t > now + 0.3) return;
+      c.i++;
+      if (t < now - 0.06) continue;   // skip backlog notes after tab throttling instead of bursting simultaneously
+      this.tine(this.freq(c, d), t, v * 0.6, Math.min(3, 1.4 + len * c.spb));
     }
   }
   freq(c, d) { const sc = c.song.sc, o = Math.floor(d / 7), s = ((d % 7) + 7) % 7; return c.root * Math.pow(2, o + sc[s] / 12); }

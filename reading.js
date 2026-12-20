@@ -20,13 +20,14 @@ export async function readComplete(id,area,title){
   pdf.href='./reading/'+id+'.pdf';src.href='https://www.gutenberg.org/ebooks/'+id;
   try{
     const response=await fetch('./reading/'+id+'.json');
+    if(!response.ok)throw new Error('HTTP '+response.status);
     const pages=await response.json();
     if(seq!==session||!area.contains(page))return;
     input.max=pages.length;
     area.querySelector('span').textContent='/ '+pages.length;
     function jump(n){
       n=Math.max(1,Math.min(pages.length,Math.floor(+n||1)));
-      input.value=n;localStorage.setItem(key,n);
+      input.value=n;try{localStorage.setItem(key,n)}catch{}
       prev.disabled=n===1;next.disabled=n===pages.length;
       page.textContent=pages[n-1];page.scrollTop=0;
     }
@@ -36,5 +37,5 @@ export async function readComplete(id,area,title){
     page.ontouchstart=e=>{start=e.touches[0].clientX};
     page.ontouchend=e=>{const d=e.changedTouches[0].clientX-start;if(Math.abs(d)>70)jump(+input.value-Math.sign(d))};
     jump(localStorage.getItem(key));
-  }catch{page.textContent='เปิดหน้าอ่านไม่ได้ กด PDF เพื่อเปิดไฟล์ทั้งเล่มได้ครับ'}
+  }catch{if(seq===session&&area.contains(page))page.textContent='เปิดหน้าอ่านไม่ได้ กด PDF เพื่อเปิดไฟล์ทั้งเล่มได้ครับ'}
 }

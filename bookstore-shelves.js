@@ -9,9 +9,12 @@ dummy.needsUpdate = true;
 
 export function coverSheet(loader, name, count) {
   const page = { sampler: { value: dummy }, enabled: { value: 0 }, rows: Math.ceil(count / N), last: 0 };
+  let disposed = false;
   page.load = (time, anisotropy) => {
     page.last = time;
+    if (disposed) return Promise.resolve(null);
     if (!page.pending) page.pending = loader.loadAsync(`./store-covers/${name}.webp`).then(texture => {
+      if (disposed) { texture.dispose(); return null; }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = anisotropy;
       page.sampler.value = texture;
@@ -19,6 +22,15 @@ export function coverSheet(loader, name, count) {
       return texture;
     }).catch(() => { page.retry = time + 15; return null; });
     return page.pending;
+  };
+  page.dispose = () => {
+    disposed = true;
+    if (page.enabled.value) {
+      page.sampler.value?.dispose?.();
+      page.sampler.value = dummy;
+      page.enabled.value = 0;
+    }
+    page.pending = null;
   };
   page.release = time => {
     if (page.enabled.value && time - page.last > 28) {
@@ -153,7 +165,7 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
     const pitch=Math.min(.058,(left+available-px)/Math.max(1,last-first));
     if(!count)px+=(available-(last-first)*pitch)*.5;
     for(let k=first;k<last;k++){
-      const seed=parseInt(stack[k].key.slice(-5),16);
+      const seed=parseInt(stack[k].key.slice(-5),16)||0;
       const palette=seed%5<3?light:dark;
       bookAt(stack[k],px+(k-first+.5)*pitch,z,.143+(seed%43)*.001,.209+(seed%79)*.001,
         pitch*(.86+(seed%7)*.016),-1,palette[(seed>>>3)%palette.length]);
@@ -165,8 +177,8 @@ export function galleryBookcase({ books, printed, number, x, y, turn, plan, geo,
   mesh.userData.slots = slots;
   mesh.computeBoundingBox(); mesh.computeBoundingSphere();
   mesh.userData.releasePrint = () => {
-    page.pending?.then(texture=>texture?.dispose());
-    if(spine.enabled.value)spine.sampler.value.dispose();
+    page.dispose?.();
+    if(spine.enabled.value){spine.sampler.value.dispose();spine.sampler.value=dummy;spine.enabled.value=0;}
   };
   mesh.userData.updatePrint = (time, near, aniso) => {
     if (near) {

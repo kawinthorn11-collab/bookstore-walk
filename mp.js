@@ -1,4 +1,4 @@
-import {guest,normalizeLook} from './guest57.js?v=68';
+import {guest,normalizeLook} from './guest57.js?v=78';
 import {connectCalls,currentCall} from './call57.js';
 // mp.js: everyone who opens the site walks the same store. Peer-to-peer (WebRTC via Trystero; public signalling, no server
 // or account). Rooms hold up to 20 people: a full room sends newcomers on to the next one.
@@ -36,7 +36,7 @@ function figure() {
 }
 function setBook(p, n) {   // the book a friend is holding, in their hands, with its cover
   if (p.bookN === n) return; p.bookN = n;
-  if (p.book) { p.body.remove(p.book); p.book.material.forEach(m => { m.map?.dispose(); m.dispose(); }); p.book = null; }
+  if (p.book) { p.body.remove(p.book); p.book.geometry?.dispose(); p.book.material.forEach(m => { m.map?.dispose(); m.dispose(); }); p.book = null; }
   if (n < 0) return;
   const { items, coverTex } = window.__dbg, it = items[n]; if (!it) return;
   const body = new THREE.Color().setRGB(it.bd[0] / 255, it.bd[1] / 255, it.bd[2] / 255, THREE.SRGBColorSpace);
@@ -56,10 +56,10 @@ function setShow(p, idx, g = -1) {   // a shop item or blind-box figure a friend
   if (g >= 0) { const id = window.__dbg.SHOP_IDS?.[g]; if (!id) return; p.show = window.__dbg.shopBagMesh(id, 1); p.show.position.set(0.3, 0.45, -0.05); p.body.add(p.show); return; }
   const it = window.__dbg.MALL?.items[idx];
   const source = typeof idx === 'string' ? courtProductPhoto(idx) :
-    /^https:\/\//.test(it?.[2]) ? it[2] + '?width=256' : '';
+    /^https:\/\//.test(it?.[2]) ? it[2] + (it[2].includes('?') ? '&' : '?') + 'width=256' : '';
   if (!source) return;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  new THREE.TextureLoader().load(source, tx => { if (p.showN !== key) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; mat.map = tx; mat.needsUpdate = true; });
+  new THREE.TextureLoader().load(source, tx => { if (p.showN !== key) return tx.dispose(); tx.colorSpace = THREE.SRGBColorSpace; if (mat.map && mat.map !== tx) mat.map.dispose(); mat.map = tx; mat.needsUpdate = true; });
   p.show = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), mat); p.show.position.set(0, 1.18, -0.36); p.show.rotation.y = Math.PI; p.body.add(p.show);
 }
 function setDish(p, s) {
@@ -100,7 +100,7 @@ function setPins(p, marks) {   // their starred products, in their colour
 }
 // peer state comes from strangers: keep only the fields we use, as numbers/strings of sane size
 const num = (v, lo, hi, d = 0) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
-const str = (v, n) => (typeof v === 'string' ? v : '').replace(/[\x00-\x1f‪-‮⁦-⁩]/g, '').slice(0, n);
+const str = (v, n) => (typeof v === 'string' ? v : '').replace(/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').slice(0, n);
 function clean(s) {
   s = s && typeof s === 'object' ? s : {};
   const nItems = window.__dbg.items.length;
@@ -112,8 +112,8 @@ function clean(s) {
   const dish = menuItem && Number.isInteger(d[2]) && d[2] >= 1 && d[2] <= 5
     ? [d[0], d[1], d[2], Number.isInteger(d[3]) ? d[3] : -1] : null;
   return { look:normalizeLook(s.look), x: num(s.x, -200, 10561), z: num(s.z, -320, 200), yaw: num(s.yaw, -7, 7), fy: num(s.fy, -20, 32), name: str(s.name, 20).trim() || 'ผู้มาเยือน',
-    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : s.food, 30), dish, courtDish, sh: showCourt || /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
-    marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 200), num(m[2], -20, 20), num(m[3], -200, 200)]) };
+    held: Number.isInteger(s.held) && s.held >= 0 && s.held < nItems ? s.held : -1, food: str(dish ? menuItem.n : '', 30), dish, courtDish, sh: showCourt || /^[bpg]\d{1,6}$/.test(s.sh) ? s.sh : '', sit: !!s.sit, carry: !!s.carry,
+    marks: (Array.isArray(s.marks) ? s.marks : []).slice(0, 30).filter(m => Array.isArray(m)).map(m => [0, num(m[1], -200, 10561), num(m[2], -20, 32), num(m[3], -320, 200)]) };
 }
 function upsert(id, s) {
   const { scene } = window.__dbg; s = clean(s);
@@ -125,24 +125,25 @@ function upsert(id, s) {
   const shB = s.sh[0] === 'b' ? +s.sh.slice(1) : -1, shP = s.sh[0] === 'p' ? +s.sh.slice(1) : -1, shG = s.sh[0] === 'g' ? +s.sh.slice(1) : -1, shIt = window.__dbg.items[shB];
   if (shIt && !shIt.t) window.__dbg.ensureInfo(shIt.z);
   const sub = s.food ? `🍽 ${s.food}` : shG >= 0 ? `🛍 ช้อปที่ ${window.__dbg.SHOP_IDS?.[shG] ? (window.__dbg.SHOPS?.[window.__dbg.SHOP_IDS[shG]]?.en || '') : ''}` : shP >= 0 ? `✋ ${(window.__dbg.MALL?.items[shP]?.[0] || '').slice(0, 26)}` : shB >= 0 ? `✋ ${(shIt?.t || '').slice(0, 26)}` : s.held >= 0 ? `📖 ${(hi?.t || '').slice(0, 26)}` : '';
-  if (s.name !== p.name || sub !== p.sub) { if (p.tag) { p.obj.remove(p.tag); p.tag.material.map.dispose(); } p.tag = tag(s.name, sub); p.obj.add(p.tag); p.name = s.name; p.sub = sub; }
+  if (s.name !== p.name || sub !== p.sub) { if (p.tag) { p.obj.remove(p.tag); p.tag.material.map?.dispose(); p.tag.material.dispose(); } p.tag = tag(s.name, sub); p.obj.add(p.tag); p.name = s.name; p.sub = sub; }
   p.target.set(s.x, s.fy || 0, s.z); p.yaw = s.yaw; p.s = s;p.person.dress(s.look);
   p.body.position.y = s.sit ? -0.42 : 0; p.tag.position.y = s.sit ? 1.6 : 2.0;   // seated: lower, so friends at a table see each other across it
   const holdingFood = setDish(p, s);
   setBook(p, holdingFood ? -1 : shB >= 0 ? shB : s.carry ? -1 : s.held);
-  const handsBusy = holdingFood || shB >= 0 || s.held >= 0;
+  const handsBusy = holdingFood || shB >= 0 || (s.held >= 0 && !s.carry);
   setShow(p, handsBusy ? -1 : shownCourt ?? shP, handsBusy ? -1 : shG);
   p.holdingFood = holdingFood;
   setPins(p, s.marks || []);
   count();
 }
-function remove(id) {
+let overflowT = 0;
+function remove(id, silent = false) {
   const p = peers.get(id); if (!p) return;
   if (p.dish) window.__dbg.disposeFoodMesh(p.dish);
   setPins(p, []); setShow(p, -1, -1); window.__dbg.scene.remove(p.obj);p.person.root.removeFromParent();p.person.release(); p.obj.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
-  currentCall()?.left(id);peers.delete(id); toast(`${p.name} ออกไปแล้ว`); count();
+  currentCall()?.left(id);peers.delete(id); if (!silent) toast(`${p.name} ออกไปแล้ว`); count();
 }
-function leaveAll() { currentCall()?.dispose();const old = room; room = null; window.__market?.disconnect(); for (const id of [...peers.keys()]) remove(id); old?.leave(); count(); }
+function leaveAll() { clearTimeout(overflowT); overflowT = 0; currentCall()?.dispose();const old = room; room = null; window.__market?.disconnect(); for (const id of [...peers.keys()]) remove(id, true); old?.leave(); count(); }
 const count = () => { $('mp').textContent = room ? `👥 ออนไลน์ ${peers.size + 1} คน${roomNo > 1 ? ` (ห้อง ${roomNo})` : ''}${peers.size ? ' · ' + [...peers.values()].map(p => p.name).join(', ') : ''}` : ''; };
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; }, 3500); }
@@ -171,20 +172,28 @@ async function join(n) {
     removed ? remove(userId) : upsert(userId, s); });
   count();
   // a full room (20 already there) sends us on to the next one
-  setTimeout(() => { if (peers.size >= CAP && room) { leaveAll(); join(n + 1); } }, 4000);
+  clearTimeout(overflowT);
+  overflowT = setTimeout(() => {
+    if (peers.size >= CAP && room) {
+      leaveAll();
+      join(n + 1).catch(err => toast('ย้ายห้องไม่สำเร็จ: ' + (err?.message || err)));
+    }
+  }, 4000);
 }
-let last = 0; const e = new THREE.Euler();
+let last = 0, lastFrame = 0; const e = new THREE.Euler();
 (function loop(t) {   // send my state ~10x a second; ease everyone else toward theirs every frame
   requestAnimationFrame(loop);
+  const dt = Math.min(0.1, Math.max(0.001, (t - lastFrame) / 1000 || 0.016)); lastFrame = t;
   if (!room || !window.__dbg) return;
   const { camera } = window.__dbg;
   if (t - last > 1000 / SEND_HZ) {
     last = t; e.setFromQuaternion(camera.quaternion, 'YXZ');
-    me.set({ look:window.__life57?.look, x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +e.y.toFixed(2), name: myName(), wal: +(localStorage.getItem('wallet') ?? 1000), ...window.__dbg.me() });
+    me.set({ look:window.__life57?.look, x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +e.y.toFixed(2), name: myName(), ...window.__dbg.me() });
   }
+  const kp = 1 - Math.exp(-11 * dt), kr = 1 - Math.exp(-13 * dt);
   for (const p of peers.values()) {
-    p.person.walk(t*.001,p.target.distanceTo(p.obj.position)*9,p.holdingFood||p.bookN>=0||!!p.show?.isMesh);p.obj.position.lerp(p.target, 0.18);
-    let d = p.yaw - p.obj.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.obj.rotation.y += d * 0.2;
+    p.person.walk(t*.001,p.target.distanceTo(p.obj.position)*9,p.holdingFood||p.bookN>=0||!!p.show?.isMesh);p.obj.position.lerp(p.target, kp);
+    let d = p.yaw - p.obj.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.obj.rotation.y += d * kr;
   }
 })(0);
 

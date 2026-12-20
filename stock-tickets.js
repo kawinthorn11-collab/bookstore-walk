@@ -17,7 +17,7 @@ export function tickets(scene,load,shops){
    const sign=i<4?1:-1,base=-101.5+11*(i%4);
    const items=[...rows].sort((a,b)=>Number(!!b.credit)-Number(!!a.credit)||Number(!!b.display)-Number(!!a.display));
    for(const [j,item] of items.entries()){
-     if(j>=(shop.id===402?26:24))break;
+     if(j>=(shop.id>=500?12:shop.id===402?26:24))break;
      const side=j<12?-1:1,slot=j%3;
      const c=document.createElement('canvas');c.width=384;c.height=320;
      const g=c.getContext('2d');g.fillStyle='#28241e';g.fillRect(0,0,384,320);
@@ -29,11 +29,17 @@ export function tickets(scene,load,shops){
      const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
      if(item.display){
        const im=new Image();
+       im.crossOrigin='anonymous';
        im.onload=()=>{
-         if(active.get(shop)!==group)return;
+         if(active.get(shop)!==group||!im.width||!im.height)return;
          const w=im.width,h=im.height,f=Math.min(352/w,208/h);
          g.drawImage(im,192-w*f/2,119-h*f/2,w*f,h*f);
          map.needsUpdate=true
+       };
+       im.onerror=()=>{
+         if(active.get(shop)!==group)return;
+         g.fillStyle='#fff3dc';g.font='bold 24px sans-serif';g.textAlign='center';
+         g.fillText(shop.name,192,126,320);map.needsUpdate=true;
        };
        im.src=item.display;
      }else{
@@ -63,11 +69,12 @@ export function tickets(scene,load,shops){
    for(const [shop,g] of active){
      if(shop.floor!==3-level||Math.abs(g.userData.x-p.x)>(shop.side?24:11)||Math.abs(g.userData.z-p.z)>13)clear(shop,g);
    }
+   const now=performance.now();
    for(const [i,shop] of (level>=4?[...upper.values()].filter(s=>s.floor===3-level):shops[3-level]||[]).entries()){
      const x=shop.side?-85:-101.5+11*(i%4),z=shop.side?3-shop.side*16:3-(i<4?16:-16);
-     if(Math.abs(x-p.x)>(shop.side?23:7)||Math.abs(z-p.z)>10||active.has(shop))continue;
+     if(Math.abs(x-p.x)>(shop.side?23:7)||Math.abs(z-p.z)>10||active.has(shop)||(shop._retryAt||0)>now)continue;
      const g=new T.Group();Object.assign(g.userData,{x,z});active.set(shop,g);scene.add(g);
-     build(shop,i,g).catch(e=>{if(active.get(shop)===g)clear(shop,g);console.warn(e)});
+     build(shop,i,g).catch(e=>{shop._retryAt=performance.now()+5000;if(active.get(shop)===g)clear(shop,g);console.warn(e)});
    }
  }
  function pick(ray){

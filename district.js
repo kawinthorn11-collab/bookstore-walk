@@ -101,7 +101,11 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,prepareDis
      if(active!==l){
        flash('กำลังเปิดผัง '+f+' …');
        const [g,racks]=await Promise.all([loader.loadAsync('./district/'+f+'.glb?v='+(f==='L6'?55:50)),f==='L6'?prepareBooks(l.units.filter(o=>o.style),h):[],prepareDishes(l.units.map(u=>db.shops[u.ids[0]]).filter(r=>r?.[1]===7).map(r=>r[0]))]);
-       if(ticket!==request)return;
+       if(ticket!==request){
+         g.scene.traverse(o=>{o.geometry?.dispose?.();[].concat(o.material||[]).forEach(m=>{m?.map?.dispose?.();m?.dispose?.()})});
+         for(const m of racks){m.userData?.releasePrint?.();m.geometry?.dispose?.();[].concat(m.material||[]).forEach(mat=>mat?.dispose?.())}
+         return;
+       }
        clear();
        root=g.scene;root.position.set(BASE,h,0);root.traverse(decorate);books=racks;
        root.traverse(o=>{
@@ -173,6 +177,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,prepareDis
    return h?{mesh:h.object,i:h.instanceId,slot:h.object.userData.slots[h.instanceId]}:null;
  }
  function context(wx,y){
+   if(!active)return null;
    const x=wx-BASE;
    let u=active.units.find(v=>inside(v.ring,x,y));
    if(!u)u=active.units.find(v=>dist(v.door[0]-x,v.door[1]-y)<1.25);
@@ -240,6 +245,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,prepareDis
  }
  function draw(g,wx,y,yaw){
   g.fillStyle='#14272b';g.fillRect(0,0,420,300);
+  if(!active)return;
   g.save();g.translate(210,150);g.scale(2,-2);g.translate(BASE-wx,-y);
   for(const u of active.units){
     g.beginPath();for(const [a,b] of u.ring)g.lineTo(a,b);g.closePath();g.fillStyle=u.style?'#fbd081':u.ids.includes(target)?'#f39d91':'#78938e';g.fill();g.strokeStyle='#14272b';g.stroke();
@@ -254,7 +260,7 @@ export function createDistrict({scan,scene,loader,finish,prepareBooks,prepareDis
    }
    return false;
  }
- return {serve,visit,clear,update,context,act,pick,directory,draw,decorate,load,get active(){return active},get zone(){return active.f+' · '+locationName},blocked:(x,y)=>blocked(active,x-BASE,y)};
+ return {serve,visit,clear,update,context,act,pick,directory,draw,decorate,load,get active(){return active},get zone(){return active?active.f+' · '+locationName:locationName},blocked:(x,y)=>active?blocked(active,x-BASE,y):false};
 }
 export {prepare,arrival,blocked};
 

@@ -41,12 +41,16 @@ export function bazaar(scene,load){
    if(!rows.length||active.get(shop)!==slot)return;
    const photo=document.createElement('canvas');photo.width=2048;photo.height=896;
    const ctx=photo.getContext('2d');
-   await Promise.all(rows.map(async (item,i)=>{
-     const im=new Image();im.src=item.display;await im.decode();
+   await Promise.allSettled(rows.map(async (item,i)=>{
      const x=i%4*512,y=i<4?0:448;
      ctx.fillStyle='#12383b';ctx.fillRect(x,y,512,448);
-     const scale=Math.min(488/im.width,331/im.height);
-     ctx.drawImage(im,x+256-im.width*scale/2,y+176-im.height*scale/2,im.width*scale,im.height*scale);
+     try{
+       const im=new Image();im.src=item.display;await im.decode();
+       if(im.width&&im.height){
+         const scale=Math.min(488/im.width,331/im.height);
+         ctx.drawImage(im,x+256-im.width*scale/2,y+176-im.height*scale/2,im.width*scale,im.height*scale);
+       }
+     }catch{}
      ctx.textAlign='center';ctx.font='bold 27px Tahoma';ctx.fillStyle='#fff';ctx.fillText(item.name,x+256,y+381,486);
      ctx.fillStyle='#ffdfad';ctx.fillText('฿'+item.price.toLocaleString(),x+256,y+421)
    }));

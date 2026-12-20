@@ -1,4 +1,4 @@
-import {cover as editionCover} from './atelier.js?v=57';
+import {cover as editionCover} from './atelier.js?v=60';
 import { PENDING, commitMarketJournal, receiptChange, recoverMarketJournal, tradeReceipt } from './market-ledger.js';
 import { courtProductPhoto, isCourtConsumable } from './court-products.js?v=57';
 
@@ -6,7 +6,9 @@ const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem('market.' + key)) ?? fallback; }
   catch { return fallback; }
 };
-const write = (key, value) => localStorage.setItem('market.' + key, JSON.stringify(value));
+const write = (key, value) => { try { localStorage.setItem('market.' + key, JSON.stringify(value)); } catch {} };
+const validPending = p => p && typeof p === 'object' && typeof p.user === 'string' && validId(p.tx) && validId(p.id) && validKey(p.key) && Number.isFinite(p.price) && p.price > 0 && p.price <= 1_000_000;
+const safeListings = v => Array.isArray(v) ? v.filter(x => x && validId(x.id) && validPrice(x.price) && validKey(x.key)) : [];
 const validPrice = n => Number.isInteger(n) && n > 0 && n <= 1_000_000;
 const MAX_LISTINGS = 12;
 const validKey = key => typeof key === 'string' && /^(?:[bpc]\d{1,7}|a[a-f0-9]{12})$/.test(key) && !isCourtConsumable(key);
@@ -28,10 +30,11 @@ const money = n => '฿' + n.toLocaleString();
 const withTradeLock = run => navigator.locks ? navigator.locks.request('bookstore-market-ledger', run) : Promise.resolve().then(run);
 
 export function createMarket({ bag, available, settle, balanceChanged, paint, open, locate, name }) {
-  const listings = read('listings', []).filter(x => validId(x.id) && validPrice(x.price) && validKey(x.key));
+  const listings = safeListings(read('listings', []));
   let shopOpen = read('open', listings.length > 0);
-  let pending = read('pending', null), submitting = false;
-  const peers = new Map(), offers = new Map(), quotes = new Map();
+  const rawPending = read('pending', null);
+  let pending = validPending(rawPending) ? rawPending : null, submitting = false;
+  const peers = new Map(), offers = new Map(), quotes = new Map(), sentBids = new Map(), reqLog = new Map();
   let state, rpc, message, lastNotice = '';
   const button = document.getElementById('market-button');
   const dialog = document.getElementById('market');
@@ -51,8 +54,9 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
     const shops = [ownRows(), ...peers.values()].filter(rows => rows.length);
     const bays = [];
     for (let offset = 0; offset < MAX_LISTINGS && bays.length < MAX_LISTINGS; offset += 3) {
-      for (const rows of shops) if (rows[offset] && bays.length < MAX_LISTINGS) {
-        bays.push(rows[offset], rows[offset + 1], rows[offset + 2]);
+      for (const rows of shops) {
+        if (!rows[offset]) continue;
+        for (let i = 0; i < 3 && rows[offset + i] && bays.length < MAX_LISTINGS; i++) bays.push(rows[offset + i]);
       }
     }
     paint(bays);
@@ -70,7 +74,10 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
     if (pending) row((pending.ver === 2 ? 'รายการรอยืนยัน · กันเงินไว้ ' : 'รายการเดิมรอตรวจสอบ · ') + money(pending.price), null,
       [['ตรวจสอบอีกครั้ง', () => purchase()], ...(pending.ver === 2 ? [['ยกเลิกถ้าผู้ขายยังไม่ได้ส่งของ', () => purchase(null, null, null, true)]] : [])]);
     for (const x of ownRows()) row(x.title + ' · ของคุณ · ' + money(x.price), x.img, [
-      ['แก้ราคา', () => { select.add(new Option(x.title, x.key)); select.value = x.key; input.value = x.price; input.focus(); }],
+      ['แก้ราคา', () => {
+        if (![...select.options].some(o => o.value === x.key)) select.add(new Option(x.title, x.key));
+        select.value = x.key; input.value = x.price; input.focus();
+      }],
       ['เก็บเข้ากระเป๋า', () => { removeListing(x.id); publish(); }]
     ]);
     for (const [user, rows] of peers) {
@@ -139,8 +146,10 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
     if (value === null) return;
     const price = Number(value);
     if (!validPrice(price) || price >= x.price) return notice('กรุณากรอกราคาที่ต่ำกว่าราคาตั้งขาย');
+    const bidKey = user + ':' + x.id;
+    sentBids.set(bidKey, price);
     message.send({ type: 'bid', id: x.id, price, name: name() }, { target: user })
-      .then(() => notice('ส่งราคาที่เสนอแล้ว'), () => notice('ส่งข้อเสนอไม่สำเร็จ ผู้ขายอาจออกจากห้องแล้ว'));
+      .then(() => notice('ส่งราคาที่เสนอแล้ว'), () => { sentBids.delete(bidKey); notice('ส่งข้อเสนอไม่สำเร็จ ผู้ขายอาจออกจากห้องแล้ว'); });
   }
 
   async function answer(key, x, accepted) {
@@ -168,13 +177,14 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
       const tx = await withTradeLock(() => {
         recoverMarketJournal(localStorage);
         pending = read('pending', null);
+        if (!validPending(pending)) pending = null;
         if (pending) {
           if (user) { notice('กรุณาตรวจสอบรายการที่ค้างอยู่ก่อน'); return null; }
           return pending;
         }
         if (!x) return null;
         if (available() < price) { notice('เงินในเกมที่ใช้ได้ไม่พอ'); return null; }
-        pending = { ver: 2, user, id: x.id, key: x.key, price, token: quote?.token ?? null, tx: crypto.randomUUID() };
+        pending = { ver: 2, user, id: x.id, key: x.key, price, token: quote?.token ?? null, tx: crypto.randomUUID(), createdAt: Date.now() };
         write('pending', pending);
         balanceChanged();
         return pending;
@@ -196,9 +206,27 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
         } else throw new Error('Invalid receipt');
       });
     } catch {
-      notice('ยังติดต่อผู้ขายไม่ได้ ตรวจสอบอีกครั้งเมื่อทั้งสองคนออนไลน์ในห้องเดียวกัน');
+      const stale = cancel && pending && pending.ver === 2 && Date.now() - (pending.createdAt || 0) > 60_000;
+      if (stale && confirm('ติดต่อผู้ขายไม่ได้ หากแน่ใจว่าผู้ขายไม่ได้ส่งของ ต้องการบังคับล้างรายการและคืนยอดที่กันไว้ไหม?\n(อาจเกิดความคลาดเคลื่อนถ้าผู้ขายประมวลผลสำเร็จไปแล้ว)')) {
+        try {
+          await withTradeLock(() => {
+            recoverMarketJournal(localStorage);
+            const cur = read('pending', null);
+            if (cur?.tx === pending.tx) {
+              commitMarketJournal(localStorage, { [PENDING]: null, ['market.purchase.' + cur.tx]: { ...cur, outcome: 'force-cancelled' } });
+              balanceChanged();
+            }
+          });
+          notice('ล้างรายการที่ค้างและคืนยอดที่กันไว้แล้ว');
+        } catch {
+          notice('ล้างรายการไม่สำเร็จ');
+        }
+      } else {
+        notice('ยังติดต่อผู้ขายไม่ได้ ตรวจสอบอีกครั้งเมื่อทั้งสองคนออนไลน์ในห้องเดียวกัน');
+      }
     } finally {
-      pending = read('pending', null);
+      const latest = read('pending', null);
+      pending = validPending(latest) ? latest : null;
       submitting = false;
       update();
     }
@@ -233,17 +261,18 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
   button.onclick = () => {
     if (!locate()) return;
     open();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     update();
   };
   dialog.querySelector('.market-close').onclick = () => dialog.close();
   dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.addEventListener('click', e => e.stopPropagation());
   addEventListener('storage', e => {
-    if (e.key === PENDING) { pending = read('pending', null); update(); }
+    if (e.key === PENDING) { const p = read('pending', null); pending = validPending(p) ? p : null; update(); }
     if (e.key === 'market.listings' || e.key === 'market.open') {
-      shopOpen = read('open', listings.length > 0);
-      listings.splice(0, listings.length, ...read('listings', []).filter(x => validId(x.id) && validPrice(x.price) && validKey(x.key)));
+      listings.splice(0, listings.length, ...safeListings(read('listings', [])));
+      shopOpen = Boolean(read('open', listings.length > 0));
+      if (!shopOpen) { offers.clear(); quotes.clear(); }
       refreshListings();
     }
   });
@@ -253,12 +282,21 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
     inventoryChanged() { refreshListings(); },
     connect(room) {
       peers.clear();
+      offers.clear();
+      quotes.clear();
+      sentBids.clear();
+      reqLog.clear();
       state = room.makeUserState('market2', [], { maxBytes: 24576 });
       rpc = room.makeAction('mtbuy2', { kind: 'request' });
       message = room.makeAction('mtbid2');
       state.onChange((rows, { userId, self, removed, online }) => {
         if (self) return;
-        if (removed || !online || !Array.isArray(rows)) peers.delete(userId);
+        if (removed || !online || !Array.isArray(rows)) {
+          peers.delete(userId);
+          for (const k of [...offers.keys()]) if (k.startsWith(userId + ':')) offers.delete(k);
+          for (const k of [...quotes.keys()]) if (k.startsWith(userId + ':')) quotes.delete(k);
+          for (const k of [...sentBids.keys()]) if (k.startsWith(userId + ':')) sentBids.delete(k);
+        }
         else peers.set(userId, rows.slice(0, MAX_LISTINGS).filter(x => x && validId(x.id) && validKey(x.key) && validPrice(x.price)
           && typeof x.title === 'string' && typeof x.seller === 'string').map(x => ({
           id: x.id, key: x.key, price: x.price, title: x.title.slice(0, 120), seller: x.seller.slice(0, 20), img: cleanImage(x.img, x.key)
@@ -271,33 +309,41 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
           const x = shopOpen && ownRows().find(x => x.id === d.id);
           if (x && d.price < x.price) offers.set(userId + ':' + d.id, { ...x, user: userId, price: d.price, name: String(d.name || 'ผู้ชม').slice(0, 20) });
         } else if (d.type === 'reply') {
-          if (validId(d.token)) quotes.set(userId + ':' + d.id, { price: d.price, token: d.token });
+          const bidKey = userId + ':' + d.id;
+          const expected = sentBids.get(bidKey);
+          if (expected === undefined || d.price !== expected) return;
+          sentBids.delete(bidKey);
+          if (validId(d.token)) quotes.set(bidKey, { price: d.price, token: d.token });
           notice(d.token ? 'ผู้ขายรับราคาที่เสนอแล้ว' : 'ผู้ขายปฏิเสธข้อเสนอ');
         }
         update();
       });
       rpc.onRequest((d, { userId }) => withTradeLock(() => {
         if (!d || !validId(d.tx) || !validId(d.id) || !validPrice(d.price)) return { ok: false };
+        const now = Date.now(), log = (reqLog.get(userId) || []).filter(t => now - t < 15_000);
+        if (log.length >= 12) return { ok: false };
+        log.push(now); reqLog.set(userId, log);
         recoverMarketJournal(localStorage);
         const txId = userId + ':' + d.tx;
         const previous = tradeReceipt(localStorage, txId);
         if (previous) return previous;
-        const refuse = () => {
-          const receipt = { ok: false };
-          commitMarketJournal(localStorage, receiptChange(txId, receipt));
-          return receipt;
-        };
-        if (d.cancel || d.ver !== 2) return refuse();
-        const persisted = read('listings', []);
+        const persisted = safeListings(read('listings', []));
         const active = persisted.find(row => row.id === d.id && row.key === d.key);
         const x = read('open', shopOpen) && active && ownRows().find(x => x.id === active.id && x.price === active.price);
-        const quote = quotes.get(d.token);
-        if (!x || (d.price !== x.price && !(quote?.user === userId && quote.id === d.id && quote.price === d.price))) return refuse();
+        // Avoid persisting refusal receipts for unknown listings/closed shops/cancels (prevents remote localStorage DoS).
+        const refuse = (persist = false) => {
+          const receipt = { ok: false };
+          if (persist) { try { commitMarketJournal(localStorage, receiptChange(txId, receipt)); } catch {} }
+          return receipt;
+        };
+        if (d.cancel || d.ver !== 2) return refuse(Boolean(x));
+        const quote = validId(d.token) ? quotes.get(d.token) : null;
+        if (!x || (d.price !== x.price && !(quote?.user === userId && quote.id === d.id && quote.price === d.price))) return refuse(false);
         const receipt = { ok: true, key: x.key, title: x.title, img: x.img, price: d.price };
         const remaining = persisted.filter(row => row.id !== x.id);
         if (!settle({ change: d.price, key: x.key, changes: {
           ...receiptChange(txId, receipt), 'market.listings': remaining
-        } })) return refuse();
+        } })) return refuse(false);
         listings.splice(0, listings.length, ...remaining);
         clearNegotiation(x.id);
         notice('ขาย ' + x.title + ' สำเร็จ ได้รับ ' + money(d.price));
@@ -311,6 +357,8 @@ export function createMarket({ bag, available, settle, balanceChanged, paint, op
       peers.clear();
       offers.clear();
       quotes.clear();
+      sentBids.clear();
+      reqLog.clear();
       update();
     }
   };
