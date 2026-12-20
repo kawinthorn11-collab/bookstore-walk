@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=78';
+import { guest } from './guest57.js?v=80';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -375,12 +375,12 @@ function buildHotspots({ blocked, layout, fixtures }) {
 /* ------------------------------------------------------------------ main factory */
 export function startBots62(opts) {
   const { scene, camera, counters = [], shops = {}, blocked, fixtures = [], stalls = [], layout = {}, B, flash = () => {}, bubble = null, shopBagMesh = null, floorZ = () => 0 } = opts;
-  AI.load();
+  AI.load(); try { window.__bwBootAtMs ||= Date.now(); } catch {}
   // read the safe flag at start time (main.js sets window.__bwSafe before bots boot)
   const SAFE_NOW = MOBILE_LITE && !!(window.__bwSafe || (() => { try { return new URLSearchParams(location.search).has('safe'); } catch { return false; } })());
   if (SAFE_NOW) document.body.classList.add('bw-safe');
-  const MAX_LIVE_AVATARS = SAFE_NOW ? 4 : MOBILE_LITE ? 8 : 99;
-  const AVATAR_NEAR = SAFE_NOW ? 13 : 19, AVATAR_FAR = SAFE_NOW ? 15 : 21;
+  const MAX_LIVE_AVATARS = SAFE_NOW ? 2 : MOBILE_LITE ? 3 : 99;
+  const AVATAR_NEAR = SAFE_NOW ? 11 : 14, AVATAR_FAR = SAFE_NOW ? 13 : 16;
   const seats = layout.seats || [];
   buildNav(blocked, seats);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid
@@ -767,7 +767,10 @@ export function startBots62(opts) {
         if (near && !this.person) this.ensureAvatar(inTalk);
         else if (this.person && !inTalk && (!sameFloor || d > AVATAR_FAR)) this.dropAvatar();
       }
-      const vis = !!this.person && sameFloor && d < (MOBILE_LITE ? AVATAR_NEAR : 30); this.root.visible = vis;
+      const vis = !!this.person && sameFloor && d < (MOBILE_LITE ? AVATAR_NEAR : 30);
+      const tagOnly = MOBILE_LITE && !vis && sameFloor && d < 26 && started;
+      this.root.visible = vis || tagOnly;
+      if (this.tag) this.tag.visible = vis || tagOnly;
       if (vis) { this.person.walk(tSec + this.idx * .37, this.moving ? this.speedNow : 0, !!this.book); }
       // death/rotation
       if (now - this.born > this.life && this.state !== 'leaving') this.leave();
@@ -781,7 +784,7 @@ export function startBots62(opts) {
         case 'group': this.doGroup(dt, now); break;
         case 'leaving': this.doLeave(dt); break;
       }
-      if (vis) { this.root.position.set(this.pos.x, 0, -this.pos.y); this.root.rotation.y = this.yaw; }
+      if (vis || tagOnly) { this.root.position.set(this.pos.x, 0, -this.pos.y); this.root.rotation.y = this.yaw; }
     }
     get moving() { return this.state === 'walk' || this.state === 'toTill' || this.state === 'leaving'; }
     doWalk(dt) {
@@ -1140,6 +1143,7 @@ export function startBots62(opts) {
         <header><div><b>ลูกค้าในร้าน</b><small id="b62-sub">20 คน · อัปเดตสด</small></div><button class="b62-x" data-close="panel" aria-label="ปิด">✕</button></header>
         <div class="b62-tools"><button id="b62-ai-btn">⚙ ตั้งค่า AI (9router)</button><button id="b62-ai-state" disabled></button></div>
         <div class="b62-soc"><div class="b62-soc-h"><b>สังคมในร้าน</b><small>AI ลูกค้าคุยกันเอง</small><span id="b62-soc-n"></span></div><div id="b62-soc-list"></div></div>
+        <div class="b62-reload" id="b62-reload"></div>
         <div id="b62-list"></div>
       </aside>
       <section id="b62-chat" hidden role="dialog" aria-label="คุยกับลูกค้า">
@@ -1351,7 +1355,19 @@ export function startBots62(opts) {
   function publish(now) {
     if (now - lastBc > 1500) { lastBc = now; const msg = { t: 'state', at: Date.now(), bots: snapshotBots(), totals: totals(), ai: AI.snapshot(), society: society.log.slice(-6) }; if (bc) try { bc.postMessage(msg); } catch {} }
     if (societyDirty) { societyDirty = false; try { ui.renderSociety(); } catch {} }
-    if (now - lastHud > 1000) { lastHud = now; ui.renderHud(); if (!ui.panel.hidden) ui.renderList(); }
+    if (now - lastHud > 1000) {
+      lastHud = now; ui.renderHud();
+      if (!ui.panel.hidden) {
+        ui.renderList();
+        const rl = $('b62-reload');
+        if (rl) {
+          const lr = window.__bwLastReload; const tb = t => { try { return new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); } catch { return ''; } };
+          const up = Math.max(0, Math.round((Date.now() - (window.__bwBootAtMs || Date.now())) / 60000));
+          rl.textContent = lr ? `รีโหลดล่าสุด ${tb(lr.at)} · ${lr.scr} · เล่นไป ${Math.round(lr.dur / 1000)} วิ (เปิดรอบนี้ ${up} น.)` : `ยังไม่พบการโหลดใหม่เองในเครื่องนี้ · เปิดรอบนี้ ${up} น.`;
+          rl.dataset.bad = lr ? '1' : '0';
+        }
+      }
+    }
     if (now - lastPrompt > 220) {
       lastPrompt = now;
       const near = nearestBot(3.3);
@@ -1380,10 +1396,12 @@ export function startBots62(opts) {
   }, true);
 
   /* ------------------------------------------------------------------ boot */
-  let lastT = performance.now(), started = false;
+  let lastT = performance.now(), lastProc = 0, started = false;
   function frame(now) {
     if (!running) return; requestAnimationFrame(frame);
     if (document.hidden) { lastT = now; return; }
+    if (MOBILE_LITE && now - lastProc < 45) return;   // phones: AI/society logic at ~20 Hz instead of 60
+    lastProc = now;
     const dt = Math.min((now - lastT) / 1000 || .016, .08); lastT = now;
     if (!started) { started = true; ui = buildUI(); AI.onChange(() => { if (ui) { ui.renderAI(); ui.renderHud(); } }); }
     const tSec = now / 1000;

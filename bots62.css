@@ -141,3 +141,6 @@ body:has(#start:not([style*="display: none"])) :is(#b62-talk,#b62-hud){display:n
 .b62-soc-row.group{border-left:2px solid #7fd6b0; background:#7fd6b012}
 .b62-soc-row.group b{color:#cdf6e2}
 .b62-soc-news{border-left:2px solid #f2d29b;background:#f2d29b14;padding:4px 8px;font-size:11.5px;color:#ffe7b8;line-height:1.35}
+
+.b62-reload{margin:0 12px 8px;padding:6px 10px;border-radius:10px;border:1px solid #ffffff1a;background:#ffffff08;font-size:11px;line-height:1.35;color:#cdbfa9}
+.b62-reload[data-bad="1"]{border-color:#ffb06655;background:#ff9a4a12;color:#ffd9b0}

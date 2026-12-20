@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=78';
+import {startBots62} from './bots62.js?v=80';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -255,8 +255,8 @@ else if (prevCrash) crashN = Math.min(crashN, 1);
 const SAFE_MODE = TOUCH && (crashN >= 2 || new URLSearchParams(location.search).has('safe'));
 if (prevCrash && TOUCH) { try { localStorage.setItem('gfxFell', SAFE_MODE ? '2' : '1'); } catch {} }
 try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {}
-addEventListener('pagehide', e => { if (document.visibilityState === 'visible' && !e.persisted) { try { localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive'); } catch {} } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {} } });
+addEventListener('pagehide', e => { try { bwJournal('pagehide', { persisted: !!e.persisted }); } catch {} if (document.visibilityState === 'visible' && !e.persisted) { try { localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive'); } catch {} } });
+document.addEventListener('visibilitychange', () => { try { bwJournal(document.hidden ? 'hidden' : 'visible'); } catch {} if (!document.hidden) { try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {} } });
 let storedGfx = null; try { storedGfx = localStorage.getItem('gfx'); } catch {}
 if (TOUCH) {   // phones never run heavier than 'low'; repeated kills drop straight to SAFE_MODE
   if (!gfxLevels.includes(storedGfx) || gfxLevels.indexOf(storedGfx) > gfxLevels.indexOf('low')) storedGfx = 'low';
@@ -318,6 +318,41 @@ document.addEventListener('visibilitychange', () => {
 });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
+// phones: cap big textures to 512px (384 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
+const TEXCAP = TOUCH ? (SAFE_MODE ? 384 : 512) : 0;
+const _texDone = new WeakSet(); let _texNextAt = 0;
+function shrinkTexturesStep(now) {
+  if (!TEXCAP || now < _texNextAt) return;
+  _texNextAt = now + 1500;
+  const groups = new Map();
+  try {
+    scene.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
+      for (const m of ms) {
+        if (!m) continue;
+        for (const k in m) {
+          const t = m[k];
+          if (!t || !t.isTexture || t.isCompressedTexture || t.isDataTexture || _texDone.has(t)) continue;
+          const img = t.image; if (!img || !(img.width > TEXCAP) || !(img.height > TEXCAP)) continue;
+          if (!(img instanceof HTMLImageElement || (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) || img instanceof HTMLCanvasElement)) continue;
+          let g = groups.get(img); if (!g) { g = []; groups.set(img, g); } g.push(t);
+        }
+      }
+    });
+  } catch { return; }
+  let n = 0;
+  for (const [img, ts] of groups) {
+    if (++n > 2) break;
+    try {
+      const sc = TEXCAP / Math.max(img.width, img.height);
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+      const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(img, 0, 0, c.width, c.height);
+      for (const t of ts) { t.image = c; t.needsUpdate = true; _texDone.add(t); }
+      if (typeof img.close === 'function') { try { img.close(); } catch {} }
+    } catch {}
+  }
+  if (groups.size) _texNextAt = now + 300;
+}
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.36;
 scene.add(new THREE.HemisphereLight(0xfff4e5, 0x40372e, 0.38));
 const retailKey = new THREE.SpotLight(0xffe4c4, 0, 8, .88, .72, 2);
@@ -1545,10 +1580,11 @@ function leaveStore() {
   $('map').style.display = 'none'; $('marks').style.display = 'none'; $('bbcol').style.display = 'none';
   if (menuOpen) closeMenu();
   if ($('search').style.display === 'block') closeSearch();
-  try { localStorage.removeItem('bwPose'); localStorage.removeItem('bwAlive'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwCrashN'); } catch {}
+  try { localStorage.setItem('bwUserLeft', '1'); localStorage.removeItem('bwPose'); localStorage.removeItem('bwAlive'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwCrashN'); } catch {}
   setMouse(false); if (held) putBack(); if (controls.isLocked) controls.unlock();
   if (document.fullscreenElement) { wantFull = false; document.exitFullscreen(); }
   $('start').style.display = 'grid'; status('คลิกเพื่อเดินต่อ');
+  try { bwJournal('left'); } catch {}
 }
 $('mousebtn').addEventListener('click', e => { e.stopPropagation(); toggleMouse(); });
 $('exitbtn').addEventListener('click', e => { e.stopPropagation(); leaveStore(); });
@@ -2088,7 +2124,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=78';
+import {guest as staff57} from './guest57.js?v=80';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3079,15 +3115,47 @@ const musicZone = hn => ['books', 'manga', 'hallC'].includes(hn) ? 'kino' : hn =
 // ---------- loop ----------
 const clock = new THREE.Clock(), vel = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
 let hoverT = 0, dropT = 0, coverT = 0, aimingT = -9, earnT = 0, frames = 0, fpsT = 0, slowT = 0, fastT = 0;
-let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX, poseSaveT = 0, beatT = 0, runGood = 0, crashReset = SAFE_MODE;
+let PR_MAX = Math.min(devicePixelRatio, Q.pr), pr = PR_MAX, poseSaveT = 0, beatT = 0, runGood = 0, crashReset = SAFE_MODE, lastFrameAt = 0;
+// ---------- reload journal: records WHEN and on WHICH screen the page restarts (shown in the customers panel + console) ----------
+function bwClock(t) { try { return new Date(t || Date.now()).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); } catch { return ''; } }
+function bwScreen() {
+  try {
+    const st = document.getElementById('start'); if (st && st.style.display !== 'none') return 'หน้าเริ่มร้าน';
+    const z = document.getElementById('zone')?.textContent || '';
+    const chat = document.getElementById('b62-chat'); const inChat = chat && !chat.hidden ? ' · กำลังแชทลูกค้า' : '';
+    const p = document.getElementById('b62-panel'); const inPanel = p && !p.hidden ? ' · แผงลูกค้า' : '';
+    return 'ในร้าน' + (z ? ' · ' + z : '') + inChat + inPanel;
+  } catch { return 'ไม่ทราบหน้า'; }
+}
+function bwJournal(ev, extra) {
+  try {
+    const j = JSON.parse(localStorage.getItem('bwJournal.v1') || '[]');
+    j.push(Object.assign({ t: Date.now(), ev, scr: bwScreen() }, extra || {}));
+    while (j.length > 40) j.shift();
+    localStorage.setItem('bwJournal.v1', JSON.stringify(j));
+  } catch {}
+}
 // iOS Safari can drop the tab under memory pressure and reload the page: keep a light checkpoint so we come back where you were
 try {
   const nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+  let lastBeat = null, prevBoot = null, userLeft = false;
+  try { lastBeat = JSON.parse(localStorage.getItem('bwBeat.v1') || 'null'); } catch {}
+  try { const j = JSON.parse(localStorage.getItem('bwJournal.v1') || '[]'); for (let i = j.length - 1; i >= 0; i--) if (j[i].ev === 'boot' && Date.now() - j[i].t > 4000) { prevBoot = j[i]; break; } } catch {}
+  try { userLeft = localStorage.getItem('bwUserLeft') === '1'; localStorage.removeItem('bwUserLeft'); } catch {}
+  window.__bwLastReload = null;
+  if (lastBeat && prevBoot && Date.now() - lastBeat.t < 30 * 60000 && !userLeft && (nav === 'reload' || nav === 'navigate')) {
+    const lr = { at: lastBeat.t, scr: lastBeat.scr || 'ไม่ทราบหน้า', dur: Math.max(0, lastBeat.t - prevBoot.t), nav };
+    window.__bwLastReload = lr;
+    try { localStorage.setItem('bwReloadInfo.v1', JSON.stringify(lr)); } catch {}
+    console.warn('[bw] หน้าเว็บถูกโหลดใหม่เมื่อ', bwClock(lr.at), '·', lr.scr, '· เล่นได้', Math.round(lr.dur / 1000), 'วิ');
+  }
   const hist = JSON.parse(localStorage.getItem('bwBoots.v1') || '[]').filter(x => Date.now() - x.t < 600000);
   hist.push({ t: Date.now(), nav, href: location.pathname });
   localStorage.setItem('bwBoots.v1', JSON.stringify(hist.slice(-20)));
-  window.__bwBoot = { reloads: hist.length, nav, rapid: hist.length >= 3 && hist.slice(-3).every(x => Date.now() - x.t < 90000) };
+  window.__bwBoot = { reloads: hist.length, nav, rapid: hist.length >= 3 && hist.slice(-3).every(x => Date.now() - x.t < 90000), lastReload: window.__bwLastReload };
+  window.__bwWhy = () => { try { return { lastReload: window.__bwLastReload, beat: JSON.parse(localStorage.getItem('bwBeat.v1') || 'null'), journal: JSON.parse(localStorage.getItem('bwJournal.v1') || '[]') }; } catch { return { lastReload: window.__bwLastReload }; } };
   if (window.__bwBoot.rapid) console.warn('[bw] page reloaded rapidly (crash/OS reload?) —', hist.length, 'times in 10 min');
+  bwJournal('boot', { nav, reload: !!window.__bwLastReload });
 } catch {}
 function savePoseNow() {
   if (document.getElementById('start').style.display !== 'none') return;
@@ -3326,6 +3394,10 @@ function courtGuideTarget(p, destination, approach = destination) {
 
 renderer.setAnimationLoop(() => {
   if (!window.__life57 || contextLost || document.hidden) return;
+  const frameNow = performance.now();
+  if (TOUCH && frameNow - lastFrameAt < 28) return;   // phones: 30 fps cap saves GPU/CPU without changing game speed
+  lastFrameAt = frameNow;
+  try { shrinkTexturesStep(frameNow); } catch {}
   try {
   const dt = Math.min(clock.getDelta(), 0.05);
   if ((poseSaveT += dt) > 2.5) { poseSaveT = 0; try { savePoseNow(); } catch {} }
@@ -3333,6 +3405,7 @@ renderer.setAnimationLoop(() => {
     beatT = 0;
     try {
       localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE }));
+      try { localStorage.setItem('bwBeat.v1', JSON.stringify({ t: Date.now(), scr: bwScreen(), fl, zone: $('zone')?.textContent || '' })); } catch {}
       if (!runGood && !document.hidden) runGood = performance.now();
       if (runGood && performance.now() - runGood > 90000 && !crashReset) { crashReset = true; localStorage.setItem('bwCrashN', '0'); }
     } catch {}
@@ -3507,6 +3580,7 @@ renderer.setAnimationLoop(() => {
     if (now - lastLoopErrAt > 5000) { lastLoopErrAt = now; console.error('Render loop error:', err); }
   }
 });
+if (window.__bwLastReload) { const lr = window.__bwLastReload; setTimeout(() => { try { flash(`หน้าร้านถูกโหลดใหม่เมื่อ ${bwClock(lr.at)} · ${lr.scr} (เล่นไป ${Math.round(lr.dur / 1000)} วิ)`); } catch {} }, 3600); }
 if (localStorage.getItem('gfxFell')) { const fell = localStorage.getItem('gfxFell'); localStorage.removeItem('gfxFell'); flash(fell === '2' ? 'ตรวจพบการโหลดซ้ำหลายครั้ง · เปิดโหมดเสถียรสำหรับมือถือ (ลดโหลดพิเศษ) ให้แล้ว' : 'ครั้งก่อนหน้าเว็บปิดตัวเพราะหน่วยความจำเครื่องไม่พอ · ตั้งกราฟิกกลับเป็น ต่ำ ให้แล้ว'); }
 // what friends see of me, and helpers mp.js uses to draw them
 const me = () => ({ fy: +floorZ.toFixed(2), sit: sit ? 1 : 0, held: held && held.dir > 0 ? held.it.n : -1, carry: held?.carry ? 1 : 0, food: courtMeal?.name || food?.name || '',

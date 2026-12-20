@@ -142,4 +142,22 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - checkpoint `bwPose` ทุก 2.5 วิ + ตอนซ่อนหน้า; บนมือถือ reload/เปิดใหม่ใน 3 นาที → เข้าต่อที่จุดเดิมอัตโนมัติ (ทดสอบ d=0)
 - sw/cache เป็น `bookstore-v78` และ asset ตัวหลักทั้งหมด `?v=78` เพื่อไม่ให้เบราว์เซอร์ใช้ไฟล์เก่า (สาเหตุที่ทำให้เจอพฤติกรรมไม่ตรงหลังอัพเดท)
 
+## V80 — บันทึก "เวลา/หน้า" ที่รีโหลดเอง + ลดแรมมือถือหนัก ๆ + ลื่นขึ้น (19 Dec 2026)
+**ปัญหา:** ผู้ใช้ยังเจอหน้าร้านรีโหลดเองบน iPhone และขอให้บอกเวลา/หน้าเกิด + ทำให้ลื่น/กินแรมน้อยมาก. ตรวจในจำลอง iPhone (390×844 dpr3, UA iOS 18.3) พบว่าตอนเริ่มเล่นมี **texture memory ~432 MB (มี atlas 2040² หลายชุด), JS heap ~395 MB, skinned mesh 217 ชิ้น (6 avatar), 1.59M tris / 264 draw calls** — สูงพอที่ WebKit จะ jetsam ปิดแท็บเมื่อเดินเข้าพื้นที่ที่โหลด texture เพิ่ม.
+
+**1) Journal รีโหลด (บอกเวลา + หน้าที่เกิด):**
+- `bwJournal.v1` บันทึก event: `boot` (nav), `pagehide`, `hidden/visible`, `left`; `bwBeat.v1` heartbeat ทุก 3 วิ {t, scr, fl, zone}; `bwUserLeft` เมื่อกดออกจากร้านเอง
+- ตอน boot: ถ้า heartbeat ล่าสุด <30 นาที + มี boot ก่อนหน้า + ไม่ได้กดออกเอง → `window.__bwLastReload = {at, scr, dur, nav}` และ console.warn `[bw] หน้าเว็บถูกโหลดใหม่เมื่อ HH:MM:SS · หน้า · เล่นได้ N วิ`
+- แสดงผลในแอป: toast หลังโหลดใหม่ `"หน้าร้านถูกโหลดใหม่เมื่อ 20:28:00 · ในร้าน · โซน… (เล่นไป 22 วิ)"` และบรรทัดในแผง "ลูกค้าในร้าน" → `#b62-reload` ("รีโหลดล่าสุด … · เล่นไป … วิ · เปิดรอบนี้ … น."), console `__bwWhy()` คืน lastReload + beat + journal
+- ทดสอบ: reload จำลอง → `lastReload {at, scr:"ในร้าน", dur:22224}`, toast ขึ้นถูกต้อง, แผงแสดงผล, `errs []`
+
+**2) ลดแรม/ภาระมือถือ (ไม่แตะเดสก์ท็อป):**
+- `main.js`: **cap texture บนมือถือเป็น 512px (384 ใน SAFE_MODE)** โดยสแกน material textures ที่โหลดเข้าฉาก (รวม GLB) ทีละคู่, ย่อด้วย canvas แล้ว `t.image=canvas`, `needsUpdate`, และ `ImageBitmap.close()` คืนหน่วยความจำ decoded — วัดได้ texture estimate **431.6 → 84.8 MB** (ลด ~80%), JS heap **394.9 → 227.2 MB** (ลด ~42%)
+- เดสก์ท็อป/แท็บเล็ตความละเอียดสูงไม่ถูก cap (TEXCAP=0)
+- `bots62.js`: avatar พร้อมกันบนมือถือ **8 → 3** (SAFE 2), ระยะสร้าง 19 → 14 ม. / คืน 21 → 16 ม.; ลูกค้าที่อยู่ 14–26 ม. แสดง **ป้ายชื่อ (tag)** อย่างเดียวไม่สร้างตัว 3D → skinned mesh 217 → **31**, draw calls 264 → **217**, tris 1.59M → **1.42M**
+- ลูปมือถือ: world render **30 fps cap** (skip เฟรม <28ms), บอท/AI/society tick ~**20 Hz** (45ms) แทนทุกเฟรม; ยังคง ai/society timing เดิม
+- ผลทดสอบมือถือจำลอง v80: avatars ≤3, tags 6–9, `errs []`, fps ~33 (cap 30), ภาพยังเรนเดอร์ปกติ
+
+**3) ปรับ UX เล็กน้อย:** แผงลูกค้าโชว์สถานะรีโหลด + เวลาเปิดรอบนี้; toast แจ้งเมื่อตรวจพบการโหลดใหม่; asset bump `?v=80` / `bookstore-v80`
+
 
