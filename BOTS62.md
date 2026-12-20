@@ -172,4 +172,14 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - **แก้บั๊ก scope**: `started` ถูกประกาศในบล็อก `if (MOBILE_LITE)` แต่ถูกใช้ใน `tagOnly` นอกบล็อก (ทำให้ bot update throw เงียบ ๆ ผ่าน console.error) — ย้าย `const started` ออกมา; ตอนนี้ bot เดิน/คิด/เข้าสังคมได้ (ทดสอบพิกัดขยับ 3.5 ม. ใน 2.5 วิ; `stats groups 8 / conversations 66 / turns 140`, `tickErr null`, `errs []`)
 - ผลวัดมือถือจำลอง v83: avatars **0**, tags ~11, skinned 31 (โครงฉากเดิม), textures **~65 MB**, heap ~224 MB, calls ~219, tris 1.42M, fps ~33, `errs []`; cache `?v=83` / `bookstore-v83`
 
+## V84 — ปลดล็อกเฟรมเรต + โหมด "บูส 120" + วัด Hz/FPS สด (19 Dec 2026)
+- **ปลดเพดาน 30fps บนมือถือ** (ลบ `frameNow - lastFrameAt < 28`): เรนเดอร์วิ่งตาม rAF ของจอ (60/90/120/144 Hz); ยังมี `?fpscap=NN` ถ้าอยากล็อกเอง
+- **preset ใหม่ `boost` ("บูส 120")**: `pr` .6 มือถือ / .85 เดสก์ท็อป, `far` [9,6], ไม่มี AA/shadows/covers/surface, `camera.far` 38 (มือถือ) / 50 (เดสก์ท็อป); บนมือถือเป็น **ค่าเริ่มต้น** (เดสก์ท็อป: `?boost=1` / `?120` หรือกดปุ่มกราฟิก `G` วนจนถึง "บูส 120")
+- **โหมด boost = ลูกค้าเป็นป้ายชื่อล้วน** ทั้งมือถือและเดสก์ท็อป (ไม่มี skinned avatar bodies; `?avatars=1` เปิดoverrideได้) → ลด draw calls/CPU ต่อเฟรม
+- บอท/AI tick มือถือ 20 → ~30 Hz (`33ms`) เพื่อให้ป้ายชื่อขยับลื่นขึ้น
+- **adaptive resolution** อิง refresh ของจอ: ตรวจ Hz ด้วยการสุ่ม rAF หลายหน้าต่าง 14 วิ แล้วปัดเป็น 60/90/120/144 (`window.__bwDisplayHz`, `__bwHzRaw`); `adapt()` ตั้งเป้า `1/hz` แล้วลด `pixelRatio` ลง (boost ต่ำสุด .5) เมื่อเฟรมเกินงบ
+- **แสดง FPS สดบนปุ่มกราฟิก**: `⚙ บูส 120 · 118 fps` (อัปเดตทุก 0.5 วิ; `window.__bwFps`)
+- หมายเหตุความจริง: ใน VM ทดสอบ (software GPU) ได้ ~11 fps จึงยืนยัน 120 ไม่ได้จากเครื่องนี้; บน iPhone Safari/WebKit อาจ cap rAF ที่ 60Hz แม้จอ ProMotion (ถ้า badge ขึ้น ~60 = ข้อจำกัดเบราว์เซอร์ ไม่ใช่ฉาก) — ต้องดูค่าจริงบนเครื่องผู้ใช้
+- asset bump `?v=84` / `bookstore-v84`
+
 
