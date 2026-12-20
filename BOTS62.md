@@ -212,4 +212,27 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - หมายเหตุ: texture 2040px เต็มบน iPhone กิน ~431 MB — ถ้าต้องการเต็มกว่านั้นจริง ๆ ต้องยอมรับความเสี่ยง Safari kill หรือไปแอป native
 - asset bump `?v=91` / `bookstore-v91`
 
+## V92–V93 — แก้อาการเข้าแล้วแปปเดียวหลุด/รีโหลดบน iPhone (แก้ต้นตอแรม CPU+GPU โดยไม่เบลอภาพ) (20 Dec 2026)
+**ต้นเหตุจริงที่วัดได้จากโปรไฟล์ V91 (`t_ram91.mjs`):**
+1. `room-entry.glb` มี texture 1024×1024 จำนวน 47 ไฟล์ (~250 MB GPU + ~188 MB CPU decoded) ที่ถูก **โหลดและอัปโหลดขนาดเต็มก่อน** แล้ว `shrinkTexturesStep` ค่อยสร้าง `<canvas>` ใหม่ 40+ อันทีหลัง (+8s หลังเข้า → JS heap พุ่ง **298.8 → 411.5 MB**!).
+2. **`HTMLCanvasElement` ~110+ อันค้างอยู่ใน `texture.image` หลังอัปโหลด** (iOS Safari เก็บ backing store IOSurface/CoreGraphics ซ้ำอีกเท่าตัวของ GPU — รวมถึงป้ายร้านอาหาร 8×`2048×486` = 42 MB GPU + 32 MB Canvas, endcaps 38×`512×290` = 30 MB GPU + 23 MB Canvas, promenade 12×`512×224`, ป้ายชื่อบอท).
+3. **บั๊ก `main.js:3703`**: จุดเกิด `(-6, 1.6, 2.45)` ตรงเงื่อนไข `p.x < 50 && p.z > 0 && p.z < 6` → โหลด `mall/m/p0..p5.jpg` (ชั้น 1–2, **6 × 2040×2040!**) ตั้งแต่เฟรมแรกบนชั้น 0 (+50 MB GPU แม้หลัง cap).
+4. `bots62.js` สร้างตัวละคร 3D (206 bones) 5–6 ตัวพร้อมกันทันทีที่กดเข้า; `streamResidency` เรียก `geometry.dispose()` กับ mesh หลังกล้อง (Metal VBO churn).
+
+**สิ่งที่แก้ (คงภาพคมชัด `pr 1.0`, canvas `390×844`, AA เปิด, ตัวละคร 3D ยังอยู่, ไม่มี boost):**
+- **`installGltfRamCap(parser)`**: ถอดรหัสภาพใน GLB **ทีละไม่เกิน 3 ภาพ** และย่อขนาด **ก่อนอัปโหลดขึ้น GPU ครั้งแรก** (สี/diffuse **768px** = 2× ความกว้างจอมือถือ, PBR normal/roughness/metalness **512px**; rapid boot **512/384px**).
+- **`releaseCPUAfterUpload(tex)`**: ผูก `tex.onUpdate` (รันหลัง `gl.texImage2D` + mipmaps ของ Three.js r170) → คืน backing store ของ `<canvas>` (`width=height=0`) / `ImageBitmap.close()` ทันที เหลือเฉพาะฝั่ง GPU ไม่ค้าง RAM CPU ซ้ำซ้อน (จับภาพ `v93_mobile.png` ยืนยันไม่มีพื้นผิวดำ/หาย/เสียหาย).
+- **เลิกใช้ `shrinkTexturesStep` และ `streamResidency` `dispose()`** ที่ชนกันและทำให้เกิด heap spike/VBO churn; เพิ่ม `pmrem.dispose()` + `RoomEnvironment.dispose()`.
+- **แก้บั๊กโหลด `mall/m/p*.jpg` บนชั้น 0**: มือถือโหลดเฉพาะเมื่อลงชั้น 1–2 (`fl > 0`) หรืออยู่บนบันไดเลื่อน และทยอยโหลดทีละไฟล์ (ห่าง 650 ms, cap `1280px` / rapid `1024px`).
+- **ป้ายร้านอาหาร (`menuBoard`)** มือถือสร้างแบบ lazy เมื่อเดินเข้าใกล้ศูนย์อาหาร (`z > 14`), ย่อ 0.5× (`1024×243`, ยังคม 2.6× จอมือถือ) + คืน CPU หลังอัปโหลด; **endcaps** ย่อ `384×218` + คืน CPU หลังอัปโหลด; **ป้ายชื่อ/กล่องข้อความบอท** และ **promenade ระยะไกล** คืน CPU หลังอัปโหลด.
+- **ทยอยโหลด asset รอง** (`marble_01` 3.5s, `bays.glb` 5.5s, `district/front.glb` 7.5s, `atrium53.glb` 9.5s และข้าม atrium เมื่ออยู่ใน rapid boot loop).
+- **ทยอยสร้างตัวละคร 3D** มือถือสูงสุด 1 ตัว/750 ms, cap **4 ตัว** (rapid **3**, SAFE **2**).
+- **ป้องกันจอเทา/ดำเมื่อ `webglcontextrestored`**: ถ้าปล่อย CPU copy ไปแล้วบนมือถือ ให้บันทึกตำแหน่ง (`savePoseNow`) แล้วโหลดใหม่จุดเดิมอัตโนมัติ.
+- **ผลวัดจำลอง iPhone 390×844 dpr3 (V91 → V93):**
+  - GPU texture VRAM ชั้น 0: **`284.9 MB` → `108.9 MB`** (-62%, และ **-75%** จาก V80 `431.6 MB`)
+  - ในโหมด rapid + เปิดครบ 8 ป้ายศูนย์อาหาร: **`98.2 MB`**, `cpuReleased: 53`, `glErr: 0`, `errs: []`
+  - JS heap หลัง GC: ชั้น 0 **`278.7 MB`**, ชั้น 1 **`257.1 MB`** (รวม `mall/m` 6 แผ่นที่ `1280px`), `liveCanvasMB: 27.9 MB`, `avatars: 2`, `tags: 20`, `BOT_MOVED: 2.3`, `dpr: 1`, `canvas: 390×844`
+- **ตรวจภาพจริง `v93_mobile.png`**: เพดานไม้ พื้นหิน ชั้นวาง ต้นคริสต์มาส ปุ่ม UI และป้ายชื่อคมชัดปกติ ไม่มีพื้นผิวดำหรือแตก
+- asset bump `BWVER = 'v93'`, `?v=93` / `bookstore-v93`
+
 

@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=91';
+import { guest } from './guest57.js?v=93';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -330,8 +330,8 @@ function makeTag(name, color = '#ffcf70') {
   g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 2; g.stroke();
   g.fillStyle = color; g.beginPath(); g.arc((320 - w) / 2 + 24, 34, 7, 0, 7); g.fill();
   g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(name, (320 - w) / 2 + 40, 36, w - 52);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, opacity: .95 }));
-  sp.material.map.colorSpace = THREE.SRGBColorSpace; sp.scale.set(.82, .82 * 72 / 320, 1); sp.position.y = 2.02; sp.renderOrder = 29; return sp;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; window.__bwReleaseCPU?.(t);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, opacity: .95 })); sp.scale.set(.82, .82 * 72 / 320, 1); sp.position.y = 2.02; sp.renderOrder = 29; return sp;
 }
 function makeBubble(text, opts = {}) {
   const W = 640, H = 190; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -350,7 +350,7 @@ function makeBubble(text, opts = {}) {
   g.beginPath(); g.moveTo(W / 2 - 14, by + bh - 1); g.lineTo(W / 2, by + bh + 16); g.lineTo(W / 2 + 14, by + bh - 1); g.closePath(); g.fill();
   g.fillStyle = isBot ? '#ffe7b8' : '#2a1d14'; g.textAlign = 'center'; g.textBaseline = 'middle';
   shown.forEach((l, i) => g.fillText(l, W / 2, by + 20 + i * lh + lh / 2 - 4, maxW));
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; window.__bwReleaseCPU?.(tex);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   const sc = 1.6 / (W / bh); sp.scale.set(1.6, bh / W * 1.6, 1); sp.position.y = 2.36 + (bh / H) * .4; sp.renderOrder = 31; return sp;
 }
@@ -380,8 +380,9 @@ export function startBots62(opts) {
   const SAFE_NOW = MOBILE_LITE && !!(window.__bwSafe || (() => { try { return new URLSearchParams(location.search).has('safe'); } catch { return false; } })());
   if (SAFE_NOW) document.body.classList.add('bw-safe');
   const RAPID = !!window.__bwRapid;
-  const MAX_LIVE_AVATARS = SAFE_NOW ? 3 : MOBILE_LITE ? (RAPID ? 4 : 6) : 99;
-  const AVATAR_NEAR = SAFE_NOW ? 12 : RAPID ? 14 : 17, AVATAR_FAR = SAFE_NOW ? 14 : RAPID ? 16 : 19;
+  const MAX_LIVE_AVATARS = SAFE_NOW ? 2 : MOBILE_LITE ? (RAPID ? 3 : 4) : 99;
+  const AVATAR_NEAR = SAFE_NOW ? 11 : RAPID ? 13 : 15, AVATAR_FAR = SAFE_NOW ? 13 : RAPID ? 15 : 17;
+  let nextAvatarAt = 0;
   const seats = layout.seats || [];
   buildNav(blocked, seats);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid
@@ -678,6 +679,7 @@ export function startBots62(opts) {
     ensureAvatar(force = false) {
       if (this.person || !this.alive) return;
       if (!force && liveAvatars >= MAX_LIVE_AVATARS) return;
+      if (!force && MOBILE_LITE) { const nt = performance.now(); if (nt < nextAvatarAt) return; nextAvatarAt = nt + 750; }
       const p = guest(); try { p.ready?.catch?.(() => {}); } catch {}
       p.dress(this.look); this.root.add(p.root); this.person = p; liveAvatars++;
       if (this.holding && this.bookData) { const bd = this.bookData; this.bookData = null; this.attachBook(bd); }

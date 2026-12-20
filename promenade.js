@@ -82,7 +82,7 @@ export function bazaar(scene,load){
    }
    mat.map?.dispose();
    mat.map=mat.emissiveMap=new T.CanvasTexture(source);
-   mat.map.colorSpace=T.SRGBColorSpace;mat.map.anisotropy=4;slot.close=close
+   mat.map.colorSpace=T.SRGBColorSpace;mat.map.anisotropy=4;if(!close)window.__bwReleaseCPU?.(mat.map);slot.close=close
  }
  function update(p,enabled){
    for(const shop of shops){
