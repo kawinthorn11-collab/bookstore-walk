@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=89';
+import { guest } from './guest57.js?v=91';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -379,8 +379,9 @@ export function startBots62(opts) {
   // read the safe flag at start time (main.js sets window.__bwSafe before bots boot)
   const SAFE_NOW = MOBILE_LITE && !!(window.__bwSafe || (() => { try { return new URLSearchParams(location.search).has('safe'); } catch { return false; } })());
   if (SAFE_NOW) document.body.classList.add('bw-safe');
-  const MAX_LIVE_AVATARS = SAFE_NOW ? 4 : MOBILE_LITE ? 8 : 99;
-  const AVATAR_NEAR = SAFE_NOW ? 13 : 19, AVATAR_FAR = SAFE_NOW ? 15 : 21;
+  const RAPID = !!window.__bwRapid;
+  const MAX_LIVE_AVATARS = SAFE_NOW ? 3 : MOBILE_LITE ? (RAPID ? 4 : 6) : 99;
+  const AVATAR_NEAR = SAFE_NOW ? 12 : RAPID ? 14 : 17, AVATAR_FAR = SAFE_NOW ? 14 : RAPID ? 16 : 19;
   const seats = layout.seats || [];
   buildNav(blocked, seats);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid

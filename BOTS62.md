@@ -201,4 +201,15 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - หมายเหตุ: คืนคุณภาพเต็มทำให้ฉากหนักขึ้น (tris ~1.56M, calls ~267, texture เต็ม ~431 MB ก่อน stream) — ใน VM software GPU วัดได้ ~11fps (ไม่สะท้อนมือถือจริง); ต้องดูค่าจากเครื่องผู้ใช้
 - asset bump `?v=89` / `bookstore-v89`
 
+## V90–V91 — แก้ iPhone เดินนิดเดียวแล้วหลุด/รีโหลด (คืน texture เต็ม 2040 = 431MB หนักเกิน) (19 Dec 2026)
+**อาการ:** หลัง v89 คืน texture เต็ม 2040px (texture estimate ~431 MB, heap ~395 MB) + ตัวละคร 3D (skinned 186) บนมือถือ → เดินนิดเดียว Safari/WebKit jetsam kill แท็บ แล้วเปิดใหม่ก็โดนซ้ำจนเข้าไม่ได้.
+**แก้ (คงคุณภาพภาพ/พื้นผิวให้คม ไม่มี boost):**
+- **cap texture มือถือ 768px** (SAFE 384, rapid 512) — ยังเป็น **2× ความกว้างจอ 390px** (คม ไม่เบลอแบบ 256/boost), texture estimate ลด **431 → ~191 MB**, heap **395 → ~257 MB**; ตัวละคร 3D ยังอยู่ (≤6 ตัวใกล้ / SAFE 3, ระยะ 17/19 ม.), `pr 1.0` canvas 390×844, AA/shadows/medium คงเดิม
+- **streamResidency คืน GPU texture/geometry นอกจอ** กลับมาเปิดบนมือถือ (คุณภาพเท่าเดิม, re-upload เมื่อหันกลับ)
+- **rapid watchdog**: ถ้า boot ซ้ำ ≥3 ครั้งใน 2 นาที (`bwBoots.v1`, `window.__bwRapid`) → ลดเป็น 512px + ตัวละคร 4 + ระยะ 14/16 จนเล่นนิ่ง 90 วิ แล้วล้างประวัติ (คืนค่าปกติอัตโนมัติ) — กันลูป "รีโหลดแล้วเข้าไม่ได้"
+- **migration `bwVer='v91'`**: ล้าง `bwCrashN`/`gfxFell`/`gfxRun`/`bwAlive` และ gfx ที่ถูกบังคับลด (boost/veryLow/low) → เปิดครั้งแรกกลับเป็น "กลาง" คมชัด; SAFE_MODE only after 2 ขาด
+- ทดสอบมือถือจำลอง v91: `label "⚙ กลาง"`, `gfx medium`, `dpr 1`, canvas 390×844, texCap 768, tex estimate 191.2 MB (top 768×768), heap 256.8 MB, avatars 4, skinned 155, bots เดินได้ (1.9 ม./2.5 วิ), `errs []`
+- หมายเหตุ: texture 2040px เต็มบน iPhone กิน ~431 MB — ถ้าต้องการเต็มกว่านั้นจริง ๆ ต้องยอมรับความเสี่ยง Safari kill หรือไปแอป native
+- asset bump `?v=91` / `bookstore-v91`
+
 

@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=89';
+import {startBots62} from './bots62.js?v=91';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -249,7 +249,7 @@ if (TOUCH) {
 // here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
 // one-time migration per release: clear old crash counters and degradations from earlier versions (boost/veryLow) so a fresh default applies
 try {
-  const BWVER = 'v89';
+  const BWVER = 'v91';
   if (localStorage.getItem('bwVer') !== BWVER) {
     localStorage.setItem('bwVer', BWVER);
     localStorage.removeItem('bwCrashN'); localStorage.removeItem('gfxFell'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive');
@@ -332,7 +332,12 @@ document.addEventListener('visibilitychange', () => {
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 // phones: cap big textures to 256px (224 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
-const TEXCAP = TOUCH && SAFE_MODE ? 384 : 0;   // normal play keeps full texture resolution; only emergency SAFE_MODE caps
+let _rapidBoots = false; try { const rb = JSON.parse(localStorage.getItem('bwBoots.v1') || '[]').filter(x => Date.now() - x.t < 120000); _rapidBoots = rb.length >= 3; } catch {}
+window.__bwRapid = _rapidBoots;
+// phones: 768px cap is still 2x the 390px canvas (sharp, no visible blur), but cuts texture RAM from ~431MB to ~170MB so Safari stops killing the tab;
+// if the tab is still in a reload loop (_rapidBoots), drop to 512 until 90 s of stable play clears the history
+const TEXCAP = TOUCH ? (_rapidBoots ? 512 : 768) : 0;
+window.__bwTexCap = TEXCAP;
 const _texDone = new WeakSet(); let _texNextAt = 0;
 function shrinkTexturesStep(now) {
   if (!TEXCAP || now < _texNextAt) return;
@@ -2196,7 +2201,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=89';
+import {guest as staff57} from './guest57.js?v=91';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3509,7 +3514,7 @@ renderer.setAnimationLoop(() => {
       localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE }));
       try { localStorage.setItem('bwBeat.v1', JSON.stringify({ t: Date.now(), scr: bwScreen(), fl, zone: $('zone')?.textContent || '' })); } catch {}
       if (!runGood && !document.hidden) runGood = performance.now();
-      if (runGood && performance.now() - runGood > 90000 && !crashReset) { crashReset = true; localStorage.setItem('bwCrashN', '0'); }
+      if (runGood && performance.now() - runGood > 90000 && !crashReset) { crashReset = true; localStorage.setItem('bwCrashN', '0'); try { localStorage.removeItem('bwBoots.v1'); } catch {} }
     } catch {}
   }
   if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
