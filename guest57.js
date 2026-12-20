@@ -46,8 +46,8 @@ export function guest(){
  let look,model,old,released=false;
  let bones={}, poseArgs=[0,0,false], modelOffset=new T.Group();
  root.add(modelOffset);
- const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=80')
-   .catch(()=>new GLTFLoader().loadAsync('./conservatory/guest62.glb?v=80'))
+ const ready=(asset??=new GLTFLoader().loadAsync('./conservatory/guest63.glb?v=81')
+   .catch(()=>new GLTFLoader().loadAsync('./conservatory/guest62.glb?v=81'))
    .catch(e=>{asset=null;throw e})).then(g=>{
    if(released)return;
    model=cloneSkinned(g.scene);

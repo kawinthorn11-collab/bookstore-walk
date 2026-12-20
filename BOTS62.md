@@ -160,4 +160,6 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 
 **3) ปรับ UX เล็กน้อย:** แผงลูกค้าโชว์สถานะรีโหลด + เวลาเปิดรอบนี้; toast แจ้งเมื่อตรวจพบการโหลดใหม่; asset bump `?v=80` / `bookstore-v80`
 
+**v81:** แก้เงื่อนไข cap ให้จับ texture ที่ **กว้างหรือสูงเกิน 512px ด้านใดด้านหนึ่ง** (v80 จับเฉพาะที่ทั้งกว้างและสูงเกิน → พลาด texture แบน 2048×486 หลายชุด); วัดซ้ำมือถือจำลอง: texture estimate ~85–105 MB, heap ~227–243 MB, skinned 93 (มี 2 avatar), calls ~218, tris 1.42M, fps ~33, `errs []`; cache `?v=81` / `bookstore-v81`
+
 
