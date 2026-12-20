@@ -189,4 +189,16 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - ทดสอบใน VM (software GPU) ได้ ~11 fps จึงยืนยัน 120 ไม่ได้จากเครื่องนี้; ตัวเลขจริงดูที่ปุ่ม `⚙ บูส 120 · NN fps` / แผงลูกค้า
 - asset bump `?v=86` / `bookstore-v86`
 
+## V87–V89 — เอาบูสออก全部 คืนคุณภาพเต็ม: texture เต็ม, AA/shadows, ตัวละคร 3D, ค่าเริ่มต้น "กลาง" คมชัด (19 Dec 2026)
+ผู้ใช้แจ้งว่าภาพเบลอมากและไม่ต้องการลดทอนคุณภาพ/พื้นผิว — **ลบโหมด boost และการลดคุณภาพทั้งหมดที่เพิ่มไว้ใน V80–V86**:
+- ลบ `GFX.boost`, `?boost/?120`, การบังคับ boost บนมือถือ, `applyBoostLite` (ไม่มีผลเมื่อ __bwBoost=false), การลด `camera.far`/ปิด AA/ปิด shadows ของ boost
+- **TEXCAP = 0 ในโหมดปกติ** (ไม่ย่อ texture เลย; เหลือ cap 384 เฉพาะ SAFE_MODE ฉุกเฉิน); `streamResidency` ปกติคืนเฉพาะ geometry นอกจอ (ไม่ dispose texture ในโหมดปกติ → ไม่มีภาพเบลอ/กระตุกจากการโหลดใหม่)
+- **ปิด adaptive resolution** (`adapt()` return ทันที) — ไม่มีการลด pixelRatio ระหว่างเดิน ภาพคมคงที่
+- **คืนตัวละคร 3D บนมือถือ**: `ensureAvatar` กลับมาทำงาน, cap 8 (SAFE 4), ระยะ 19/21 ม. (SAFE 13/15), tag แสดงคู่กับตัว; แชท/กลุ่มทำงานเหมือนเดิม
+- **ค่าเริ่มต้นมือถือ = `medium` (กลาง)**: `pr 1.0` → canvas 390×844 (คม 1:1 CSS px), AA เปิด, shadows เปิด, half atlases + covers 8, far [22,12]; เดสก์ท็อป `medium` pr 1.25 เหมือนเดิม; ยังไม่ล็อกเฟรม (rAF ตามจอ) + มี FPS/Hz line ในแผง
+- **migration รายเวอร์ชัน** (`bwVer='v89'`): ถ้าเป็นเวอร์ชันเก่า ล้าง `bwCrashN`, `gfxFell`, `gfxRun`, `bwAlive` และถ้า `gfx` เป็นค่าที่ถูกบังคับลด (boost/veryLow/low) ลบออก → เปิด v89 ครั้งแรกกลับเป็น "กลาง" คมชัดอัตโนมัติ (กันเคสค้าง SAFE_MODE/veryLow ทำให้ภาพเบลอ)
+- ทดสอบจำลองผู้ใช้เก่า (bwCrashN=2, gfx=low, bwVer=v86): เปิด v89 → `gfx medium, crash 0, safe false, dpr 1, canvas 390×844, label "⚙ กลาง", avatars 5, tags 20, errs []`
+- หมายเหตุ: คืนคุณภาพเต็มทำให้ฉากหนักขึ้น (tris ~1.56M, calls ~267, texture เต็ม ~431 MB ก่อน stream) — ใน VM software GPU วัดได้ ~11fps (ไม่สะท้อนมือถือจริง); ต้องดูค่าจากเครื่องผู้ใช้
+- asset bump `?v=89` / `bookstore-v89`
+
 

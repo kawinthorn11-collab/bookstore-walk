@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=86';
+import { guest } from './guest57.js?v=89';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -379,8 +379,8 @@ export function startBots62(opts) {
   // read the safe flag at start time (main.js sets window.__bwSafe before bots boot)
   const SAFE_NOW = MOBILE_LITE && !!(window.__bwSafe || (() => { try { return new URLSearchParams(location.search).has('safe'); } catch { return false; } })());
   if (SAFE_NOW) document.body.classList.add('bw-safe');
-  const MAX_LIVE_AVATARS = SAFE_NOW ? 2 : MOBILE_LITE ? 3 : 99;
-  const AVATAR_NEAR = SAFE_NOW ? 11 : 14, AVATAR_FAR = SAFE_NOW ? 13 : 16;
+  const MAX_LIVE_AVATARS = SAFE_NOW ? 4 : MOBILE_LITE ? 8 : 99;
+  const AVATAR_NEAR = SAFE_NOW ? 13 : 19, AVATAR_FAR = SAFE_NOW ? 15 : 21;
   const seats = layout.seats || [];
   buildNav(blocked, seats);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid
@@ -675,7 +675,6 @@ export function startBots62(opts) {
       this.setState('walk');
     }
     ensureAvatar(force = false) {
-      if ((MOBILE_LITE || window.__bwBoost) && !window.__bwAvatarsOn) return;   // phones / 120-boost preset: name tags only (no skinned avatar bodies) unless ?avatars=1
       if (this.person || !this.alive) return;
       if (!force && liveAvatars >= MAX_LIVE_AVATARS) return;
       const p = guest(); try { p.ready?.catch?.(() => {}); } catch {}
@@ -762,17 +761,15 @@ export function startBots62(opts) {
       const px = camera.position.x, pz = camera.position.z; const d = Math.hypot(this.pos.x - px, this.pos.y + pz);
       const sameFloor = Math.abs(floorZ()) < .5;
       const started = document.getElementById('start')?.style.display === 'none';
-      const tagMode = MOBILE_LITE || !!window.__bwBoost;
-      if (tagMode) {
+      if (MOBILE_LITE) {
         const inTalk = !!(chatState.open && chatState.bot === this);
         const near = sameFloor && (d < AVATAR_NEAR || inTalk) && (started || inTalk);
         if (near && !this.person) this.ensureAvatar(inTalk);
         else if (this.person && !inTalk && (!sameFloor || d > AVATAR_FAR)) this.dropAvatar();
       }
-      const vis = !!this.person && sameFloor && d < (tagMode ? AVATAR_NEAR : 30);
-      const tagOnly = tagMode && !vis && sameFloor && d < 26 && started;
-      this.root.visible = vis || tagOnly;
-      if (this.tag) this.tag.visible = vis || tagOnly;
+      const vis = !!this.person && sameFloor && d < (MOBILE_LITE ? AVATAR_NEAR : 30);
+      this.root.visible = vis;
+      if (this.tag) this.tag.visible = true;
       if (vis) { this.person.walk(tSec + this.idx * .37, this.moving ? this.speedNow : 0, !!this.book); }
       // death/rotation
       if (now - this.born > this.life && this.state !== 'leaving') this.leave();
@@ -786,7 +783,7 @@ export function startBots62(opts) {
         case 'group': this.doGroup(dt, now); break;
         case 'leaving': this.doLeave(dt); break;
       }
-      if (vis || tagOnly) { this.root.position.set(this.pos.x, 0, -this.pos.y); this.root.rotation.y = this.yaw; }
+      if (vis) { this.root.position.set(this.pos.x, 0, -this.pos.y); this.root.rotation.y = this.yaw; }
     }
     get moving() { return this.state === 'walk' || this.state === 'toTill' || this.state === 'leaving'; }
     doWalk(dt) {

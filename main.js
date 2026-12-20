@@ -3,7 +3,7 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=86';
+import {startBots62} from './bots62.js?v=89';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
 import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
@@ -230,7 +230,6 @@ const ensureInfo = z => infoP[z] ||= fetch(`./info/${z}.json`).then(r => r.json(
 const TOUCH = matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent)) || new URLSearchParams(location.search).has('touch');
 // graphics: low (phones, older PCs) / medium / high (strong PCs: sharper picture, further view, real full-size covers on nearby books)
 const GFX = {
-  boost: { th: 'บูส 120', pr: TOUCH ? .6 : .85, far: [9, 6], half: true, covers: 0, coverR: 0, coverWidth: 96, aniso: 1, surface: 0 },
   veryLow: { th: 'ต่ำมาก', pr: .65, far: [10, 6], half: true, covers: 0, coverR: 0, coverWidth: 128, aniso: 1, surface: 0 },
   low: { th: 'ต่ำ', pr: 0.85, far: [14, 8], half: true, covers: 8, coverR: 2.2, coverWidth: 200, aniso: 4, surface: .65 },
   medium: { th: 'กลาง', pr: 1.25, far: [22, 12], half: false, covers: 18, coverR: 3.4, coverWidth: 400, aniso: 8 },
@@ -239,7 +238,7 @@ const GFX = {
   ultra: { th: 'สูงขั้นสุด', pr: 2.25, far: [38, 22], half: false, covers: 52, coverR: 6, coverWidth: 1024, aniso: 16, ao: true, surface: 2 }
 };
 const gfxLevels = Object.keys(GFX);
-const gfxShadows = name => name !== 'low' && name !== 'veryLow' && name !== 'boost';
+const gfxShadows = name => name !== 'low' && name !== 'veryLow';
 // phones: medium/high keep the half-size atlases, a lower render scale and no AO; full-size textures run an iPhone out of memory (Safari kills the tab)
 if (TOUCH) { Object.assign(GFX.medium, { pr: 1.0, half: true, covers: 8, aniso: 4 }); Object.assign(GFX.high, { pr: 1.25, half: true, covers: 20, aniso: 8, ao: false }); }
 if (TOUCH) {
@@ -248,6 +247,16 @@ if (TOUCH) {
 }
 // crash guard: 'gfxRun' + 'bwAlive' are cleared only on a clean exit (pagehide / leaving the store). If they are still
 // here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
+// one-time migration per release: clear old crash counters and degradations from earlier versions (boost/veryLow) so a fresh default applies
+try {
+  const BWVER = 'v89';
+  if (localStorage.getItem('bwVer') !== BWVER) {
+    localStorage.setItem('bwVer', BWVER);
+    localStorage.removeItem('bwCrashN'); localStorage.removeItem('gfxFell'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive');
+    const sg = localStorage.getItem('gfx');
+    if (sg && !['medium', 'high', 'veryHigh', 'ultra'].includes(sg)) localStorage.removeItem('gfx');
+  }
+} catch {}
 let prevCrash = false, prevAliveAt = 0; try { prevCrash = !!(localStorage.getItem('gfxRun') || localStorage.getItem('bwAlive')); prevAliveAt = +(JSON.parse(localStorage.getItem('bwAlive') || 'null')?.at || 0); } catch {}
 let crashN = 0; try { crashN = +(localStorage.getItem('bwCrashN') || 0); } catch {}
 // count a kill only if the previous heartbeat is fresh (<10 min) and the page never hid cleanly
@@ -259,16 +268,17 @@ try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.
 addEventListener('pagehide', e => { try { bwJournal('pagehide', { persisted: !!e.persisted }); } catch {} if (document.visibilityState === 'visible' && !e.persisted) { try { localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive'); } catch {} } });
 document.addEventListener('visibilitychange', () => { try { bwJournal(document.hidden ? 'hidden' : 'visible'); } catch {} if (!document.hidden) { try { localStorage.setItem('gfxRun', '1'); localStorage.setItem('bwAlive', JSON.stringify({ at: Date.now(), safe: SAFE_MODE })); } catch {} } });
 let storedGfx = null; let gfxQ = null; try { gfxQ = new URLSearchParams(location.search); storedGfx = localStorage.getItem('gfx'); } catch {}
-if (gfxQ && (gfxQ.has('boost') || gfxQ.has('120'))) storedGfx = 'boost';
 if (gfxQ && gfxQ.has('gfx')) storedGfx = gfxQ.get('gfx');
-if (TOUCH && !(gfxQ && gfxQ.has('gfx'))) {   // phones default to the 120-boost preset (tags-only customers, low res scale, short view)
-  storedGfx = 'boost';
-  if (SAFE_MODE) storedGfx = 'veryLow';
+if (TOUCH && !(gfxQ && gfxQ.has('gfx'))) {   // phones: sharp 'medium' by default (pr 1.0, crisp CSS pixels); 'boost' removed
+  const keep = ['medium', 'high', 'veryHigh', 'ultra'].includes(storedGfx);
+  let want = SAFE_MODE ? 'veryLow' : crashN >= 1 ? 'low' : 'medium';
+  if (keep && !SAFE_MODE) want = storedGfx;
+  storedGfx = want;
   try { localStorage.setItem('gfx', storedGfx); } catch {}
 } else if (prevCrash && gfxLevels.indexOf(storedGfx) > 1) { storedGfx = 'low'; try { localStorage.setItem('gfx', 'low'); localStorage.setItem('gfxFell', '1'); } catch {} }
 window.__bwSafe = SAFE_MODE;
-let gfxName = gfxLevels.includes(storedGfx) ? storedGfx : TOUCH ? 'boost' : 'medium', Q = GFX[gfxName];
-window.__bwBoost = gfxName === 'boost';
+let gfxName = gfxLevels.includes(storedGfx) ? storedGfx : TOUCH ? 'medium' : 'medium', Q = GFX[gfxName];
+window.__bwBoost = false;
 setSurfaceQuality(Q.surface ?? 1);
 const TEXK = Q.half ? 0.5 : 1;   // the atlas size is fixed for the session (shader constants); switching to/from low reloads the page
 document.body.classList.toggle('touch', TOUCH);
@@ -295,7 +305,7 @@ const hallAt = (x, y, fz = curFZ) => LAY.halls.findIndex(h => (h.fz || 0) === fz
   (h.name === 'round-court' ? courtRadius(x, y) < COURT.outer : x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1));
 
 // ---------- renderer & stability guards ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !SAFE_MODE && gfxName !== 'boost', powerPreference: 'high-performance', preserveDrawingBuffer: false });
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !SAFE_MODE, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
 let contextLost = false, lastLoopErrAt = 0;
 renderer.domElement.addEventListener('webglcontextlost', e => {
@@ -322,7 +332,7 @@ document.addEventListener('visibilitychange', () => {
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.11;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0907);
 // phones: cap big textures to 256px (224 in SAFE) and free decoded bitmaps -> huge RAM cut; the phone canvas is only ~331px wide
-const TEXCAP = TOUCH ? (SAFE_MODE ? 224 : 256) : 0;
+const TEXCAP = TOUCH && SAFE_MODE ? 384 : 0;   // normal play keeps full texture resolution; only emergency SAFE_MODE caps
 const _texDone = new WeakSet(); let _texNextAt = 0;
 function shrinkTexturesStep(now) {
   if (!TEXCAP || now < _texNextAt) return;
@@ -391,7 +401,7 @@ function streamResidency(now) {
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of ms) if (m) for (const k in m) {
         const t = m[k];
-        if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && !nearTex.has(t) && !_resTex.has(t)) { try { t.dispose(); _resTex.add(t); dt++; } catch {} }
+        if (TEXCAP > 0 && t && t.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && !nearTex.has(t) && !_resTex.has(t)) { try { t.dispose(); _resTex.add(t); dt++; } catch {} }
       }
     });
     window.__bwStream = { at: Date.now(), dg, dt, geoMem: renderer.info.memory.geometries, texMem: renderer.info.memory.textures };
@@ -444,7 +454,6 @@ function updateRetailLight(shop) {
   scene.add(retailKey, retailKey.target);
 }
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 70 : 86);
-if (gfxName === 'boost') { camera.far = TOUCH ? 38 : 50; camera.updateProjectionMatrix(); }
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 // Touch WebKit can keep presenting a blank surface after reallocating the
 // WebGL buffer on orientation changes. Fit with CSS and the camera instead.
@@ -2187,7 +2196,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=86';
+import {guest as staff57} from './guest57.js?v=89';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3156,7 +3165,7 @@ function setGfx(name) {
   const nq = GFX[name]; gfxUserSwitch = true; localStorage.setItem('gfx', name);
   if (reloadForGfx59(nq)) { location.reload(); return; }   // a different atlas size: start again with it
   gfxName = name; Q = nq; PR_MAX = Math.min(devicePixelRatio, Q.pr); pr = PR_MAX; if(!stableSurface59)renderer.setPixelRatio(pr);
-  window.__bwBoost = name === 'boost';
+  window.__bwBoost = false;
   setSurfaceQuality(Q.surface ?? 1);
   renderer.shadowMap.enabled = gfxShadows(name);
   displayLights.forEach(light => {
@@ -3245,7 +3254,8 @@ function savePoseNow() {
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   try { localStorage.setItem('bwPose', JSON.stringify({ x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), fl, fz: curFZ, lvl, yaw: +e.y.toFixed(3), pitch: +e.x.toFixed(3), at: Date.now() })); } catch {}
 }
-function adapt(dt) {   // smoothness first: aim for the display's refresh rate; drop render scale when frames run long
+function adapt(dt) {   // quality lock: do NOT lower render resolution while walking; keep the selected preset sharp
+  return;   // (was: step render scale down on slow frames — disabled to preserve texture/buffer quality)
   if(stableSurface59)return;
   const hz = Math.max(60, Math.min(144, window.__bwDisplayHz || 60));
   const tgt = 1 / hz;
