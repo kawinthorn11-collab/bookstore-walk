@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=95';
+import { guest } from './guest57.js?v=93';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -256,8 +256,7 @@ const cellX = ix => NAV.X0 + ((ix % NAV.cols) + .5) * NAV.C;
 const cellY = ix => NAV.Y0 + (Math.floor(ix / NAV.cols) + .5) * NAV.C;
 const free = (x, y) => { const i = cellIx(x, y); return i >= 0 && NAV.ok[i] === 1; };
 
-function buildNav(blocked, seats = [], bounds = null) {
-  if (bounds) Object.assign(NAV, bounds);
+function buildNav(blocked, seats = []) {
   const cols = Math.ceil((NAV.X1 - NAV.X0) / NAV.C), rows = Math.ceil((NAV.Y1 - NAV.Y0) / NAV.C);
   const ok = new Uint8Array(cols * rows); let n = 0;
   for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
@@ -268,7 +267,7 @@ function buildNav(blocked, seats = [], bounds = null) {
   }
   Object.assign(NAV, { cols, rows, ok, ready: true, freeCount: n });
   // compute connected component from the central aisle so bots never spawn in sealed pockets
-  const seen = new Uint8Array(cols * rows); const start = (cellIx(0, 6) >= 0 && ok[cellIx(0, 6)]) ? cellIx(0, 6) : (cellIx(0, 20) >= 0 && ok[cellIx(0, 20)]) ? cellIx(0, 20) : ok.indexOf(1);
+  const seen = new Uint8Array(cols * rows); const start = cellIx(0, 20) >= 0 && ok[cellIx(0, 20)] ? cellIx(0, 20) : ok.indexOf(1);
   if (start < 0) { NAV.comp = seen; NAV.compCount = 0; NAV.total = n; return NAV; }
   const st = [start]; seen[start] = 1; let count = 0;
   while (st.length) { const i = st.pop(); count++; const cx = i % cols, cy = (i / cols) | 0;
@@ -359,7 +358,7 @@ function makeBubble(text, opts = {}) {
 /* ------------------------------------------------------------------ hotspots */
 function buildHotspots({ blocked, layout, fixtures }) {
   const byZone = new Map();
-  for (const f of fixtures) { if (!f.zone || f.x == null) continue; if (f.x < NAV.X0 + .5 || f.x > NAV.X1 - .5 || f.y < NAV.Y0 + .5 || f.y > NAV.Y1 - .5) continue; if (f.zone.startsWith('ab_')) continue;
+  for (const f of fixtures) { if (!f.zone || f.x == null) continue; if (f.x < -34.5 || f.x > 58.5 || f.y < -25 || f.y > 38.5) continue; if (f.zone.startsWith('ab_')) continue;
     const z = byZone.get(f.zone) || { zone: f.zone, xs: 0, ys: 0, n: 0 }; z.xs += f.x; z.ys += f.y; z.n++; byZone.set(f.zone, z); }
   const out = [];
   for (const z of byZone.values()) {
@@ -367,7 +366,7 @@ function buildHotspots({ blocked, layout, fixtures }) {
     out.push({ id: z.zone, kind: 'zone', zone: z.zone, x: p.x, y: p.y, label: ZONE_TH[z.zone] || z.zone });
   }
   for (const st of layout.stalls || []) {
-    const x = st.cx != null ? st.cx : (st.x0 + st.x1) / 2, y = st.cy != null ? st.cy : (st.y0 + st.y1) / 2 + 2.9; const p = nearestFree(x, y, 10); if (!p) continue;
+    const x = (st.x0 + st.x1) / 2, y = (st.y0 + st.y1) / 2 + 1.7; const p = nearestFree(x, y + 1.2, 8); if (!p) continue;
     out.push({ id: st.name, kind: st.name === 'cafe' ? 'cafe' : 'food', x: p.x, y: p.y, label: STALL_TH[st.name] || st.name });
   }
   return out;
@@ -381,11 +380,11 @@ export function startBots62(opts) {
   const SAFE_NOW = MOBILE_LITE && !!(window.__bwSafe || (() => { try { return new URLSearchParams(location.search).has('safe'); } catch { return false; } })());
   if (SAFE_NOW) document.body.classList.add('bw-safe');
   const RAPID = !!window.__bwRapid;
-  const MAX_LIVE_AVATARS = SAFE_NOW ? 3 : MOBILE_LITE ? (window.__bwRotunda ? 8 : (RAPID ? 3 : 4)) : 99;
+  const MAX_LIVE_AVATARS = SAFE_NOW ? 2 : MOBILE_LITE ? (RAPID ? 3 : 4) : 99;
   const AVATAR_NEAR = SAFE_NOW ? 11 : RAPID ? 13 : 15, AVATAR_FAR = SAFE_NOW ? 13 : RAPID ? 15 : 17;
   let nextAvatarAt = 0;
   const seats = layout.seats || [];
-  buildNav(blocked, seats, layout.navBounds || null);
+  buildNav(blocked, seats);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid
   let hotspots = buildHotspots({ blocked, layout, fixtures });
   if (!hotspots.length) hotspots = [{ id: 'books', kind: 'zone', zone: 'thai_fiction', x: 0, y: 20, label: 'นิยายไทย' }];
@@ -764,7 +763,7 @@ export function startBots62(opts) {
       // visibility / LOD (phones: create the skinned avatar only near the player, release it when they walk away)
       const px = camera.position.x, pz = camera.position.z; const d = Math.hypot(this.pos.x - px, this.pos.y + pz);
       const sameFloor = Math.abs(floorZ()) < .5;
-      const started = (document.getElementById('start')?.style.display === 'none') || (document.getElementById('rc-start')?.style.display === 'none');
+      const started = document.getElementById('start')?.style.display === 'none';
       if (MOBILE_LITE) {
         const inTalk = !!(chatState.open && chatState.bot === this);
         const near = sameFloor && (d < AVATAR_NEAR || inTalk) && (started || inTalk);
