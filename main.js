@@ -3,10 +3,10 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=93';
+import {startBots62} from './bots62.js?v=100';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
-import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=57';
+import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=100';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles,shelfTitles} from './reading.js?v=57';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=60';
@@ -45,15 +45,34 @@ status('กำลังโหลดข้อมูลร้าน…');
 // shelves.json: every item on display in shelf order, zone by zone (atlas cell, cover cell, aspect, colours); its title, price,
 // photos and shop link are in info/<zone>.json, loaded when you come near that zone. ?count: measure how many items each zone's shelves hold.
 const COUNT = new URLSearchParams(location.search).has('count');
-const [LAY, DATA, WING, COURT_CATALOGUE, layouts55, bookPlan] = await Promise.all([
+const [LAY, DATA, WING, COURT_CATALOGUE, layouts55, bookPlan, CIRCLE] = await Promise.all([
   fetch('./layout.json').then(r => r.json()),
   COUNT ? null : fetch('./shelves.json').then(r => r.json()),
   fetch('./west-wing.json').then(r => r.json()),
   fetch('./court-shops.json').then(r => r.json()),
   fetch('./atelier/units55.json').then(r=>r.json()),
-  fetch('./bookstore-extension55.json').then(r => r.json())
+  fetch('./bookstore-extension55.json').then(r => r.json()),
+  fetch('./circle-food.json?v=100').then(r => r.json())
 ]);
-extendFood(LAY);
+// V97: keep 100% of the ORIGINAL bookstore fixtures/shelves/books untouched, and wrap ALL real food stalls/tables/chairs around it in a giant circle!
+LAY.stalls = CIRCLE.stalls;
+LAY.seats = CIRCLE.seats;
+LAY.bounds = CIRCLE.bounds;
+LAY.floors = [LAY.floors[0]];
+LAY.outside = [];
+// Drop solids from deleted old rectangular food court / restroom / side shops (y < -0.5); keep ALL bookstore interior solids!
+LAY.solids = (LAY.solids || []).filter(([a, b, c, d]) => {
+  if (d < -0.5) return false;
+  // Open front doorway wall at y=-6 and west/east corridor ends so walking straight into the giant circular food ring is seamless
+  if (Math.abs(b - (-6.1)) < 0.3 && Math.abs(d - (-5.9)) < 0.3) return false;
+  if (b < -0.3 && d <= 0.25 && (a < -35 || c > 59)) return false;
+  // Drop front wall solid segments where front glass/doors were removed
+  if (Math.abs(b - (-0.1)) < 0.25 && Math.abs(d - 0.1) < 0.25) return false;
+  return true;
+});
+LAY.halls = (LAY.halls || []).filter(h => !/^(sport|fashion|blindbox|court|restroom|shop:(?!BEAN))/.test(h.name || '') && h.name !== 'food');
+LAY.navBounds = { X0: Math.floor(CIRCLE.bounds[0]) + 1, X1: Math.ceil(CIRCLE.bounds[2]) - 1, Y0: Math.floor(CIRCLE.bounds[1]) + 1, Y1: Math.ceil(CIRCLE.bounds[3]) - 1, C: 1.0 };
+window.__bwCircle = CIRCLE;
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
 const marketEntrance = B(...WING.marketRoute.arrival);
 const COURT = WING.court, [courtX, courtY] = COURT.center;
@@ -249,7 +268,7 @@ if (TOUCH) {
 // here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
 // one-time migration per release: clear old crash counters and degradations from earlier versions (boost/veryLow) so a fresh default applies
 try {
-  const BWVER = 'v93';
+  const BWVER = 'v100';
   if (localStorage.getItem('bwVer') !== BWVER) {
     localStorage.setItem('bwVer', BWVER);
     localStorage.removeItem('bwCrashN'); localStorage.removeItem('gfxFell'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive');
@@ -510,7 +529,7 @@ function updateRetailLight(shop) {
   retailKey.castShadow = shadow;
   scene.add(retailKey, retailKey.target);
 }
-const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 70 : 86);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, TOUCH ? 120 : 155);
 camera.position.copy(B(...LAY.spawn).setY(1.6)); camera.lookAt(B(0, 10, 1.4));
 // Touch WebKit can keep presenting a blank surface after reallocating the
 // WebGL buffer on orientation changes. Fit with CSS and the camera instead.
@@ -872,7 +891,7 @@ console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real i
 // ---------- mall products (floors 1 and 2): real shoes, jerseys, balls and clothes on shelves, pegboards, frames and light boxes ----------
 // mall.json lists every product once; layout.json holds the display spots. Each zone fills its spots in order (no repeats);
 // light boxes in the corridors show a random product. Atlas sheets: 20x20 cells; shoes and gear sit on white, which the shader cuts away.
-const MALL = await fetch('./mall.json').then(r => r.json()).catch(() => null), prodMeshes = [];
+const MALL = null, prodMeshes = []; // V97: shoes/clothing/sports/fashion retail removed per user request
 atelier.arrangement(MALL,LAY);
 const editionBoxes = MALL && atelier.stock(scene,prodMeshes,lit);
 if (MALL && LAY.prods) {
@@ -976,12 +995,12 @@ roomLoader.register(parser => {
   return { name: 'RoomImageDecoder' };
 });
 const [gltf, extension, promenade] = await Promise.all([
-  roomLoader.loadAsync('./room-entry.glb', e => {
+  roomLoader.loadAsync('./room-circle.glb?v=100', e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
-    status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดตัวร้าน… ${loaded} MB`);
+    status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดห้างวงกลม (ร้านหนังสือเดิม + ศูนย์อาหาร)… ${loaded} MB`);
   }),
-  roomLoader.loadAsync('./bookstore-extension55.glb'),
-  roomLoader.loadAsync('./atelier/promenade54.glb?v=54')
+  Promise.resolve(null),
+  Promise.resolve(null)
 ]);
 status('กำลังจัดฉากร้าน…');
 await new Promise(resolve => setTimeout(resolve, 0));
@@ -1067,7 +1086,7 @@ let showcase = null, wingRequest = null, wingRetryAt = 0;
 gltf.scene.updateMatrixWorld(true);
 gltf.scene.traverse(mesh => {
   if (!mesh.isMesh) return;
-  if(!remapFood(mesh))return;
+  // room-circle.glb already placed all real food stalls/tables/chairs into the giant circle
   let portal = false;
   for (let node = mesh; node; node = node.parent) {
     const name = node.name.replace('.', '');
@@ -1160,13 +1179,44 @@ uniform vec3 uBoard;`)
 }
 
 // Load the Blender fit-out outside the entrance critical path.
-const arcade53=bazaar(scene,async id=>counter60(await loadCourtProducts(id),id,'island'));
+const arcade53=bazaar(scene,async id=>counter60(await loadCourtProducts(id),id,'island'),CIRCLE.islands);
 const tickets51=tickets(scene,async id=>counter60(await loadCourtProducts(id),id,'tickets'),galleryShops);
 const collectibles=collectors(scene,roomLoader);
 const skyBooks=library(scene),arcade=arcadeBooks(scene);
 const stacks=rollingStacks({scene,stock:async id=>(await getBooks55(id,72)).slice(72,84),makeCase:(id,rack,x,y,turn)=>galleryBookcase({...rack,x,y,turn,shop:annexes.find(a=>a.id===id),plan:bookPlan,geo:box,loader:texLoader,decorate:(mat,patch)=>lit(mat,patch,true)})});
 const gallery=createGallery({scan:districtScan,loader:roomLoader,scene,shops:galleryShops,finish:finishSurface});
-const mist55=new THREE.Fog(0xb8cdd1,26,TOUCH?63:74),night55=scene.background.clone();
+const mist55=new THREE.Fog(0xe8e0d2,45,TOUCH?125:155);
+scene.background = new THREE.Color(0xeae3d7); // warm daylight atrium skylight — no black void above circular food ring
+const night55 = scene.background.clone();
+// Clean bright interior skylight ceiling above the giant circular food ring (0 extra textures, 1 draw call!)
+{
+  const [cx, cy] = CIRCLE.center;
+  const skyRoof = new THREE.Mesh(
+    new THREE.RingGeometry(53.0, CIRCLE.rOuter + 1.2, 72),
+    new THREE.MeshBasicMaterial({ color: 0xf1ece2, side: THREE.DoubleSide })
+  );
+  skyRoof.rotation.x = Math.PI / 2;
+  skyRoof.position.set(cx, 5.22, -cy);
+  scene.add(skyRoof);
+  // Subtle warm ceiling light cove ring running all 360 degrees above the food stalls
+  const cove = new THREE.Mesh(
+    new THREE.RingGeometry(CIRCLE.rStall - 3.0, CIRCLE.rStall - 2.3, 72),
+    new THREE.MeshBasicMaterial({ color: 0xfff3da, side: THREE.DoubleSide })
+  );
+  cove.rotation.x = Math.PI / 2;
+  cove.position.set(cx, 5.18, -cy);
+  scene.add(cove);
+  // Inner architectural trim band marking the circular food promenade ring on the floor
+  const floorBand = new THREE.Mesh(
+    new THREE.RingGeometry(54.2, 54.8, 72),
+    new THREE.MeshBasicMaterial({ color: 0xc9a87a, side: THREE.DoubleSide })
+  );
+  floorBand.rotation.x = -Math.PI / 2;
+  floorBand.position.set(cx, 0.008, -cy);
+  scene.add(floorBand);
+  // Bright soft hemisphere fill so the entire circular food promenade matches the warm bookstore lighting
+  scene.add(new THREE.HemisphereLight(0xfffaf0, 0x8a755d, 0.72));
+}
 const sets55={};
 async function getBooks55(id,start=0){
   const [base,batch]=await Promise.all([coreBooks55(id),
@@ -1568,37 +1618,20 @@ function addWingCollisions() { FLOORS.forEach((floor, index) => {
   } else for (const y of [-8.6, 2.7]) for (const x of [-50.3, -43.7])
     floor.solids.push([x - 2.33, y - 0.73, x + 2.33, y + 0.73]);
 }); }
+const [CIRCLE_CX, CIRCLE_CY] = CIRCLE.center;
 const blockedOn = (k, x, y) => {
-  if(district.active)return district.blocked(x,y);
-  if(!k&&x>=560)return cityLife.sky.blocked(x,y);
-  if(!k&&x>73.84&&x<82.16&&Math.abs(y)<.55)return !extension;
-  if(!k&&x>59.75&&(y<0||x>96.1)){
-    if(x<110&&y>=0)return true;
-    if(x<=60.25)return y<=-5.7||y>=-.3;
-    return !avenue.ready||avenue.blocked(x,y)
+  // Exact giant circular outer perimeter wall around original bookstore
+  if (Math.hypot(x - CIRCLE_CX, y - CIRCLE_CY) > CIRCLE.rWalk) return true;
+  // Exact oriented-box solids for moved real food stalls & dining tables
+  for (const s of CIRCLE.solids) {
+    const dx = x - s.cx, dy = y - s.cy;
+    if (Math.abs(dx) > 4.5 || Math.abs(dy) > 4.5) continue;
+    const cs = Math.cos(-s.ang), sn = Math.sin(-s.ang);
+    const lx = dx * cs - dy * sn, ly = dx * sn + dy * cs;
+    if (Math.abs(lx) < s.w * 0.5 + RAD && Math.abs(ly) < s.d * 0.5 + RAD) return true;
   }
-  if(x<=-63)return !gallery.active(x)||gallery.blocked(x,y);
-  if(x< -55 && y<18)return !showcase||Math.abs(y+3)>2.47||Math.abs(curFZ-FLOORS[k].z)>.35;
-  const D = FLOORS[k].bounds;
-  const inBase = x >= D[0] && x <= D[2] && y >= D[1] && y <= D[3];
-  const inWing = showcase && x >= west && x <= D[0] && y >= south && y <= north;
-  const r = Infinity;
-  const inCourt = r < COURT.outer - RAD - 0.17 && r > (COURT.voids[k] || 3.26) + RAD;
-  let inRoom = false;
-  if (r > 10 && r < 24) for (const { room, angle } of courtShops[k]) {
-    if (!room) continue;
-    const [radial, tangent] = shopCoordinates(COURT.center, angle, x, y);
-    if (inShopRect(room.bounds, radial, tangent, RAD)) {
-      if (room.solids.some(rect => inShopRect(rect, radial, tangent, RAD))) return true;
-      if (inShopRect(room.bounds, radial, tangent, -RAD) || inShopRect(room.door, radial, tangent, 0.03))
-        inRoom = !!courtFloors[k]?.scene;
-    }
-  }
-  const inLink = false;
-  const interior = extension && k === 0 && (annexAt(x, y) || annexes.some(a =>
-    Math.abs(x - a.oldX) < .4 && y > a.door[0] + RAD && y < a.door[1] - RAD));
-  return !(inBase || inWing || inCourt || inLink || interior || inRoom) ||
-    FLOORS[k].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
+  // Exact original bookstore walls, shelves & tables
+  return FLOORS[0].solids.some(([a, b, c, d]) => x > a - RAD && x < c + RAD && y > b - RAD && y < d + RAD);
 };
 const blocked = (x, y) => blockedOn(fl, x, y);
 const floorAt = z => FLOORS.findIndex(f => Math.abs(f.z - z) < 0.4);
@@ -2255,7 +2288,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=93';
+import {guest as staff57} from './guest57.js?v=100';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -2478,17 +2511,20 @@ tickClock(); setInterval(tickClock, 5000);
 const STALL_TH = { fc0: 'ข้าวมันไก่', fc1: 'ก๋วยเตี๋ยวเรือ', fc2: 'ผัดไทย · หอยทอด', fc3: 'ข้าวขาหมู', fc4: 'ส้มตำ · ไก่ย่าง', fc5: 'ราเมงญี่ปุ่น', fc6: 'ข้าวแกง', fc7: 'เครื่องดื่ม · ขนมหวาน', cafe: 'คาเฟ่ BEAN & LEAF' };
 // backlit menu boards over each food-court stall: every dish with its photo and price (drawn once into a canvas)
 async function menuBoard(st) {
-  const list = (plan60.food[st.name]||[]).map(i=>FOOD[st.name]?.[i]).filter(Boolean); if (!list.length || st.name === 'cafe') return;
+  const list = (plan60.food[st.name]||[]).map(i=>FOOD[st.name]?.[i]).filter(Boolean);
   const kM = TOUCH ? 0.5 : 1;
+  const rotY = (st.rot != null ? st.rot : 0) - Math.PI; // faces inward toward bookstore center
   const title=document.createElement('canvas');title.width=1024*kM;title.height=128*kM;
   const pen=title.getContext('2d'); pen.scale(kM, kM);
   pen.fillStyle='#17322c';pen.fillRect(0,0,1024,128);
   pen.fillStyle='#ffe4ad';pen.textAlign='center';pen.font='bold 64px Tahoma';
-  pen.fillText('0'+(+st.name.slice(-1)+1)+'   /   '+STALL_TH[st.name],512,84,940);
+  const hdrTxt = st.name === 'cafe' ? '☕  BEAN & LEAF คาเฟ่' : '0'+(+st.name.slice(-1)+1)+'   /   '+(STALL_TH[st.name]||st.label||st.name);
+  pen.fillText(hdrTxt,512,84,940);
   const heading=new THREE.CanvasTexture(title);heading.colorSpace=THREE.SRGBColorSpace;
   releaseCPUAfterUpload(heading);
-  const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.14,.515),new THREE.MeshBasicMaterial({map:heading}));
-  panel.position.set((st.x0+st.x1)/2,3.4,37.065);panel.rotation.y=Math.PI;scene.add(panel);
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.14,.515),new THREE.MeshBasicMaterial({map:heading,side:THREE.DoubleSide}));
+  panel.position.copy(B(st.hdr_x ?? ((st.x0+st.x1)/2), st.hdr_y ?? -37.065, st.hdr_z ?? 3.45));panel.rotation.y=rotY;scene.add(panel);
+  if (!list.length || st.name === 'cafe') return;
   const W = 2048, H = 486, c = document.createElement('canvas'); c.width = Math.round(W * kM); c.height = Math.round(H * kM); const g = c.getContext('2d'); g.scale(kM, kM);
   const F = '"Leelawadee UI","Segoe UI",sans-serif';
   g.fillStyle = '#fbf4e6'; g.fillRect(0, 0, W, H); g.fillStyle = '#7a2a16'; g.fillRect(0, 0, W, 64);
@@ -2501,7 +2537,7 @@ async function menuBoard(st) {
     const im = imgs[i];
     if (im) { const s = Math.max(pw / im.naturalWidth, ph / im.naturalHeight), sw = pw / s, sh = ph / s; g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x + 12, y + 12, pw, ph); im.onload = im.onerror = null; }
     g.fillStyle = '#2b1a10'; g.font = `600 30px ${F}`;
-    const words = d.n.split(' '); let line = '', ly = y + 44;   // dish name, wrapped onto up to 2 lines
+    const words = d.n.split(' '); let line = '', ly = y + 44;
     for (const w of [...words]) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > cw - pw - 36 && line) { g.fillText(line, x + pw + 22, ly, cw - pw - 36); ly += 36; line = w; } else line = t; }
     g.fillText(line, x + pw + 22, ly, cw - pw - 36);
     g.fillStyle = '#b5401b'; g.font = `700 38px ${F}`; g.fillText('฿' + d.p, x + pw + 22, y + ch - 40);
@@ -2509,8 +2545,8 @@ async function menuBoard(st) {
   });
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = Math.min(8, Q.aniso || 4);
   releaseCPUAfterUpload(tx);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.95), new THREE.MeshBasicMaterial({ map: tx, color: 0xe8e2d8 }));   // a lightbox: lit from behind
-  board.position.copy(B((st.x0 + st.x1) / 2, LAY.halls.find(h => h.name === 'food').y0 + 0.215, 2.55)); board.rotation.y = Math.PI; scene.add(board);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.95), new THREE.MeshBasicMaterial({ map: tx, color: 0xe8e2d8, side: THREE.DoubleSide }));
+  board.position.copy(B(st.board_x ?? ((st.x0+st.x1)/2), st.board_y ?? -37, st.board_z ?? 2.55)); board.rotation.y = rotY; scene.add(board);
 }
 let _menuBoardsBuilt = !TOUCH;
 if (!TOUCH) for (const st of STALLS) menuBoard(st);
@@ -3563,7 +3599,7 @@ renderer.setAnimationLoop(() => {
     try { const g = $('gfx'); if (g) g.textContent = `⚙ ${Q.th} · ${f} fps`; } catch {}
   }
   lastFrameAt = frameNow;
-  if (!_menuBoardsBuilt && !fl && !district.active && camera.position.z > 14) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }
+  if (!_menuBoardsBuilt && !fl && (camera.position.z > 6 || Math.hypot(camera.position.x - CIRCLE_CX, camera.position.z + CIRCLE_CY) > 40)) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }
   try {
   const dt = Math.min(clock.getDelta(), 0.05);
   if ((poseSaveT += dt) > 2.5) { poseSaveT = 0; try { savePoseNow(); } catch {} }
@@ -3576,12 +3612,8 @@ renderer.setAnimationLoop(() => {
       if (runGood && performance.now() - runGood > 90000 && !crashReset) { crashReset = true; localStorage.setItem('bwCrashN', '0'); try { localStorage.removeItem('bwBoots.v1'); } catch {} }
     } catch {}
   }
-  if (!showcase && !wingRequest && camera.position.x < WING.loadFromX && performance.now() >= wingRetryAt) loadWing();
-  if(!district.active&&camera.position.x< -33)gallery.load().catch(console.warn);
-  gallery.update(district.active?0:camera.position.x,-camera.position.z,fl);
-  if(district.active)district.update(camera,clock.elapsedTime,Q.aniso);
-  stacks.update(camera.position,gallery.active(camera.position.x)&&gallery.level===6,clock.elapsedTime,Q.aniso);
-  const inReadingHall=gallery.active(camera.position.x)&&gallery.level===6;
+  // V97: non-book/non-food wings (west-wing, gallery, district, stacks) disabled
+  const inReadingHall=false;
   westRooms.update(camera.position,!district.active&&gallery.active(camera.position.x)?gallery.level:0,clock.elapsedTime,Q.aniso);
   skyBooks.update(camera.position,inReadingHall);
   arcade.update(camera.position,gallery.active(camera.position.x)&&gallery.level===3);
@@ -3595,14 +3627,8 @@ renderer.setAnimationLoop(() => {
   const inEast=!district.active&&camera.position.x> -60;
   for(const part of atriumParts) part.visible=inEast&&part.userData.level===fl;
   if(inEast)for(const m of atriumScans)if(!(m.userData.retry>performance.now()))districtScan(m);
-  arcade53.update(camera.position,inEast&&fl===0);
-  const haze=inEast&&!fl?THREE.MathUtils.smoothstep(camera.position.x,22,57):0;
-  mist55.near=THREE.MathUtils.lerp(camera.far+1,26,haze);
-  mist55.far=THREE.MathUtils.lerp(camera.far+20,TOUCH?63:74,haze);
-  scene.fog=haze>0?mist55:null;
-  scene.background.copy(night55).lerp(mist55.color,haze);
-  cityLife.update();
-  avenue.update(camera.position,inEast&&!fl,clock.elapsedTime);
+  arcade53.update(camera.position,true);
+  scene.fog=null;
   tickets51.update(camera.position,gallery.active(camera.position.x)?gallery.level:0);
   collectibles.update(camera.position,fl===1&&!district.active);
   if (editionBoxes) {
@@ -3705,7 +3731,8 @@ renderer.setAnimationLoop(() => {
       if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
       const hall = LAY.halls[ch], hn = hall?.name;
       const store = courtRoomAt(p.x, -p.z);
-      const z = !district.active&&!fl&&p.x>=560?(cityLife.sky.names[cityLife.sky.room(p.x,-p.z)]||'Sky Avenue • '+((p.x-560)/1000).toFixed(2)+' กม.'):!district.active&&!fl&&p.x>=60&&!annexAt(p.x,-p.z)?(avenue.store(p.x,-p.z)?.name||"ถนนหนังสือ "+Math.round(p.x-60)+" / 500 ม."):gallery.active(p.x)?gallery.store(p.x,-p.z)?.name||'โถงกลาง':store?.name || (hn === 'west-wing' || hn === 'round-court' ? hall.th : hn === 'food' ? 'ศูนย์อาหาร' : hn === 'restroom' ? 'ห้องน้ำ' : hn?.startsWith('shop:') ? 'ร้าน ' + hn.slice(5) : hall?.th ? 'ร้าน ' + hall.th : ch < 0 ? 'ทางเดินห้าง' : ZONE_TH[zoneOf(p.x, -p.z)]);
+      const _inBook = p.x >= -36 && p.x <= 60 && -p.z >= 0 && -p.z <= 40;
+      const z = _inBook ? (ZONE_TH[zoneOf(p.x, -p.z)] || 'ร้านหนังสือเดิม') : (Math.hypot(p.x - CIRCLE_CX, -p.z - CIRCLE_CY) > 52 ? '🍜 วงกลมศูนย์อาหาร & คาเฟ่' : 'ทางเดินเชื่อมร้านหนังสือ ↔ ศูนย์อาหารวงกลม');
       $('zone').textContent = district.active?district.zone:(z ? 'ชั้น ' + (gallery.active(p.x)?gallery.level:FLOORS[fl].name) + (lvl ? ' · ชั้นลอย · ' : ' · ') + z : '');
       music.zone(musicZone(hn)); showCtx();
       if ($('map').style.display === 'block') { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); drawMap(p.x, -p.z, e.y); }
@@ -3943,18 +3970,7 @@ addEventListener('visibilitychange', () => {
 });
 
 bakeContacts(FLOORS,COURT,courtShops);
-attachFit(promenade.scene);
-// phones: stagger secondary boot assets so they don't pile onto the initial enter RAM peak
-const _deferMs = TOUCH ? 1 : 0;
-if (!SAFE_MODE) setTimeout(() => galleryMap('marble_01','Diffuse').then(floorFinish).catch(console.warn), 3500 * _deferMs);
-if (!SAFE_MODE) setTimeout(() => loadFrame58(roomLoader,'bays',finishSurface).then(model=>{
-  for(const x of [-23.5,1.5,26.5,49.5]){
-    const g=mount58(model,scene,x,0,3,x===49.5 ? .84 : 1,.717);
-    g.scale.z=.774;g.userData.level=0;atriumParts.push(g);
-  }
-}).catch(console.warn), 5500 * _deferMs);
-if (!SAFE_MODE) setTimeout(() => roomLoader.loadAsync('./district/front.glb?v=50').then(({scene:front})=>{front.traverse(district.decorate);scene.add(front)}).catch(console.warn), 7500 * _deferMs);
-if (!SAFE_MODE && !_rapidBoots) setTimeout(() => installAtrium().catch(()=>setTimeout(()=>installAtrium().catch(console.warn),5000)), 9500 * _deferMs);
+// V97: skip non-book/non-food secondary GLBs (promenade54, bays, district/front, atrium53) to save RAM
 
 // ---- AI customers (V62): 20 living visitors on the main floor, walking the store's own collision map.
 setTimeout(() => {

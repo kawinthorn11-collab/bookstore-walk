@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=93';
+import { guest } from './guest57.js?v=100';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
@@ -256,7 +256,8 @@ const cellX = ix => NAV.X0 + ((ix % NAV.cols) + .5) * NAV.C;
 const cellY = ix => NAV.Y0 + (Math.floor(ix / NAV.cols) + .5) * NAV.C;
 const free = (x, y) => { const i = cellIx(x, y); return i >= 0 && NAV.ok[i] === 1; };
 
-function buildNav(blocked, seats = []) {
+function buildNav(blocked, seats = [], bounds = null) {
+  if (bounds) Object.assign(NAV, bounds);
   const cols = Math.ceil((NAV.X1 - NAV.X0) / NAV.C), rows = Math.ceil((NAV.Y1 - NAV.Y0) / NAV.C);
   const ok = new Uint8Array(cols * rows); let n = 0;
   for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
@@ -358,7 +359,7 @@ function makeBubble(text, opts = {}) {
 /* ------------------------------------------------------------------ hotspots */
 function buildHotspots({ blocked, layout, fixtures }) {
   const byZone = new Map();
-  for (const f of fixtures) { if (!f.zone || f.x == null) continue; if (f.x < -34.5 || f.x > 58.5 || f.y < -25 || f.y > 38.5) continue; if (f.zone.startsWith('ab_')) continue;
+  for (const f of fixtures) { if (!f.zone || f.x == null) continue; if (f.x < NAV.X0 + .5 || f.x > NAV.X1 - .5 || f.y < NAV.Y0 + .5 || f.y > NAV.Y1 - .5) continue; if (f.zone.startsWith('ab_')) continue;
     const z = byZone.get(f.zone) || { zone: f.zone, xs: 0, ys: 0, n: 0 }; z.xs += f.x; z.ys += f.y; z.n++; byZone.set(f.zone, z); }
   const out = [];
   for (const z of byZone.values()) {
@@ -366,7 +367,7 @@ function buildHotspots({ blocked, layout, fixtures }) {
     out.push({ id: z.zone, kind: 'zone', zone: z.zone, x: p.x, y: p.y, label: ZONE_TH[z.zone] || z.zone });
   }
   for (const st of layout.stalls || []) {
-    const x = (st.x0 + st.x1) / 2, y = (st.y0 + st.y1) / 2 + 1.7; const p = nearestFree(x, y + 1.2, 8); if (!p) continue;
+    const x = st.counter_x != null ? st.counter_x : (st.x0 + st.x1) / 2, y = st.counter_y != null ? st.counter_y : (st.y0 + st.y1) / 2 + 2.9; const p = nearestFree(x, y, 10); if (!p) continue;
     out.push({ id: st.name, kind: st.name === 'cafe' ? 'cafe' : 'food', x: p.x, y: p.y, label: STALL_TH[st.name] || st.name });
   }
   return out;
@@ -384,7 +385,7 @@ export function startBots62(opts) {
   const AVATAR_NEAR = SAFE_NOW ? 11 : RAPID ? 13 : 15, AVATAR_FAR = SAFE_NOW ? 13 : RAPID ? 15 : 17;
   let nextAvatarAt = 0;
   const seats = layout.seats || [];
-  buildNav(blocked, seats);
+  buildNav(blocked, seats, layout.navBounds || null);
   // hotspot list (zones + food stalls); widen with walkable jitter around each centroid
   let hotspots = buildHotspots({ blocked, layout, fixtures });
   if (!hotspots.length) hotspots = [{ id: 'books', kind: 'zone', zone: 'thai_fiction', x: 0, y: 20, label: 'นิยายไทย' }];
@@ -1316,7 +1317,7 @@ export function startBots62(opts) {
   }
   window.__bots62 = {
     list: snapshotBots, mapPoints: () => bots.map(b => ({ x: b.pos.x, y: b.pos.y, name: b.p.name, state: b.state, col: '#' + (b.look[3] || 0x3f7a70).toString(16).padStart(6, '0') })),
-    talk: id => openChat(botById(id)), closeChat, totals, ai: AI, rebuildNav: () => buildNav(blocked, seats), hotspots: () => hotspots,
+    talk: id => openChat(botById(id)), closeChat, totals, ai: AI, rebuildNav: () => buildNav(blocked, seats, layout.navBounds || null), hotspots: () => hotspots,
     society: () => ({ log: society.log.slice(-12), news: society.news.slice(-5), groups: society.groups.map(g => ({ topic: g.topic, members: g.members.map(b => b.p.name), i: g.i, max: g.maxTurns, lines: g.lines.length, ending: g.ending })), stats: society.stats }),
     forceWave: () => { waveT = 0; return lastWave; },
     forceTick: () => { formT = 0; waveT = 0; return lastWave; },

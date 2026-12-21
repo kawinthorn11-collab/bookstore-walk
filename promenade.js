@@ -32,8 +32,11 @@ export function remapFood(mesh){
  return true;
 }
 // Two independently picked faces per unit. Only nearby islands use full resolution.
-export function bazaar(scene,load){
- const shops=islands.map(([x,z],i)=>({id:901+i,name:['Apple Central World','Starbucks','Bonchon','Ros Niyom · Snacks','S&P Bakery','Ginger Farm Kitchen','SEE FAH','NARA Thai Cuisine','Ros Prod','Hua Seng Hong','Ros Niyom · Noodles','Ros Niyom · Thai'][i],x,z:-z,island:true}));
+export function bazaar(scene,load,circleIslands=null){
+ const names=['Apple Central World','Starbucks','Bonchon','Ros Niyom · Snacks','S&P Bakery','Ginger Farm Kitchen','SEE FAH','NARA Thai Cuisine','Ros Prod','Hua Seng Hong','Ros Niyom · Noodles','Ros Niyom · Thai'];
+ const shops=circleIslands
+   ? circleIslands.map(ci=>({id:901+ci.srcIndex,name:names[ci.srcIndex]||'Food',x:ci.x,z:-ci.y,rot:ci.rot,island:true}))
+   : islands.map(([x,z],i)=>({id:901+i,name:names[i],x,z:-z,rot:0,island:true}));
  async function islandRows(shop){return shop.products??=await load(shop.id)}
  const active=new Map();
  async function assemble(shop,slot){
@@ -70,7 +73,7 @@ export function bazaar(scene,load){
    const mat=new T.MeshStandardMaterial({roughness:.39,emissive:0xffefd4,emissiveIntensity:.32});
    const mesh=new T.Mesh(mergeGeometries(tiles),mat);
    for(const g of tiles)g.dispose();
-   mesh.position.set(shop.x,0,shop.z);mesh.userData.island=shop;
+   mesh.position.set(shop.x,0,shop.z);mesh.rotation.y=shop.rot||0;mesh.userData.island=shop;
    Object.assign(slot,{mesh,photo});quality(slot,slot.close);scene.add(mesh)
  }
  function quality(slot,close){
@@ -87,7 +90,7 @@ export function bazaar(scene,load){
  function update(p,enabled){
    for(const shop of shops){
      const slot=active.get(shop),d=Math.hypot(p.x-shop.x,p.z-shop.z);
-     if(enabled&&d<(slot?41:37)){
+     if(enabled&&d<(slot?54:46)){
        if(!slot){
          const next={close:d<6};active.set(shop,next);
          assemble(shop,next).catch(e=>{console.warn(e);setTimeout(()=>{if(active.get(shop)===next)active.delete(shop)},8000)})
