@@ -236,3 +236,10 @@ bash tools/rebuild_guest62.sh                            # build + เรนเ�
 - asset bump `BWVER = 'v93'`, `?v=93` / `bookstore-v93`
 
 
+
+
+## V96 — คืนแบบเดิม (main store รุ่นก่อน Sky Circle) หลังผู้ใช้แจ้งว่าห้างวงกลมแย่มาก (20 Dec 2026)
+- `git revert dd70955` (V94–V95) → `index.html` กลับเป็น **Sky Avenue main store**, `main.js?v=93`, `sw.js bookstore-v93`, `guest57.js?v=93`, `bots62.js?v=93`
+- ร้าน/ชั้น/ศูนย์อาหาร/ร้านค้าทั้งหมดของเวอร์ชันเดิมกลับมาอยู่ครบ (รวมรองเท้า/เสื้อผ้า/กีฬา/แฟชั่น/กล่องสุ่ม/ตึกเสริม) และการแก้หน่วยความจำ V92–V93 ยังอยู่ (cap 768/512 ตอน decode, คืน CPU canvas หลังอัปโหลด, lazy mall sheets, ตัวละคร 3D ≤4)
+- assets ของ Sky Circle (`rotunda.*`, `build_rotunda.py`, `index-legacy.html`) ถูกยกเลิกออกจากเว็บตามคำขอ; สามารถนำกลับมาใช้แยกได้
+- asset bump `?v=93` / `bookstore-v93` (ไม่มีเลขใหม่ เพื่อให้ browser ค่าคู่กับโค้ดเดิมที่ทดสอบแล้ว)
