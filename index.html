@@ -19,7 +19,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>Sky Avenue · เดินชมร้านหนังสือ</title>
+<title>Sky Circle · ร้านหนังสือเดิม & วงกลมศูนย์อาหาร</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0907; font-family: "Leelawadee UI", "Segoe UI", sans-serif; }
   canvas#gl { display: block; }
@@ -205,8 +205,8 @@
   #info .edition-actions button+button {background:#9b3145}
 </style>
 <link rel="stylesheet" href="./life57.css?v=58">
-<link rel="stylesheet" href="./ui59.css?v=100">
-<link rel="stylesheet" href="./bots62.css?v=100">
+<link rel="stylesheet" href="./ui59.css?v=102">
+<link rel="stylesheet" href="./bots62.css?v=102">
 <nav id="dock59" aria-label="ทางลัด">
 <button data-ico="search" id="find59" aria-label="ค้นหา" title="ค้นหา (/)">ค้นหา</button>
 <button data-ico="bag" id="bag59" aria-label="กระเป๋า" title="กระเป๋า (I)">กระเป๋า</button>
@@ -215,29 +215,36 @@
 <dialog id="phone57"><header><button id="home57">‹ เมนู</button><strong id="title59">เมนู</strong><button id="off57" aria-label="ปิดเมนู">✕</button></header><section id="apps57"></section></dialog>
 <canvas id="gl"></canvas>
 <div id="touch"><div id="joy"><div id="knob"></div></div><button id="tJump">⤴</button><button id="tDuck">⬇ ย่อ</button><button id="tBag">🎒</button><button id="tPick">✋ หยิบ</button><button id="tMap">🗺</button><button id="tMenu">☰</button><button id="tMarks">🔖</button><button id="tMus">🔊</button><button id="tAct"></button></div>
-<div id="start" class="ov"><div>
-  <div class="brand59"><svg viewBox="0 0 36 32" width="38" height="34" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 29V18a16 16 0 0 1 32 0v11M7 29V18a11 11 0 0 1 22 0v11M12 29V18a6 6 0 0 1 12 0v11M0 29H36M18 2V12M6 7L14 14M30 7L22 14"/></svg>BOOKSTORE WALK</div>
-  <h1>Sky Avenue</h1>
+<div id="start" class="ov"><div class="hero101">
+  <div class="brand59"><span class="ring-dot101" aria-hidden="true"></span>SKY CIRCLE · 360°</div>
+  <h1>Sky Circle</h1>
+  <p class="sub101">ร้านหนังสือเดิมครบทุกเล่ม ล้อมด้วยศูนย์อาหาร & คาเฟ่เดิมรอบวงกลมขนาดใหญ่ 131 ม.</p>
+  <div class="pills101" aria-label="จุดเด่น">
+    <span>📚 150,638+ เล่มจริง</span>
+    <span>🍜 9 ซุ้ม + 11 เกาะอาหาร</span>
+    <span>🤖 ลูกค้า AI 20 คน</span>
+  </div>
   <label class="name59"><span data-ico="person"></span><input id="pname" placeholder="ชื่อของคุณ (ไม่บังคับ)" aria-label="ชื่อที่ใช้ในห้าง" maxlength="20" autocomplete="nickname"></label>
   <div class="gate59">
-    <button id="skyEntry57">เข้าโถงเรือนกระจก <span aria-hidden="true">→</span></button>
-    <button id="choose59" data-ico="pin">เลือกจุดเริ่มต้น</button>
+    <button id="skyEntry57">เข้าสู่ลานวงกลมอาหาร <span aria-hidden="true">→</span></button>
+    <button id="enter57" data-ico="book">เข้าร้านหนังสือเดิม</button>
+    <button id="choose59" data-ico="pin">เลือกโซน</button>
   </div>
-  <p class="load" id="load" role="status">กำลังเตรียมโถง…</p>
+  <p class="load" id="load" role="status">กำลังเตรียมร้านหนังสือและวงกลมอาหาร…</p>
   <button class="btn" id="startup-retry" type="button" hidden>ลองโหลดอีกครั้ง</button>
   <footer><button id="help59" data-ico="help">วิธีเดินชม</button><button id="full" class="konly" data-ico="expand">เต็มจอ</button><button id="install" hidden>ติดตั้งแอป</button></footer>
 </div></div>
-<dialog id="places59" class="sheet59" aria-label="เลือกจุดเริ่มต้น">
-<header><strong>เลือกจุดเริ่มต้น</strong><form method="dialog"><button aria-label="ปิด">✕</button></form></header>
+<dialog id="places59" class="sheet59" aria-label="เลือกโซนเริ่มต้น">
+<header><strong>เลือกโซนเริ่มต้น</strong><form method="dialog"><button aria-label="ปิด">✕</button></form></header>
 <section>
-<h3>โถงและทางเดิน</h3>
-<button id="glass59">โถงเรือนกระจก <small>ชั้น 3</small></button>
-<button id="gallery-entry">โถงกลาง 7 ชั้น <small>ชั้น 2</small></button>
-<button id="avenue55-entry">ถนนหนังสือและร้านแบรนด์ <small>ชั้น 3</small></button>
-<h3>ร้านหนังสือและอาหาร</h3>
-<button id="enter57">ร้านหนังสือหลัก <small>ชั้น 3</small></button>
-<button id="promenade-entry">โถงหนังสือและศูนย์อาหาร <small>ชั้น 3</small></button>
-<button id="district-entry">ร้านหนังสือ centralwOrld <small>ชั้น 6</small></button>
+<h3>วงกลมศูนย์อาหาร & คาเฟ่ (360°)</h3>
+<button id="spot-food">ลานอาหารหน้าทางออก · 01 ข้าวมันไก่ <small>270°</small></button>
+<button id="spot-cafe">BEAN & LEAF คาเฟ่ <small>230°</small></button>
+<button id="spot-ramen">ราเมงญี่ปุ่น · ฝั่งเหนือ <small>110°</small></button>
+<h3>ร้านหนังสือเดิม (ครบทุกเล่ม)</h3>
+<button id="spot-books">โถงหนังสือหลัก <small>กลางร้าน</small></button>
+<button id="spot-manga">โซนมังงะ & ไลท์โนเวล <small>ฝั่งตะวันออก</small></button>
+<button id="spot-asia">โซน Asia Books <small>เพดานสูง</small></button>
 </section></dialog>
 <dialog id="manual59" class="sheet59" aria-label="วิธีเดินชม"><header><strong>วิธีเดินชม</strong><form method="dialog"><button aria-label="ปิด">✕</button></form></header><section>
 <h3>เดินและมองรอบตัว</h3>
@@ -326,10 +333,10 @@
 }
 </script>
 <script type="module">
-  import('./main.js?v=100').catch(error => {
+  import('./main.js?v=102').catch(error => {
     console.error(error);
     window.bookstoreStartupError('เปิดร้านไม่สำเร็จ ลองโหลดอีกครั้ง');
   });
 </script>
-<script type="module" src="./mp.js?v=100"></script>
+<script type="module" src="./mp.js?v=102"></script>
 </html>

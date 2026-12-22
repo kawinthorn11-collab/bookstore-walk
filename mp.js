@@ -1,4 +1,4 @@
-import {guest,normalizeLook} from './guest57.js?v=100';
+import {guest,normalizeLook} from './guest57.js?v=102';
 import {connectCalls,currentCall} from './call57.js';
 // mp.js: everyone who opens the site walks the same store. Peer-to-peer (WebRTC via Trystero; public signalling, no server
 // or account). Rooms hold up to 20 people: a full room sends newcomers on to the next one.

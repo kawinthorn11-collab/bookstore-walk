@@ -3,10 +3,10 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=100';
+import {startBots62} from './bots62.js?v=102';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
-import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=100';
+import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=102';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles,shelfTitles} from './reading.js?v=57';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=60';
@@ -52,7 +52,7 @@ const [LAY, DATA, WING, COURT_CATALOGUE, layouts55, bookPlan, CIRCLE] = await Pr
   fetch('./court-shops.json').then(r => r.json()),
   fetch('./atelier/units55.json').then(r=>r.json()),
   fetch('./bookstore-extension55.json').then(r => r.json()),
-  fetch('./circle-food.json?v=100').then(r => r.json())
+  fetch('./circle-food.json?v=102').then(r => r.json())
 ]);
 // V97: keep 100% of the ORIGINAL bookstore fixtures/shelves/books untouched, and wrap ALL real food stalls/tables/chairs around it in a giant circle!
 LAY.stalls = CIRCLE.stalls;
@@ -268,7 +268,7 @@ if (TOUCH) {
 // here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
 // one-time migration per release: clear old crash counters and degradations from earlier versions (boost/veryLow) so a fresh default applies
 try {
-  const BWVER = 'v100';
+  const BWVER = 'v102';
   if (localStorage.getItem('bwVer') !== BWVER) {
     localStorage.setItem('bwVer', BWVER);
     localStorage.removeItem('bwCrashN'); localStorage.removeItem('gfxFell'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive');
@@ -995,7 +995,7 @@ roomLoader.register(parser => {
   return { name: 'RoomImageDecoder' };
 });
 const [gltf, extension, promenade] = await Promise.all([
-  roomLoader.loadAsync('./room-circle.glb?v=100', e => {
+  roomLoader.loadAsync('./room-circle.glb?v=102', e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดห้างวงกลม (ร้านหนังสือเดิม + ศูนย์อาหาร)… ${loaded} MB`);
   }),
@@ -1323,20 +1323,20 @@ function galleryMenu(dialog,root){
     back.onclick=()=>{dialog.close();travelTo(0)};list.append(back);
   }
 }
-$('avenue55-entry').onclick=async()=>{
+if($('avenue55-entry'))$('avenue55-entry').onclick=async()=>{
   if(sit||ladder||held)return;
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   await travelTo(0);const t=travel;
   camera.position.set(57,curEye,3);face(0,.04);showCtx();
   await avenue.shell();if(t===travel&&!avenue.ready)flash('กำลังเชื่อมต่อโถงใหม่อีกครั้ง')
 };
-$('promenade-entry').onclick=()=>{
+if($('promenade-entry'))$('promenade-entry').onclick=()=>{
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   if(sit||ladder||held)return;
   travelTo(0);
   camera.position.set(-6,curEye,2.45);face(-.19,.045);showCtx();
 };
-$('gallery-entry').onclick=async()=>{
+if($('gallery-entry'))$('gallery-entry').onclick=async()=>{
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   if(sit||ladder||held)return;
   const ticket=++travel;
@@ -1413,7 +1413,7 @@ function districtMenu(allowed,origin,unit){
   rows.replaceChildren();showStoreDialog(dialog);
   district.directory(rows,dialog,allowed,origin,unit);
 }
-$('district-entry').onclick=()=>{
+if($('district-entry'))$('district-entry').onclick=()=>{
   $('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   if(!held&&!sit&&!ladder)district.visit('L6');
 };
@@ -2288,7 +2288,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=100';
+import {guest as staff57} from './guest57.js?v=102';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3931,12 +3931,39 @@ const cityLife=window.__life57=life({
   }
 });
 const resume59=()=>$('start').dispatchEvent(new MouseEvent('click',{bubbles:true}));
-$('enter57').onclick=()=>{resume59();if(!held&&!ladder&&!sit)travelTo(0)};
-$('skyEntry57').onclick=()=>document.body.classList.contains('entered59') ? resume59() : $('glass59').click();
-$('glass59').onclick=async()=>{
-  resume59();if(held||ladder||sit)return;
-  await travelTo(0);camera.position.set(562,curEye,3);face(.116,.124);cityLife.update()
+const lookAtSpot = (x, z, tx, tz, pitchRad = 0.02) => {
+  camera.position.set(x, curEye, z);
+  const yaw = Math.atan2(-(tx - x), -(tz - z));
+  face(yaw + Math.PI / 2, pitchRad);
 };
+const goCircleSpot = (x, z, tx, tz, pitchRad = 0.02, ensureMenus = true) => {
+  resume59();
+  if (held || ladder || sit) return;
+  district.clear(); endGuide(); vel.set(0, 0, 0); lvl = 0; fl = 0; curFZ = floorZ = 0;
+  lookAtSpot(x, z, tx, tz, pitchRad);
+  if (ensureMenus && !_menuBoardsBuilt) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }
+  showCtx();
+};
+const stallSpot = (name, dist = 10.5) => {
+  const st = CIRCLE.stalls.find(q => q.name === name);
+  if (!st) return [16, 31.8, 12, 42.4];
+  const a = st.ang_deg * Math.PI / 180;
+  const sx = st.cx - Math.cos(a) * dist, sz = -(st.cy - Math.sin(a) * dist);
+  return [sx, sz, st.cx, -st.cy];
+};
+// Default entry button lands RIGHT on the new giant circular food promenade facing 01 / ข้าวมันไก่ & the 360° ring!
+$('skyEntry57').onclick = () => document.body.classList.contains('entered59') ? resume59() : goCircleSpot(15.5, 31.8, 12, 42.4, 0.03, true);
+$('enter57').onclick = () => goCircleSpot(-6, 2.45, 0, -14, 0.045, false);
+// New zone picker buttons (real working spots only, exact lookAt aim!)
+if ($('spot-food'))  $('spot-food').onclick  = () => goCircleSpot(15.5, 31.8, 12, 42.4, 0.03, true);
+if ($('spot-cafe'))  $('spot-cafe').onclick  = () => goCircleSpot(...stallSpot('cafe', 8.5), 0.03, true);
+if ($('spot-ramen')) $('spot-ramen').onclick = () => goCircleSpot(...stallSpot('fc5', 10.5), 0.03, true);
+if ($('spot-books')) $('spot-books').onclick = () => goCircleSpot(-6, 2.45, 0, -14, 0.045, false);
+if ($('spot-manga')) $('spot-manga').onclick = () => goCircleSpot(20, -10, 20, -24, 0.03, false);
+if ($('spot-asia'))  $('spot-asia').onclick  = () => goCircleSpot(46, -12, 46, -28, 0.03, false);
+// Position the boot camera live at our new circular food promenade so the backdrop behind the entry card shows it immediately!
+lookAtSpot(15.5, 31.8, 12, 42.4, 0.03);
+if (TOUCH && !_menuBoardsBuilt) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }
 document.body.classList.add('ready57');
 window.__dbg = { westRooms,avenue,annexes,loadAnnex,annexHit,tapPick,buyURL,get held(){return held},arcade53, arcade, tickets51, pickCourtProduct, collectibles,pickModel,prodAimed,openNextBox,closePay,stacks,skyBooks,gallery,canGo,travelTo,loadWing,district,openFull,SHOPS, COUNTERS, cart, openPay, payNow, shopBagMesh, SHOP_IDS, MALL, bag, setShowing, showProd, buyBook, buyProd, hand, addMoney(a) { wallet = Math.max(reserved, Math.min(Number.MAX_SAFE_INTEGER, wallet + a)); localStorage.setItem('wallet', wallet); showWallet(false); }, placed, openSearch, guideTo, searchIndex, scene, camera, items, ensureInfo, aimed, pickUp, putBack, showImage, openReader, renderer, bookMeshes, roomMeshes, me, coverTex, makePin, lit, doCtx, carry, toggleMark, foodMenuItem, foodMesh, foodPortion, foodTablePosition, disposeFoodMesh, get state() { return { lvl, floorZ, fl, sit, ladder, food, ctx, menuOpen }; }, goFloor(k) { fl = k; curFZ = floorZ = FLOORS[k].z; }, prodMeshes, face };
 status(`พร้อมแล้ว · ${placed.size.toLocaleString()} รายการ บนชั้น ${total.toLocaleString()} ชิ้น · ${TOUCH ? 'แตะ' : 'คลิก'}เพื่อเริ่มเดิน`);

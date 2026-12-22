@@ -230,3 +230,22 @@ body #ctx{bottom:max(20px,env(safe-area-inset-bottom))}
   #touch #tAct{bottom:82px;right:calc(66px + var(--r));min-height:38px;width:96px;font-size:12px}
   body.touch #info{top:calc(var(--t) + 48px);max-height:calc(100dvh - 64px);width:min(320px,48vw);padding:10px 12px}
 }
+
+/* V101: modern Sky Circle entry screen over live 3D circular food promenade */
+body #start{background:radial-gradient(circle at 72% 44%,rgba(242,210,155,.16) 0%,rgba(6,32,31,.62) 48%,rgba(4,20,21,.90) 100%)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);place-items:center!important;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;cursor:default}
+body #start>div.hero101{margin:0!important;width:min(560px,100%);box-sizing:border-box;text-align:left;padding:clamp(22px,4vw,38px);border-radius:24px;background:rgba(7,34,34,.72);border:1px solid rgba(242,210,155,.28);box-shadow:0 24px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.10)}
+.ring-dot101{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--brass);box-shadow:0 0 12px rgba(242,210,155,.65);flex:none}
+body #start .brand59{letter-spacing:2.4px;font-size:12px;gap:10px}
+body #start h1,body.touch #start h1{font:700 clamp(44px,11vw,78px)/1.02 Georgia,"Leelawadee UI",serif!important;letter-spacing:-.03em!important;margin:.18em 0 .18em!important;color:#fff9ec}
+body #start .sub101{margin:0 0 14px;color:rgba(255,248,232,.86);font:400 clamp(14px,3.6vw,16px)/1.55 var(--font)}
+body #start .pills101{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px}
+body #start .pills101 span{display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:#f7e8c9;font:500 12.5px var(--font);white-space:nowrap}
+body #start .name59{max-width:none;margin:0 0 16px;border-bottom:1px solid rgba(255,255,255,.32)}
+body #start .gate59{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;width:100%;box-sizing:border-box}
+body #start .gate59 button{width:100%!important;box-sizing:border-box;margin:0!important}
+body #start .gate59 #skyEntry57{grid-column:1/-1;min-height:54px;font-size:17px;border-radius:14px;background:linear-gradient(135deg,#f6dda9,#dfc082)!important;color:#112e2b!important;box-shadow:0 10px 28px rgba(242,210,155,.26)}
+body #start .gate59 #enter57,body #start .gate59 #choose59{min-height:48px;font-size:14px;border-radius:13px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.26);color:#fff8ea;padding:0 10px;white-space:nowrap}
+body #start .name59{box-sizing:border-box;width:100%}
+body #start footer{margin-top:14px;gap:14px}
+body:not(.ready57) #start :is(.pills101,.gate59,footer,.name59){display:none}
+body #start .load{margin:10px 0 2px;font-size:14px;color:#f5e1b6}

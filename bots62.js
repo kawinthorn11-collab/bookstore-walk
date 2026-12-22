@@ -6,7 +6,7 @@
 // (OpenAI-compatible, default http://localhost:20128/v1, model nvidia/nvidia/nemotron-3.5-lightning-30b-a3b)
 // with an offline persona-simulation brain as automatic fallback, so the store never freezes or goes empty.
 import * as THREE from 'three';
-import { guest } from './guest57.js?v=100';
+import { guest } from './guest57.js?v=102';
 
 /* ------------------------------------------------------------------ small utils */
 const $ = id => document.getElementById(id);
