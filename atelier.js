@@ -28,7 +28,7 @@ export function arrangement(mall,layout) {
   layout.prods = layout.prods.filter(([,kind,x,y,z])=>!(y<-6&&y>-26&&z>-5.6&&z<-1.4&&x>-10&&x<30));
   const hall=layout.halls.find(h=>h.name==='blindbox');
   hall.th='PLUSH ATELIER · ตุ๊กตาและกล่องสุ่ม';
-  const floor=layout.floors[1];
+  const floor={ solids: [...((layout.floors[1] && layout.floors[1].solids) || layout.solids || [])] };
   floor.solids=floor.solids.filter(([x,y,r,t])=>!(x>-9.8&&r<29.8&&t<-6.2&&y>-25.8 &&
     ((y+t)/2 < -9 && Math.abs(t-y-.7)<.01 || x===25&&y===-17.5)));
   for(const [x,y] of plan.tables)floor.solids.push([x-2.27,y-.91,x+2.27,y+.91]);

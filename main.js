@@ -3,17 +3,17 @@ import {omit60,assignBooks,refill61,counter60,brand60,vendor60} from './unique60
 import {frame as loadFrame58,mount as mount58} from './conservatory.js';
 import {photo as localPhoto57} from './retail57.js';
 import {life} from './life57.js?v=60';
-import {startBots62} from './bots62.js?v=102';
+import {startBots62} from './bots62.js?v=105';
 import {createFloorLighting,softenHighlights} from './lighting56.js';
 import {createAvenue} from './avenue55.js?v=60';
-import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=102';
+import {extendFood,remapFood,bazaar,arcadeLighting} from './promenade.js?v=105';
 import {tickets} from './stock-tickets.js?v=53';
 import {edition,readComplete,titles,shelfTitles} from './reading.js?v=57';
 import {createDistrict,lendingShelf,projectScan} from './district.js?v=60';
 import {collectors} from './collectibles.js';
 import {library,rollingStacks,arcadeBooks,readingRooms} from './library.js?v=60';
 import {createGallery} from './gallery.js?v=58';
-import * as atelier from './atelier.js?v=60';
+import * as atelier from './atelier.js?v=62';
 // main.js: walk through the two-hall bookstore, pick up any real book or product, turn it over, flip through its
 // photos and open a sample (Google Books preview, where one exists).
 // Data: layout.json (fixtures, collisions, downlight grids; Blender coords X right, Y into the store, Z up),
@@ -37,6 +37,7 @@ import { courtProductPhoto, getCourtProduct, isCourtConsumable, loadCourtProduct
 import { buildProductDisplay, inShopRect, shopCoordinates } from './court-interior.js?v=60';
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // Blender -> three
+const round3 = n => Math.round(n * 1000) / 1000;
 const $ = id => document.getElementById(id);
 const status = s => { $('load').textContent = s; };
 
@@ -52,7 +53,7 @@ const [LAY, DATA, WING, COURT_CATALOGUE, layouts55, bookPlan, CIRCLE] = await Pr
   fetch('./court-shops.json').then(r => r.json()),
   fetch('./atelier/units55.json').then(r=>r.json()),
   fetch('./bookstore-extension55.json').then(r => r.json()),
-  fetch('./circle-food.json?v=102').then(r => r.json())
+  fetch('./circle-mall.json?v=105').then(r => r.json())
 ]);
 // V97: keep 100% of the ORIGINAL bookstore fixtures/shelves/books untouched, and wrap ALL real food stalls/tables/chairs around it in a giant circle!
 LAY.stalls = CIRCLE.stalls;
@@ -70,7 +71,27 @@ LAY.solids = (LAY.solids || []).filter(([a, b, c, d]) => {
   if (Math.abs(b - (-0.1)) < 0.25 && Math.abs(d - 0.1) < 0.25) return false;
   return true;
 });
-LAY.halls = (LAY.halls || []).filter(h => !/^(sport|fashion|blindbox|court|restroom|shop:(?!BEAN))/.test(h.name || '') && h.name !== 'food');
+LAY.halls = (LAY.halls || []).filter(h => !/^(court|restroom|shop:(?!BEAN))/.test(h.name || '') && h.name !== 'food');
+// V103: carry ALL mall product display spots (4,678) onto the transformed retail halls on the giant circle!
+const _hallAtXY = (x, y, z) => (CIRCLE.halls || []).find(h => x >= h.src_x0 && x <= h.src_x1 && y >= h.src_y0 && y <= h.src_y1 && z >= h.src_z0 && z <= h.src_z1);
+LAY.prods = (LAY.prods || []).map(p => {
+  const h = _hallAtXY(p[2], p[3], p[4]);
+  if (!h) return p;
+  const cs = Math.cos(h.rz), sn = Math.sin(h.rz);
+  return [p[0], p[1],
+    Math.round((h.dst_cx + (p[2] - h.src_cx) * cs - (p[3] - h.src_cy) * sn) * 1000) / 1000,
+    Math.round((h.dst_cy + (p[2] - h.src_cx) * sn + (p[3] - h.src_cy) * cs) * 1000) / 1000,
+    p[4], h.rz, p[6], p[7]];
+});
+// Add clear destination bounds for every retail hall so HUD / bots / hit testing know their zones!
+for (const h of CIRCLE.halls || []) {
+  const cs = Math.cos(h.rz), sn = Math.sin(h.rz);
+  const pts = [[-h.w / 2, -h.d / 2], [h.w / 2, -h.d / 2], [h.w / 2, h.d / 2], [-h.w / 2, h.d / 2]]
+    .map(([dx, dy]) => [h.dst_cx + dx * cs - dy * sn, h.dst_cy + dx * sn + dy * cs]);
+  LAY.halls.push({ name: 'hall_' + h.id, th: h.label, fz: 0,
+    x0: Math.min(...pts.map(q => q[0])), x1: Math.max(...pts.map(q => q[0])),
+    y0: Math.min(...pts.map(q => q[1])), y1: Math.max(...pts.map(q => q[1])) });
+}
 LAY.navBounds = { X0: Math.floor(CIRCLE.bounds[0]) + 1, X1: Math.ceil(CIRCLE.bounds[2]) - 1, Y0: Math.floor(CIRCLE.bounds[1]) + 1, Y1: Math.ceil(CIRCLE.bounds[3]) - 1, C: 1.0 };
 window.__bwCircle = CIRCLE;
 const [west, south, east, north] = WING.rect, [entrySouth, entryNorth] = WING.door;
@@ -268,7 +289,7 @@ if (TOUCH) {
 // here at boot the last visit was killed (iOS Safari jetsam) -> step down: 1 crash = low, 2 crashes on a phone = SAFE_MODE.
 // one-time migration per release: clear old crash counters and degradations from earlier versions (boost/veryLow) so a fresh default applies
 try {
-  const BWVER = 'v102';
+  const BWVER = 'v105';
   if (localStorage.getItem('bwVer') !== BWVER) {
     localStorage.setItem('bwVer', BWVER);
     localStorage.removeItem('bwCrashN'); localStorage.removeItem('gfxFell'); localStorage.removeItem('gfxRun'); localStorage.removeItem('bwAlive');
@@ -891,7 +912,7 @@ console.log('placed', total, 'copies;', placed.size, 'of', items.length, 'real i
 // ---------- mall products (floors 1 and 2): real shoes, jerseys, balls and clothes on shelves, pegboards, frames and light boxes ----------
 // mall.json lists every product once; layout.json holds the display spots. Each zone fills its spots in order (no repeats);
 // light boxes in the corridors show a random product. Atlas sheets: 20x20 cells; shoes and gear sit on white, which the shader cuts away.
-const MALL = null, prodMeshes = []; // V97: shoes/clothing/sports/fashion retail removed per user request
+const MALL = await fetch('./mall.json').then(r => r.json()).catch(() => null), prodMeshes = []; // V103: all real retail products restored on every shop
 atelier.arrangement(MALL,LAY);
 const editionBoxes = MALL && atelier.stock(scene,prodMeshes,lit);
 if (MALL && LAY.prods) {
@@ -995,7 +1016,7 @@ roomLoader.register(parser => {
   return { name: 'RoomImageDecoder' };
 });
 const [gltf, extension, promenade] = await Promise.all([
-  roomLoader.loadAsync('./room-circle.glb?v=102', e => {
+  roomLoader.loadAsync('./room-circle.glb?v=105', e => {
     const loaded = (e.loaded / 1e6).toFixed(1);
     status(e.lengthComputable && e.loaded >= e.total ? 'กำลังเตรียมฉากร้าน…' : `กำลังโหลดห้างวงกลม (ร้านหนังสือเดิม + ศูนย์อาหาร)… ${loaded} MB`);
   }),
@@ -2288,7 +2309,7 @@ function shopBagMesh(id, scale = 1) {   // a 3D carrier bag: body with the print
   g.scale.setScalar(scale); return g;
 }
 // staff: a figure in the shop's colour with an apron and name badge; they turn to you, greet you, and talk at the till
-import {guest as staff57} from './guest57.js?v=102';
+import {guest as staff57} from './guest57.js?v=105';
 function staffFigure(col,k){
   const group=new THREE.Group();
   group.userData.appear=()=>{
@@ -3727,7 +3748,8 @@ renderer.setAnimationLoop(() => {
       const P = held || retail || a || fl === 0 && p.x<60 && !laneAt(p.x, -p.z) ? null : prodAimed(at);
       $('hover').textContent = retail ? `${retail.name.slice(0, 58)} · ฿${retail.price.toLocaleString()}` : a ? (a.slot.it.t ?? '').slice(0, 70) : P ? `${P.it[0].slice(0, 60)} · ฿${Number(P.it[1]).toLocaleString()}` : '';
       if (retail || a || P) aimingT = clock.elapsedTime;
-      if (fl || laneAt(p.x, -p.z) || (!TOUCH && p.x<50 && p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
+      const _onRing = Math.hypot(p.x - CIRCLE.center[0], -p.z - CIRCLE.center[1]) > 54;
+      if (fl || laneAt(p.x, -p.z) || _onRing || (!TOUCH && p.x<50 && p.z > 0 && p.z < 6)) for (const m of prodMeshes) m.userData.load?.();
       if (prodSel && prodSel.at.distanceTo(p) > 3) closeProd();
       const hall = LAY.halls[ch], hn = hall?.name;
       const store = courtRoomAt(p.x, -p.z);
@@ -3944,6 +3966,12 @@ const goCircleSpot = (x, z, tx, tz, pitchRad = 0.02, ensureMenus = true) => {
   if (ensureMenus && !_menuBoardsBuilt) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }
   showCtx();
 };
+const hallSpot = (id, dist = 11) => {
+  const h = (CIRCLE.halls || []).find(q => q.id === id);
+  if (!h) return [16, 31.8, 12, 42.4];
+  const a = h.ang_deg * Math.PI / 180;
+  return [h.dst_cx - Math.cos(a) * dist, h.dst_cy - Math.sin(a) * dist, h.dst_cx, -h.dst_cy];
+};
 const stallSpot = (name, dist = 10.5) => {
   const st = CIRCLE.stalls.find(q => q.name === name);
   if (!st) return [16, 31.8, 12, 42.4];
@@ -3961,6 +3989,9 @@ if ($('spot-ramen')) $('spot-ramen').onclick = () => goCircleSpot(...stallSpot('
 if ($('spot-books')) $('spot-books').onclick = () => goCircleSpot(-6, 2.45, 0, -14, 0.045, false);
 if ($('spot-manga')) $('spot-manga').onclick = () => goCircleSpot(20, -10, 20, -24, 0.03, false);
 if ($('spot-asia'))  $('spot-asia').onclick  = () => goCircleSpot(46, -12, 46, -28, 0.03, false);
+if ($('spot-sport')) $('spot-sport').onclick = () => goCircleSpot(...hallSpot('sport', 12), 0.03, false);
+if ($('spot-denim')) $('spot-denim').onclick = () => goCircleSpot(...hallSpot('denim', 12), 0.03, false);
+if ($('spot-blind')) $('spot-blind').onclick = () => goCircleSpot(...hallSpot('blindbox', 12), 0.03, false);
 // Position the boot camera live at our new circular food promenade so the backdrop behind the entry card shows it immediately!
 lookAtSpot(15.5, 31.8, 12, 42.4, 0.03);
 if (TOUCH && !_menuBoardsBuilt) { _menuBoardsBuilt = true; for (const st of STALLS) menuBoard(st); }

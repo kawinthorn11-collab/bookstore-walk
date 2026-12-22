@@ -205,8 +205,8 @@
   #info .edition-actions button+button {background:#9b3145}
 </style>
 <link rel="stylesheet" href="./life57.css?v=58">
-<link rel="stylesheet" href="./ui59.css?v=102">
-<link rel="stylesheet" href="./bots62.css?v=102">
+<link rel="stylesheet" href="./ui59.css?v=105">
+<link rel="stylesheet" href="./bots62.css?v=105">
 <nav id="dock59" aria-label="ทางลัด">
 <button data-ico="search" id="find59" aria-label="ค้นหา" title="ค้นหา (/)">ค้นหา</button>
 <button data-ico="bag" id="bag59" aria-label="กระเป๋า" title="กระเป๋า (I)">กระเป๋า</button>
@@ -218,7 +218,7 @@
 <div id="start" class="ov"><div class="hero101">
   <div class="brand59"><span class="ring-dot101" aria-hidden="true"></span>SKY CIRCLE · 360°</div>
   <h1>Sky Circle</h1>
-  <p class="sub101">ร้านหนังสือเดิมครบทุกเล่ม ล้อมด้วยศูนย์อาหาร & คาเฟ่เดิมรอบวงกลมขนาดใหญ่ 131 ม.</p>
+  <p class="sub101">ทุกร้าน (อาหาร/ของเล่น/กีฬา/แฟชั่น/กล่องสุ่ม) ล้อมร้านหนังสือเดิมครบทุกเล่มในวงกลม 195 ม.</p>
   <div class="pills101" aria-label="จุดเด่น">
     <span>📚 150,638+ เล่มจริง</span>
     <span>🍜 9 ซุ้ม + 11 เกาะอาหาร</span>
@@ -245,6 +245,10 @@
 <button id="spot-books">โถงหนังสือหลัก <small>กลางร้าน</small></button>
 <button id="spot-manga">โซนมังงะ & ไลท์โนเวล <small>ฝั่งตะวันออก</small></button>
 <button id="spot-asia">โซน Asia Books <small>เพดานสูง</small></button>
+<h3>กีฬา · แฟชั่น · กล่องสุ่ม & ของเล่น</h3>
+<button id="spot-sport">กีฬา & สนีกเกอร์ <small>โซน 3</small></button>
+<button id="spot-denim">ยีนส์ & แฟชั่นลำลอง <small>โซน 4</small></button>
+<button id="spot-blind">กล่องสุ่ม & ฟิกเกอร์ <small>โซน 5</small></button>
 </section></dialog>
 <dialog id="manual59" class="sheet59" aria-label="วิธีเดินชม"><header><strong>วิธีเดินชม</strong><form method="dialog"><button aria-label="ปิด">✕</button></form></header><section>
 <h3>เดินและมองรอบตัว</h3>
@@ -333,10 +337,11 @@
 }
 </script>
 <script type="module">
-  import('./main.js?v=102').catch(error => {
+  import('./main.js?v=105').catch(error => {
+    window.__bootErr = String(error && (error.stack || error.message || error));
     console.error(error);
     window.bookstoreStartupError('เปิดร้านไม่สำเร็จ ลองโหลดอีกครั้ง');
   });
 </script>
-<script type="module" src="./mp.js?v=102"></script>
+<script type="module" src="./mp.js?v=105"></script>
 </html>
